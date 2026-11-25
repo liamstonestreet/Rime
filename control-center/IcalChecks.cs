@@ -15,7 +15,7 @@ static class IcalChecks {
  static void Check(bool condition,string message){if(!condition)throw new Exception(message);}
  const string Zone="BEGIN:VTIMEZONE\nTZID:America/New_York\nBEGIN:STANDARD\nDTSTART:19701101T020000\nTZOFFSETFROM:-0400\nTZOFFSETTO:-0500\nRRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU\nEND:STANDARD\nBEGIN:DAYLIGHT\nDTSTART:19700308T020000\nTZOFFSETFROM:-0500\nTZOFFSETTO:-0400\nRRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU\nEND:DAYLIGHT\nEND:VTIMEZONE\n";
  static string Event(string body){return "BEGIN:VEVENT\n"+body+"\nEND:VEVENT\n";}
- static string Feed(string body){return "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Nord Rice checks//EN\n"+Zone+body+"END:VCALENDAR\n";}
+ static string Feed(string body){return "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Rime checks//EN\n"+Zone+body+"END:VCALENDAR\n";}
  static List<CalendarItem> Parse(string body,DateTime start,DateTime end,out int skipped){return IcalData.Parse(Feed(body),"Personal","#88C0D0",start,end,CancellationToken.None,out skipped);}
  sealed class Handler : HttpMessageHandler {
   public int Calls;public HttpStatusCode Status=HttpStatusCode.OK;public string Body="BEGIN:VCALENDAR\nEND:VCALENDAR";

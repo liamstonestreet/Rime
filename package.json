@@ -1,7 +1,7 @@
 {
-  "name": "zebar-nord",
+  "name": "zebar-rime",
   "version": "1.0.0",
-  "description": "nord-rice bar for Zebar + GlazeWM",
+  "description": "rime bar for Zebar + GlazeWM",
   "scripts": {
     "build": "vite build",
     "build:glazewm": "vite build",

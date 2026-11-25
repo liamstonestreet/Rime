@@ -13,9 +13,9 @@ static class ControlCenterRequests {
 // AppServices owns startup/rollback/shutdown independently of the window layout.
 static class ControlCenterApp {
  public static void Run(string[] args){if(args.Length>0&&args[0]=="--power"){PowerMenu.Run(args);return;}ControlCenterRequests.Register(args);bool created;
-  using(var mutex=new Mutex(true,"Local\\NordControlCenter",out created))using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\NordControlCenterToggle")){
+  using(var mutex=new Mutex(true,"Local\\RimeControlCenter",out created))using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\RimeControlCenterToggle")){
    if(!created){signal.Set();return;}var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};DisplayCadence.Initialize();
-   using(var services=AppServices.CreateProduction(()=>new NordControlCenter(),signal)){
+   using(var services=AppServices.CreateProduction(()=>new RimeControlCenter(),signal)){
     ExitEventHandler exit=(sender,eventArgs)=>services.Dispose();app.Exit+=exit;
     try{
      app.Dispatcher.BeginInvoke(new Action(async ()=>{try{

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -18,7 +18,7 @@ using System.Windows.Threading;
 
 // A click-through, non-activating overlay. Reads a configurable hold-key state (Left Alt by default).
 // All workspace data comes from GlazeWM's read-only localhost WebSocket API.
-class NordWorkspaceIndicator : Window
+class RimeWorkspaceIndicator : Window
 {
     const int CardWidth = 68, CardStep = 76, CardHeight = 76;
     static readonly string[] Names = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" };
@@ -76,9 +76,9 @@ class NordWorkspaceIndicator : Window
     Native.RECT pinnedMonitor;
     DateTime lastGood = DateTime.MinValue;
 
-    public NordWorkspaceIndicator()
+    public RimeWorkspaceIndicator()
     {
-        Title = "Nord Workspace Indicator";
+        Title = "Rime Workspace Indicator";
         Width = 820; Height = 134;
         WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize;
         AllowsTransparency = true; Background = Brushes.Transparent;
@@ -147,7 +147,7 @@ class NordWorkspaceIndicator : Window
         int index = Array.IndexOf(Names, name);
         if (index < 0 || index == selected) return;
         selected = index;
-        if(variants!=null){variants.SetWorkspace(index,instant);return;}
+        if(variants!=null){variants.SetWorkspace(index,instant,altMenuGuard.TakeNavigationDirection(DateTime.UtcNow));return;}
         markerMove.BeginAnimation(TranslateTransform.XProperty, Animate(index * CardStep, instant ? 0 : 240, Motion.Shift()));
         PaintNumbers();
     }
@@ -483,14 +483,14 @@ class NordWorkspaceIndicator : Window
     [STAThread]
     static void Main(string[] args)
     {
-        if(args.Length==2&&args[0]=="--check-styles"){try{IndicatorVariantChecks.Run();File.WriteAllText(args[1],"PASS: Gallery neighbor-only visibility/wraparound, centered geometry, rapid switch settling, Ribbon digit/rail cleanup, live labels and clipped layouts.");}catch(Exception e){File.WriteAllText(args[1],"FAIL: "+e);Environment.ExitCode=1;}return;}
-        if(args.Length==3&&args[0]=="--render-style"){new NordWorkspaceIndicator().RenderPreview(args[2],args[1]);return;}
+        if(args.Length==2&&args[0]=="--check-styles"){try{IndicatorVariantChecks.Run();File.WriteAllText(args[1],"PASS: Gallery neighbor-only visibility/wraparound, centered geometry, rapid switch settling, Ribbon numeric slot order, bracket wrap direction, interruption/clock cleanup, live labels and clipped layouts.");}catch(Exception e){File.WriteAllText(args[1],"FAIL: "+e);Environment.ExitCode=1;}return;}
+        if(args.Length==3&&args[0]=="--render-style"){new RimeWorkspaceIndicator().RenderPreview(args[2],args[1]);return;}
         if(args.Length==2 && args[0]=="--check-keys"){
             try{AltMenuGuard.CheckEdges();File.WriteAllText(args[1],"PASS: held Alt survives injected release/repeat; physical/raw release closes it; custom Right Ctrl and rebinding/disabled edges pass.");}
             catch(Exception e){File.WriteAllText(args[1],"FAIL: "+e);Environment.ExitCode=1;}return;
         }
         if (args.Length == 2 && args[0] == "--render") {
-            new NordWorkspaceIndicator().RenderPreview(args[1]); return;
+            new RimeWorkspaceIndicator().RenderPreview(args[1]); return;
         }
         if (args.Length == 2 && args[0] == "--check") {
             try {
@@ -507,13 +507,13 @@ class NordWorkspaceIndicator : Window
         }
         // A watchdog restart starts the new copy before the old one exits, so it waits for the mutex.
         bool restart = args.Length == 1 && args[0] == "--restart";
-        using (var mutex = new Mutex(false, "Local\\LiamNordWorkspaceIndicator")) {
+        using (var mutex = new Mutex(false, "Local\\LiamRimeWorkspaceIndicator")) {
             bool owned;
             try { owned = mutex.WaitOne(restart ? 10000 : 0); } catch (AbandonedMutexException) { owned = true; }
             if (!owned) return;
             if (restart) Log("watchdog: restarted");
             var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
-            var window = new NordWorkspaceIndicator(); app.MainWindow = window;
+            var window = new RimeWorkspaceIndicator(); app.MainWindow = window;
             window.Start(); app.Run();
         }
     }
@@ -530,6 +530,8 @@ sealed class AltMenuGuard : IDisposable
     internal Func<bool> GameFocused=()=>GameWindows.ForegroundGame!=IntPtr.Zero;
     internal bool Suppressed {get;private set;}
     const uint Marker = 0x4E4F5244;
+    uint navigationKey;DateTime navigationAt;
+    internal int TakeNavigationDirection(DateTime now){uint key=navigationKey;navigationKey=0;if(now-navigationAt>TimeSpan.FromSeconds(1.5))return 0;return key==0xDB?-1:key==0xDD?1:0;}
     public uint TriggerKey {get;private set;}
     public AltMenuGuard() { callback = Handle;TriggerKey=0xA4; }
     public void ConfigureKey(uint key){if(TriggerKey==key)return;bool wasDown=altDown;ForgetAlt();TriggerKey=key;if(wasDown)Raise(false);}
@@ -616,9 +618,10 @@ sealed class AltMenuGuard : IDisposable
     void Trace(string what){lock(recent){recent.Enqueue(DateTime.Now.ToString("HH:mm:ss.fff")+" "+what);while(recent.Count>12)recent.Dequeue();}}
     public string RecentEvents(){lock(recent)return string.Join(" | ",recent.ToArray());}
     /// <summary>Forget a held Alt whose release was never seen.</summary>
-    public void ForgetAlt(){altDown=false;leftAlt=false;workspaceChord=false;Suppressed=false;}
+    public void ForgetAlt(){navigationKey=0;altDown=false;leftAlt=false;workspaceChord=false;Suppressed=false;}
     internal void ObserveAlt(uint vk,uint flags,ulong extra){
         bool up=(flags&0x80)!=0;
+        if(!up&&altDown&&!Suppressed&&extra!=Marker&&(flags&0x10)==0&&IsWorkspaceKey(vk)){navigationKey=vk;navigationAt=DateTime.UtcNow;}
         if(vk==TriggerKey) Trace((up?"up":"down")+" flags="+flags.ToString("x")+(extra==Marker?" ours":""));
         if(TriggerKey!=0 && vk==TriggerKey && extra!=Marker && (flags&0x10)==0 && up==altDown){
             altDown=!up;if(altDown){Suppressed=GameFocused();if(!Suppressed)Raise(true);}else{bool wasSuppressed=Suppressed;Suppressed=false;if(!wasSuppressed)Raise(false);}
@@ -626,6 +629,12 @@ sealed class AltMenuGuard : IDisposable
     }
     internal static void CheckEdges(){
         if(!IsWorkspaceKey(0xDB)||!IsWorkspaceKey(0xDD)||!IsWorkspaceKey(0x30)||IsWorkspaceKey(0x41))throw new Exception("Workspace menu guard must recognize digits and both bracket keys");
+        var navigation=new AltMenuGuard{GameFocused=()=>false};navigation.ObserveAlt(0xA4,0,0);
+        navigation.ObserveAlt(0xDD,0,0);if(navigation.TakeNavigationDirection(DateTime.UtcNow)!=1||navigation.TakeNavigationDirection(DateTime.UtcNow)!=0)throw new Exception("Right bracket direction must be consumed once");
+        navigation.ObserveAlt(0xDB,0,0);if(navigation.TakeNavigationDirection(DateTime.UtcNow)!=-1)throw new Exception("Left bracket must roll backwards");
+        navigation.ObserveAlt(0xDD,0x10,0);if(navigation.TakeNavigationDirection(DateTime.UtcNow)!=0)throw new Exception("Injected brackets must not steer the reel");
+        navigation.ObserveAlt(0xDB,0,0);navigation.ObserveAlt(0x37,0,0);if(navigation.TakeNavigationDirection(DateTime.UtcNow)!=0)throw new Exception("Direct digits must override a previous bracket direction");
+        navigation.ObserveAlt(0xDD,0,0);if(navigation.TakeNavigationDirection(DateTime.UtcNow.AddSeconds(2))!=0)throw new Exception("Old bracket direction must expire");
         var guard=new AltMenuGuard{GameFocused=()=>false};var edges=new System.Collections.Generic.List<bool>();guard.LeftAltChanged=edges.Add;
         guard.ObserveAlt(0xA4,0,0); // Physical press.
         guard.ObserveAlt(0xA4,0x90,0); // Workspace switch injects Alt-up.
@@ -675,7 +684,7 @@ sealed class AltMenuGuard : IDisposable
     [DllImport("user32.dll", SetLastError = true)] static extern uint SendInput(uint count, KeyboardInput[] inputs, int size);
 }
 
-/// <summary>The switcher's colors: lock-in's, else the wallpaper palette's (same roles as the bar), else Nord.</summary>
+/// <summary>The switcher's colors: lock-in's, else the wallpaper palette's (same roles as the bar), else Rime.</summary>
 sealed class IndicatorPalette
 {
     public Brush PanelBorder, PanelBackground, Marker, MarkerBorder, Tile, TileBorder, Number, NumberOn, Label, LabelOn;

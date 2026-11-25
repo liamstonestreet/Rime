@@ -1,6 +1,12 @@
 using System;
 
 sealed class AppearanceSettings {
+ public string paletteMode {get;set;}
+ public System.Collections.Generic.Dictionary<string,string> customPalette {get;set;}
+ public System.Collections.Generic.Dictionary<string,System.Collections.Generic.Dictionary<string,string>> wallpaperPalettes {get;set;}
+ public bool discordColorSync {get;set;}
+ public string discordAccent {get;set;}
+ public string discordCustomColor {get;set;}
  public string centerAnimation {get;set;}
  public string notificationAnimation {get;set;}
  public static readonly string[] PanelAnimations={"slide","fade"};
@@ -37,8 +43,10 @@ sealed class AppearanceSettings {
  public static readonly string[] WallpaperIndicatorStyles={"classic","showcase","filmstrip"};
  public static readonly string[] IndicatorStyles={"classic","gallery","ribbon","zebar"};
  public static readonly string[] EdgeStyles={"flat","gradient","glow","none"},MotionStyles={"smooth","springy"};
- internal AppearanceSettings Copy(){return (AppearanceSettings)MemberwiseClone();}
+ internal AppearanceSettings Copy(){return new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<AppearanceSettings>(new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(this));}
  internal void Normalize(){
+  if(paletteMode!="adjusted"&&paletteMode!="custom")paletteMode="wallpaper";
+  if(discordAccent!="secondary"&&discordAccent!="custom")discordAccent="primary";
   if(Array.IndexOf(PanelAnimations,centerAnimation)<0)centerAnimation="slide";
   if(Array.IndexOf(PanelAnimations,notificationAnimation)<0)notificationAnimation="slide";
   notificationShortcut=notificationShortcut==null?"win+shift+n":notificationShortcut.Trim().ToLowerInvariant();

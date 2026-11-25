@@ -2,7 +2,7 @@
 
 For the proposed incremental cleanup of the window and static services, see [Control Center cleanup plan](control-center-cleanup-plan.md).
 
-This guide describes the current active `nord-custom` implementation, including the code added and adapted during this session. It does not claim authorship of Zebar, GlazeWM, NAudio, Windows APIs, or bundled dependencies. Historical experiments, backups, vendored reference code, binaries, generated screenshots, and dependency files are not additional application layers.
+This guide describes the current active `rime` implementation, including the code added and adapted during this session. It does not claim authorship of Zebar, GlazeWM, NAudio, Windows APIs, or bundled dependencies. Historical experiments, backups, vendored reference code, binaries, generated screenshots, and dependency files are not additional application layers.
 
 ## The running system
 
@@ -12,26 +12,26 @@ The rice consists of cooperating programs rather than one executable:
 |---|---|
 | GlazeWM | Owns real workspaces, window placement, focus and app rules. Our code queries it and generates selected configuration sections. |
 | Zebar | Hosts the HTML/CSS/Solid bar, normally one browser surface per monitor. |
-| NordControlCenter.exe | Hosts native CC, audio controls, wallpaper picker, shared theme coordination, frame, menus and Windows integrations. |
-| NordSpotlight.exe | Hosts native search UI, search providers, command execution and a local search bridge. |
-| NordWorkspaceIndicator.exe | Hosts the hold-to-browse workspace overlay and its presentation variants. |
-| NordRuntime.exe | Watches for missing rice processes and restarts them while GlazeWM is running. |
+| RimeControlCenter.exe | Hosts native CC, audio controls, wallpaper picker, shared theme coordination, frame, menus and Windows integrations. |
+| RimeSpotlight.exe | Hosts native search UI, search providers, command execution and a local search bridge. |
+| RimeWorkspaceIndicator.exe | Hosts the hold-to-browse workspace overlay and its presentation variants. |
+| RimeRuntime.exe | Watches for missing rice processes and restarts them while GlazeWM is running. |
 
 ```mermaid
 flowchart LR
   User --> Bar[Zebar / Solid bar]
-  User --> CC[NordControlCenter]
+  User --> CC[RimeControlCenter]
   Bar <-->|authenticated local WebSocket| CC
-  Bar <-->|search WebSocket| Search[NordSpotlight]
+  Bar <-->|search WebSocket| Search[RimeSpotlight]
   Bar <-->|providers| Glaze[GlazeWM]
   CC -->|queries and commands| Glaze
   Search -->|workspace queries| Glaze
-  Indicator[NordWorkspaceIndicator] -->|queries and focus| Glaze
+  Indicator[RimeWorkspaceIndicator] -->|queries and focus| Glaze
   CC --> State[JSON preferences and theme files]
   State --> Search
   State --> Indicator
   CC --> OS[Windows audio / desktop / lock screen]
-  Runtime[NordRuntime] -->|recover missing processes| Bar
+  Runtime[RimeRuntime] -->|recover missing processes| Bar
   Runtime --> CC
   Runtime --> Search
   Runtime --> Indicator
@@ -47,7 +47,7 @@ There are four useful roles:
 |---|---|---|
 | Models | `AppearanceSettings`, `WorkspaceApp`, `CalendarItem`, `FocusState`, `WallpaperCategory` | Represent settings, identities and current state. Some also validate, match or calculate from their data. |
 | Views | `CalendarView`, `MediaCard`, `FocusView`, `WallpaperPicker` | Own visual controls and interaction state. Most inherit a WPF container/window. |
-| Coordinators | `NordControlCenter`, `BarAppearance`, `FocusMode`, `DesktopWallpaper` | Sequence operations involving multiple services/views. |
+| Coordinators | `RimeControlCenter`, `BarAppearance`, `FocusMode`, `DesktopWallpaper` | Sequence operations involving multiple services/views. |
 | System adapters/services | `DiscordVoice`, `BarAudio`, `GlazeCommand`, `GoogleCalendarSource` | Translate app intentions into Windows, GlazeWM, network or file operations. |
 
 **Composition** is the main relationship: CC contains a CalendarView, MediaCard, MicControl and VolumeMixer. It does not inherit from those components. **Inheritance** mostly supplies WPF behavior: `MediaCard : Grid`, `CalendarView : StackPanel`, `WallpaperPicker : Window`. **Polymorphism** is clearest in `ICalendarSource`: the view can consume real Google/iCal sources or a synthetic test source through the same contract. `IWallpaperFadeCover` similarly allows real desktop overlays to be replaced in tests.
@@ -56,12 +56,12 @@ Many services are static classes. The frontend uses functions, Solid signals and
 
 ## Bar: source files
 
-Paths in the following tables are relative to `nord-custom/`.
+Paths in the following tables are relative to `rime/`.
 
 | File | Responsibility |
 |---|---|
 | `src/glazewm.tsx` | Frontend entry point: mounts the bar, provider context and CC connection lifecycle. |
-| `src/components/nord-bar.tsx` | Composes left/right widget lanes, taskbar icons, centered clock and horizontal frame edge. |
+| `src/components/rime-bar.tsx` | Renders version-2 Left/Center/Right zones, groups, explicit spacers, movable clock/taskbar blocks and horizontal frame edge. |
 | `src/index.css` | Base styling and CSS imports. |
 | `src/frost-bar.css` | Main theme, widget surfaces, frame geometry, hover behavior, scrolling and small animations. |
 | `src/components/bar/glazewm.tsx` | Workspace buttons and workspace focus interaction. |
@@ -105,7 +105,7 @@ These files live in `control-center/`. A C# file may contain several related cla
 
 | File | Responsibility |
 |---|---|
-| `NordControlCenter.cs` | WPF window/application startup, page composition, anchor/hover integration and rendering; delegates placement and animation to owned controllers. |
+| `RimeControlCenter.cs` | WPF window/application startup, page composition, anchor/hover integration and rendering; delegates placement and animation to owned controllers. |
 | `PanelPlacementController.cs` | Physical-pixel positioning and monitor constraints, with injectable monitor/native-position adapters and no-activation Windows positioning. |
 | `PanelFrameGeometry.cs` | Pure frame outline points, radius limits and transparent/opaque bar-join geometry. |
 | `ControlCenterTab.cs` | Stable tab IDs and explicit title/visual ordering definitions. |
@@ -131,7 +131,7 @@ These files live in `control-center/`. A C# file may contain several related cla
 | `AppearancePublisher.cs` | Separate cached font payload channel and unchanged-state publication suppression. |
 | `WindowsThemeHost.cs` | External adapters for source images, palette extraction, frost, dispatcher, shared transitions, borders and bridge delivery. |
 | `ControlCenterTheme.cs` | Maps semantic roles such as Text, Accent, Raised and Hover to live brushes; updates existing controls without rebuilding them. |
-| `NordMenu.cs` | Shared non-activating themed context menu; dismisses on outside click/Escape. |
+| `RimeMenu.cs` | Shared non-activating themed context menu; dismisses on outside click/Escape. |
 | `TaskActions.cs` | Validates taskbar windows, focuses them and supplies window menu actions; contains `GlazeCommand`. Both the explicit End task action and `/closeall` can terminate app processes. |
 | `TaskPins.cs` | Pin/move/unpin context menus, app identity resolution, atomic workspace-rule edits and persistent taskbar ordering. Reuses canonical launcher rules and scopes browser pins by title to avoid cross-workspace conflicts. |
 | `WorkspacePins.cs` | Builds pin snapshots from rules/catalog data, generates pin icons and launches or focuses pinned apps. |
@@ -207,7 +207,7 @@ These files live in `shared/` and are compiled where needed.
 
 | File | Responsibility |
 |---|---|
-| `spotlight/NordSpotlight.cs` | Search window, keyboard selection/completion, result list and action dispatch. |
+| `spotlight/RimeSpotlight.cs` | Search window, keyboard selection/completion, result list and action dispatch. |
 | `spotlight/SearchProviders.cs` | Search result model, slash-command discovery, app/window/file/path/web/settings search routing. |
 | `spotlight/Calculator.cs` | Calculator expression parser and unit conversion. |
 | `spotlight/WindowSearch.cs` | Glaze/native running-window discovery, window focusing and installed-app catalog refresh. |
@@ -216,13 +216,13 @@ These files live in `shared/` and are compiled where needed.
 | `spotlight/SpotlightTheme.cs` | Spotlight's use of shared colors, frost, font and motion settings. |
 | `spotlight/AppUsageTracker.cs` | Foreground-activation tracking used for local app ranking without periodic whole-process scans. |
 | `spotlight/launch-apps.ps1` | Older launch-batch implementation retained for compatibility; the current `/openall` command uses native `WorkspaceBatch` instead. |
-| `workspace-indicator/NordWorkspaceIndicator.cs` | Workspace overlay window, Glaze queries, hold-key lifecycle, focus actions and presentation coordination. |
+| `workspace-indicator/RimeWorkspaceIndicator.cs` | Workspace overlay window, Glaze queries, hold-key lifecycle, focus actions and presentation coordination. |
 | `workspace-indicator/IndicatorVariants.cs` | Gallery/Ribbon presentation alternatives alongside the classic view. |
-| `runtime/NordRuntime.cs` | Per-session process recovery, suspend/resume handling and recovery logging. Does not intentionally kill/restart a healthy Zebar process. |
+| `runtime/RimeRuntime.cs` | Per-session process recovery, suspend/resume handling and recovery logging. Does not intentionally kill/restart a healthy Zebar process. |
 
 ## Configuration, installation and generated output
 
-The source tree is the workshop. The installed pack normally lives at `%USERPROFILE%\.glzr\zebar\nord-rice`. Its executables, shared state and preferences are colocated so helpers agree on file locations.
+The source tree is the workshop. The installed pack normally lives at `%USERPROFILE%\.glzr\zebar\rime`. Its executables, shared state and preferences are colocated so helpers agree on file locations.
 
 | File or category | Responsibility |
 |---|---|
@@ -232,7 +232,7 @@ The source tree is the workshop. The installed pack normally lives at `%USERPROF
 | `glazewm.html` | HTML host for the frontend entry point. |
 | `zpack.json` | Zebar pack/widget metadata, monitor placement and allowed shell commands. |
 | `workspaces.json` | Workspace names, labels, monitor assignments, app rules and persistent pin metadata. |
-| `public/rice-widgets.json` → installed `rice-widgets.json` | Widget visibility and left/right lane order. |
+| `public/rice-widgets.json` → installed `rice-widgets.json` | Widget visibility, three-zone order, groups and explicit spacers (with legacy two-lane migration). |
 | `control-center/control-center-layout.json` | CC tab-motion timing settings. |
 | `control-center/control-center-styles.xaml` | Native control templates and styles. |
 | Installed `bar-appearance.json` | Fonts, tint, frost, radius, motion, CC dimensions, player/ribbon settings and lock-screen preferences. |
@@ -253,7 +253,7 @@ The source tree is the workshop. The installed pack normally lives at `%USERPROF
 | `dist/`, helper `.exe` files, `.build-stamp`, preview PNGs | Generated output, not the authoritative source to edit. |
 | `docs/` | Feature behavior, setup, architecture and investigation notes. |
 
-Calendar credentials/private feeds are stored separately under `%LOCALAPPDATA%\NordRice\GoogleCalendar` using Windows user encryption. Blurred lock-screen copies live under `%LOCALAPPDATA%\NordRice\LockScreen`. Neither should be treated as portable source defaults.
+Calendar credentials/private feeds are stored separately under `%LOCALAPPDATA%\Rime\GoogleCalendar` using Windows user encryption. Blurred lock-screen copies live under `%LOCALAPPDATA%\Rime\LockScreen`. Neither should be treated as portable source defaults.
 
 ## Verification files
 
@@ -294,15 +294,15 @@ Checks replace risky operations with fixtures/delegates rather than closing real
 
 **Changing wallpaper:** HoldKey reports the held key → WallpaperPicker selects a WallpaperCategory/image → thumbnails and desktop material are prepared → DesktopWallpaper asks BarAppearance for the next palette/frost and shared start time → native windows and browser surfaces interpolate against that timestamp → desktop covers fade → Windows commits the actual image → LockScreenWallpaper queues its separate blurred copy → covers/previews are released.
 
-**Pinning an app:** workspace-tasks sends a context request → TaskPins validates the window and resolves its app identity → NordMenu offers the action → workspaces.json is updated atomically → WorkspaceConfig/WorkspaceSync regenerate the owned rule section → WorkspacePins broadcasts the new pin list → Solid signals update the bars. Reordering changes taskbar-order.json, not window placement.
+**Pinning an app:** workspace-tasks sends a context request → TaskPins validates the window and resolves its app identity → RimeMenu offers the action → workspaces.json is updated atomically → WorkspaceConfig/WorkspaceSync regenerate the owned rule section → WorkspacePins broadcasts the new pin list → Solid signals update the bars. Reordering changes taskbar-order.json, not window placement.
 
 **Calendar:** CalendarView chooses a displayed month/date → an ICalendarSource loads that visible range → CalendarConnections merges private iCal and optional Google results → CalendarSnapshot.ForDay selects/orders items → the view renders the chosen date's timeline. Fake sources implement the same interface in tests.
 
 **Reset balance:** the Reset button explicitly invokes the audio setter even if its slider already reads zero → StereoBalance writes both channel values using the live endpoint level → the UI reads the actual result → an older asynchronous device refresh is prevented from replacing the newer edit.
 
-**Spotlight commands:** bar search sends a request through SearchBridge → SpotlightSearch produces typed SpotlightResult objects → NordSpotlight dispatches the selected result → WorkspaceBatch reads live workspace windows and BatchAppSettings. `/openall` launches configured missing apps; `/closeall` force-terminates each validated workspace app process once, protecting the shell and rice services and reporting failures.
+**Spotlight commands:** bar search sends a request through SearchBridge → SpotlightSearch produces typed SpotlightResult objects → RimeSpotlight dispatches the selected result → WorkspaceBatch reads live workspace windows and BatchAppSettings. `/openall` launches configured missing apps; `/closeall` force-terminates each validated workspace app process once, protecting the shell and rice services and reporting failures.
 
-**Recovering from a crash:** NordRuntime notices a missing process and starts it → the new bar reconnects → the helper supplies a complete versioned snapshot → stale messages cannot overwrite the restored wallpaper palette. Recovery restores availability; it does not diagnose or repair the native crash itself.
+**Recovering from a crash:** RimeRuntime notices a missing process and starts it → the new bar reconnects → the helper supplies a complete versioned snapshot → stale messages cannot overwrite the restored wallpaper palette. Recovery restores availability; it does not diagnose or repair the native crash itself.
 
 ## Application lifetime
 
@@ -311,6 +311,6 @@ Checks replace risky operations with fixtures/delegates rather than closing real
 Static facades retained for compatibility delegate to the extracted owners. Geometry, parsing and other pure helpers stay static. The migration and resource ownership map are recorded in [control-center-cleanup-plan.md](control-center-cleanup-plan.md). Comparable live measurements and both-monitor smoke checks remain necessary before drawing conclusions about performance or native crash stability.
 ## Notification inbox
 
-`NotificationInbox.cs` owns deduplication, local state, bounded history and debounced persistence behind `INotificationStore`. `NotificationCenter.cs` connects that instance to application lifetime, Focus events, the badge and authenticated bridge commands. `NotificationsView.cs` is the lazy, virtualized WPF inbox. `shared/NotificationItem.cs` is the shared transport model; `NotificationActivation.cs` launches the companion through its package identity. `notifications/NordNotificationListener.cs` owns Windows listener permission/events, native-dismiss validation and its reconnecting bridge client. `notifications/install.ps1` packages/signs/registers the optional companion only when the installer receives `-Notifications`.
+`NotificationInbox.cs` owns deduplication, local state, bounded history and debounced persistence behind `INotificationStore`. `NotificationCenter.cs` connects that instance to application lifetime, Focus events, the badge and authenticated bridge commands. `NotificationsView.cs` is the lazy, virtualized WPF inbox. `shared/NotificationItem.cs` is the shared transport model; `NotificationActivation.cs` launches the companion through its package identity. `notifications/RimeNotificationListener.cs` owns Windows listener permission/events, native-dismiss validation and its reconnecting bridge client. `notifications/install.ps1` packages/signs/registers the optional companion only when the installer receives `-Notifications`.
 
 See [notification setup and implementation status](notification-center.md) for the supported features and live-verification boundary.

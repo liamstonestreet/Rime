@@ -22,7 +22,7 @@ sealed class HoldKey:IDisposable {
  public HoldKey(int virtualKey){key=pendingKey=virtualKey;}
  public void Rebind(int virtualKey){if(Interlocked.Exchange(ref pendingKey,virtualKey)==virtualKey)return;if(threadId!=0)PostThreadMessage(threadId,0x8001,IntPtr.Zero,IntPtr.Zero);}
 
- public void Start(){if(started||disposed)return;started=true;var thread=new Thread(Run){IsBackground=true,Name="Nord hold key"};thread.Start();}
+ public void Start(){if(started||disposed)return;started=true;var thread=new Thread(Run){IsBackground=true,Name="Rime hold key"};thread.Start();}
  public void Dispose(){disposed=true;if(threadId!=0)PostThreadMessage(threadId,0x12,IntPtr.Zero,IntPtr.Zero);}
  void Run(){
   if(disposed)return;MSG initial;PeekMessage(out initial,IntPtr.Zero,0,0,0);threadId=GetCurrentThreadId();if(disposed)return;key=pendingKey;

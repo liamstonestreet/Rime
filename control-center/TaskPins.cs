@@ -42,22 +42,22 @@ static class TaskPins {
    if(rule==null&&window==null)throw new Exception("This app is no longer available");
    app=rule==null?(identity??Identify(window,request.handle)):WorkspacePins.Resolve(rule,AppCatalog.Load());
   });
-  var rows=new List<NordMenuItem>();
-  if(window!=null)rows.Add(new NordMenuItem("Focus window",()=>TaskActions.Focus(request.id,request.handle)));
-  else rows.Add(new NordMenuItem("Open app",()=>Launch(request.pinId)));
+  var rows=new List<RimeMenuItem>();
+  if(window!=null)rows.Add(new RimeMenuItem("Focus window",()=>TaskActions.Focus(request.id,request.handle)));
+  else rows.Add(new RimeMenuItem("Open app",()=>Launch(request.pinId)));
   bool unpin=rule!=null&&rule.workspace==request.workspace&&rule.pinned!=false;
   if(rule!=null||app!=null){var existing=rule;var launch=app;
    string label=unpin?"Unpin from this workspace":rule!=null&&rule.workspace!=request.workspace?"Move pin here (from workspace "+rule.workspace+")":"Pin to this workspace";
-   rows.Add(new NordMenuItem(label,()=>Save(request,existing,launch,unpin),unpin?"Keeps startup placement. Running windows stay where they are.":"Stays in this taskbar when closed. Opens here only when the app has no other open window."));
-  }else rows.Add(new NordMenuItem("App launcher unavailable",null,"This app needs an installed launcher before it can be pinned."));
-  if(window!=null)rows.Add(new NordMenuItem("End task",()=>TaskActions.End(request.id,request.handle),"Force closes the app. Unsaved changes can be lost.",true));
-  NordMenu.Show(app==null?(window==null?"Workspace app":Value(window,"processName")):app.Name,rows,request.x,request.y);
- }catch(Exception ex){NordMenu.Log("workspace task menu: "+ex.Message);}}
+   rows.Add(new RimeMenuItem(label,()=>Save(request,existing,launch,unpin),unpin?"Keeps startup placement. Running windows stay where they are.":"Stays in this taskbar when closed. Opens here only when the app has no other open window."));
+  }else rows.Add(new RimeMenuItem("App launcher unavailable",null,"This app needs an installed launcher before it can be pinned."));
+  if(window!=null)rows.Add(new RimeMenuItem("End task",()=>TaskActions.End(request.id,request.handle),"Force closes the app. Unsaved changes can be lost.",true));
+  RimeMenu.Show(app==null?(window==null?"Workspace app":Value(window,"processName")):app.Name,rows,request.x,request.y);
+ }catch(Exception ex){RimeMenu.Log("workspace task menu: "+ex.Message);}}
  static async void Launch(string id){var result=await Task.Run(()=>WorkspacePins.Launch(id));var data=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(result);if(data.ContainsKey("pinError"))MessageBox.Show(Convert.ToString(data["pinError"]),"Workspace app");}
  static async void Save(Request request,WorkspaceApp rule,AppEntry app,bool unpin){try{await Task.Run(()=>{
    // Revalidate running targets, rather than persisting a reused or stale window handle.
    Dictionary<string,object> window=null;if(!String.IsNullOrEmpty(request.id))window=TaskActions.Validate(request.id,request.handle);
-   using(var mutex=new Mutex(false,"Local\\LiamNordWorkspaceRules")){bool acquired=false;try{
+   using(var mutex=new Mutex(false,"Local\\LiamRimeWorkspaceRules")){bool acquired=false;try{
     try{acquired=mutex.WaitOne(5000);}catch(AbandonedMutexException){acquired=true;}if(!acquired)throw new Exception("App rules are busy. Try again.");
     var path=AppCatalog.WorkspacesPath;var original=File.ReadAllText(path);
     var updated=Edit(original,request.workspace,rule==null?null:rule.id,app,window==null?null:Value(window,"processName"),unpin,window==null?null:Value(window,"title"));

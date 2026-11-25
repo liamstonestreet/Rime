@@ -97,7 +97,7 @@ static class DesktopWallpaper {
  public static Task Apply(string path){return coordinator.Apply(path);}
  internal static Task ClearPrepared(){return coordinator.ClearPrepared();}
  internal static void DiscardUnused(){coordinator.DiscardUnused();}
- public static void Stop(){coordinator.Dispose();}
+ public static void Stop(){DiscordMaterialSync.Stop();coordinator.Dispose();}
  internal static System.Drawing.RectangleF Place(string style,double iw,double ih,int w,int h){return WindowsDesktopWallpaperRenderer.Place(style,iw,ih,w,h);}
 }
 
@@ -114,7 +114,7 @@ sealed class CoverWindow : System.Windows.Forms.Form,IWallpaperFadeCover {
   // be replaced by WinForms' default Opacity=1 during its first visibility update.
   Opacity=0;AutoScaleMode=System.Windows.Forms.AutoScaleMode.None;
   this.picture=picture;FormBorderStyle=System.Windows.Forms.FormBorderStyle.None;ShowInTaskbar=false;StartPosition=System.Windows.Forms.FormStartPosition.Manual;
-  Bounds=bounds;BackColor=System.Drawing.Color.Black;Text="Nord Wallpaper Fade";
+  Bounds=bounds;BackColor=System.Drawing.Color.Black;Text="Rime Wallpaper Fade";
   SetStyle(System.Windows.Forms.ControlStyles.AllPaintingInWmPaint|System.Windows.Forms.ControlStyles.UserPaint|System.Windows.Forms.ControlStyles.OptimizedDoubleBuffer,true);
   if(show)ShowPrepared(bounds);
  }
@@ -145,7 +145,7 @@ static class GlobalHotkeys {
 
  public static bool Register(string combo,Action action){
   uint modifiers,key;if(!Parse(combo,out modifiers,out key))return false;
-  if(sink==null){sink=new HwndSource(new HwndSourceParameters("Nord hotkeys"){ParentWindow=new IntPtr(-3)});sink.AddHook(Hook);} // message-only window
+  if(sink==null){sink=new HwndSource(new HwndSourceParameters("Rime hotkeys"){ParentWindow=new IntPtr(-3)});sink.AddHook(Hook);} // message-only window
   int id=actions.Count+1;
   if(!RegisterHotKey(sink.Handle,id,modifiers,key))return false;
   actions[id]=action;return true;

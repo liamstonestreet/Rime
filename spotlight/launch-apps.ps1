@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 $wm = Join-Path $env:ProgramFiles 'glzr.io\GlazeWM\cli\glazewm.exe'
 if (-not (Test-Path $wm)) { $wm = (Get-Command glazewm -ErrorAction Stop).Source }
 $configPath = Join-Path $env:USERPROFILE '.glzr\glazewm\config.yaml'
-$mutex = New-Object Threading.Mutex($false, 'Local\LiamNordWorkspaceRules')
+$mutex = New-Object Threading.Mutex($false, 'Local\LiamRimeWorkspaceRules')
 if (-not $mutex.WaitOne(0)) { exit }
 $original = $null
 try {

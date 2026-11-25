@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -12,7 +12,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using System.Windows.Automation;
 
-class NordControlCenter : Window,IDisposable {
+class RimeControlCenter : Window,IDisposable {
  static readonly string Request=ControlCenterRequests.Position;
  EventWaitHandle signal;bool interacting,disposed,hasClosed;
  internal bool HasClosed {get{return hasClosed;}}Action appearanceChanged,frostRendered;Action<string> hoverAction,pinAction,focusAction;
@@ -89,7 +89,7 @@ class NordControlCenter : Window,IDisposable {
  readonly TranslateTransform slide=new TranslateTransform();
  Border surface;
  // Panel heights per tab, measured from their content (Fit); exposed for the checks.
- internal static readonly int MenuTab=ControlCenterTabDefinition.Index(ControlCenterTab.Menu),AudioTab=ControlCenterTabDefinition.Index(ControlCenterTab.Audio),RiceTab=ControlCenterTabDefinition.Index(ControlCenterTab.Configure),FocusTab=ControlCenterTabDefinition.Index(ControlCenterTab.Focus);
+ internal static readonly int MenuTab=ControlCenterTabDefinition.Index(ControlCenterTab.Menu),AudioTab=ControlCenterTabDefinition.Index(ControlCenterTab.Audio),AppearanceTab=ControlCenterTabDefinition.Index(ControlCenterTab.Appearance),RiceTab=ControlCenterTabDefinition.Index(ControlCenterTab.Configure),FocusTab=ControlCenterTabDefinition.Index(ControlCenterTab.Focus);
  ControlCenterTab selected=ControlCenterTab.Menu;
  int selectedTab {get{return ControlCenterTabDefinition.Index(selected);}}
  readonly StackPanel focusPage=new StackPanel();
@@ -149,7 +149,8 @@ class NordControlCenter : Window,IDisposable {
   if(FocusMode.Transitioning){outsideSince=DateTime.MinValue;return;}
   if(PowerMenu.IsOpen){if(IsVisible)Conceal();return;}
   Point p;if(!GetCursorPos(out p))return;
-  if(!IsVisible||closing){foreach(var v in anchors){double l=double.Parse(v[3]),t=double.Parse(v[4]),rr=double.Parse(v[5]),b=double.Parse(v[6]);if(p.x>=l&&p.x<=rr&&p.y>=t&&p.y<=b&&OverBar(p)){currentAnchor=v[7];ReadPosition(SnapToBar(v));Reveal();return;}}return;}
+  if(!IsVisible||closing)return; // Only a live clock hover event may open the panel.
+
   WindowRect r;if(!GetWindowRect(new System.Windows.Interop.WindowInteropHelper(this).Handle,out r))return;
   double visibleBottom=r.top+(Edge+surface.ActualHeight)*(r.bottom-r.top)/Math.Max(1,Height);
   bool insidePanel=p.x>=r.left&&p.x<=r.right&&p.y>=r.top&&p.y<=visibleBottom;
@@ -162,10 +163,10 @@ class NordControlCenter : Window,IDisposable {
  }
  bool closing;
  static Brush B(string s) {return ControlCenterTheme.Current.Brush(s);}
- public NordControlCenter():this(new WindowsPanelMonitorSource(),null){}
- internal NordControlCenter(IPanelMonitorSource monitors,IPanelPositionTarget target) {
+ public RimeControlCenter():this(new WindowsPanelMonitorSource(),null){}
+ internal RimeControlCenter(IPanelMonitorSource monitors,IPanelPositionTarget target) {
   placement=new PanelPlacementController(monitors,target??new WindowsPanelPositionTarget(this),Edge);
-  LoadTabLayout();Title="Nord Control Center"; Width=BarAppearance.Settings.centerWidth; Height=400+Edge; LocationChanged+=delegate{KeepPlace();}; SizeChanged+=delegate{KeepPlace();}; WindowStyle=WindowStyle.None; ResizeMode=ResizeMode.NoResize;
+  LoadTabLayout();Title="Rime Control Center"; Width=BarAppearance.Settings.centerWidth; Height=400+Edge; LocationChanged+=delegate{KeepPlace();}; SizeChanged+=delegate{KeepPlace();}; WindowStyle=WindowStyle.None; ResizeMode=ResizeMode.NoResize;
   AllowsTransparency=true; Background=Brushes.Transparent; Topmost=true; ShowInTaskbar=false; ShowActivated=false; FontFamily=RiceFont.Current; FontSize=14; Foreground=B("Text");
   var panel=new Border { Background=Brushes.Transparent,CornerRadius=new CornerRadius(0,0,24,24),Padding=new Thickness(24,8,8,24), BorderBrush=B("SoftEdge"),BorderThickness=new Thickness(0),ClipToBounds=true };
   panel.VerticalAlignment=VerticalAlignment.Top;panel.Height=400;surface=panel;panel.RenderTransform=slide;panel.CacheMode=new BitmapCache();animations=new PanelAnimationController(this,panel,slide,force=>UpdateShape(force));
@@ -203,11 +204,11 @@ class NordControlCenter : Window,IDisposable {
   hoverTimer=new DispatcherTimer {Interval=Fast};
   hoverTimer.Tick+=delegate {if(disposed)return;if(signal!=null&&signal.WaitOne(0))LoadAnchors(); CheckHover(); if(IsVisible && DateTime.UtcNow-lastClock>TimeSpan.FromSeconds(1)){lastClock=DateTime.UtcNow;UpdateClock();if(selected==ControlCenterTab.Audio){audio.Tick();}} if(IsVisible&&!closing&&selected==ControlCenterTab.Audio)audio.RefreshIfDue(10);Pace();};hoverAction=HoverAnchor;pinAction=PinAnchor;focusAction=OpenFocusAnchor;Closed+=delegate{hasClosed=true;Dispose();};
  }
- // Open: poll at 60 Hz to detect leaving. Hidden: the bar sends a hover event, so polling is only a
- // fallback: 1 Hz while a bar is connected, 10 Hz if not (helper restarted, bar reconnecting).
+ // Open: poll to detect leaving. Hidden: live bar events open the panel; only slow anchor-file maintenance remains.
  DispatcherTimer hoverTimer; static readonly TimeSpan Fast=TimeSpan.FromMilliseconds(16);
- void Pace(){var want=IsVisible?Fast:TimeSpan.FromMilliseconds(MediaBridge.BarAlive?1000:100);if(hoverTimer.Interval!=want)hoverTimer.Interval=want;}
- void HoverAnchor(string key){Point p;if(PowerMenu.IsOpen||(IsVisible&&!closing)||!GetCursorPos(out p)||!OverBar(p))return;foreach(var v in anchors)if(v[7]==key){currentAnchor=v[7];ReadPosition(SnapToBar(v));Reveal();return;}}
+ void Pace(){var want=IsVisible?Fast:TimeSpan.FromMilliseconds(1000);if(hoverTimer.Interval!=want)hoverTimer.Interval=want;}
+ internal static string[] HoverBounds(string message){var parts=(message??"").Split(' ');if(parts.Length!=8||!AnchorKey.IsMatch(parts[0]))return null;var numbers=new double[7];for(int i=0;i<7;i++)if(!double.TryParse(parts[i+1],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out numbers[i])||double.IsNaN(numbers[i])||double.IsInfinity(numbers[i])||Math.Abs(numbers[i])>1000000)return null;if(numbers[2]<=0||numbers[2]>8||numbers[5]<=numbers[3]||numbers[6]<=numbers[4])return null;return parts.Skip(1).Concat(new[]{parts[0]}).ToArray();}
+ void HoverAnchor(string key){Point p;if(PowerMenu.IsOpen||(IsVisible&&!closing)||!GetCursorPos(out p)||!OverBar(p))return;var fresh=HoverBounds(key);if(fresh==null)return;{var c=System.Globalization.CultureInfo.InvariantCulture;if(p.x<double.Parse(fresh[3],c)||p.x>double.Parse(fresh[5],c)||p.y<double.Parse(fresh[4],c)||p.y>double.Parse(fresh[6],c))return;key=fresh[7];anchors.RemoveAll(v=>v[7]==key);anchors.Add(fresh);}foreach(var v in anchors)if(v[7]==key){currentAnchor=v[7];ReadPosition(SnapToBar(v));Reveal();return;}}
  void FitPanel(bool animate){if(disposed)return;animations.ResizeHeight(Fit(selectedTab),maxHeight,animate,TabMs,Edge);}
  void ResizeUnderline(){if(disposed)return;animations.ResizeUnderline(underline,selectedTab,pages.Length,tabsRow.ActualWidth);}
  FrameworkElement[] pages,contents;Grid tabsRow;Border underline;bool refitQueued;
@@ -226,9 +227,9 @@ class NordControlCenter : Window,IDisposable {
  }
  double TabMs {get{return Motion.Ms(tabTransitionMs);}}
  void FreezeTabHeight(){animations.FreezeHeight(Edge);}
- FrameworkElement BuildPage(ControlCenterTab id){switch(id){case ControlCenterTab.Menu:return menu;case ControlCenterTab.Audio:return audio;case ControlCenterTab.Configure:return BuildRice();case ControlCenterTab.Focus:return focusPage;default:throw new ArgumentOutOfRangeException("id");}}
+ FrameworkElement BuildPage(ControlCenterTab id){switch(id){case ControlCenterTab.Menu:return menu;case ControlCenterTab.Audio:return audio;case ControlCenterTab.Appearance:return RiceLayout.BuildAppearance();case ControlCenterTab.Configure:return BuildRice();case ControlCenterTab.Focus:return focusPage;default:throw new ArgumentOutOfRangeException("id");}}
 
- StackPanel BuildRice(){return RiceLayout.BuildAppearance();}
+ StackPanel BuildRice(){return RiceLayout.BuildConfigure();}
  StackPanel BuildLayout(){return RiceLayout.BuildLayout();}
 
  internal void SetPinned(bool value){pinned=value;pinCenter.Content=value?"Pinned":"Pin";pinCenter.ToolTip=value?"Unpin control center":"Keep control center open";pinCenter.Foreground=B(value?"Accent":"Muted");pinCenter.Background=B(value?"Selected":"Raised");}

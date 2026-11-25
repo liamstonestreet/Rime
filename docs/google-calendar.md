@@ -19,7 +19,7 @@ This is the simplest option for read-only calendar events. It needs no API key, 
 
 Open **Private iCal** again to rename, replace, or remove individual connections. **Cancel** leaves the saved list unchanged. Removing all rows and saving removes only the iCal connections; **Disconnect** clears both the iCal links and any OAuth token. Reinstalling the pack preserves connections.
 
-Links are encrypted with Windows DPAPI in `%LOCALAPPDATA%\NordRice\GoogleCalendar\feeds.bin`. They never go into the pack, repository, logs, or Zebar bridge. Fields remain masked when you reopen the dialog. A failed encryption operation does not fall back to plaintext. Network requests use HTTPS directly to Google Calendar; redirects are rejected. Event data stays in memory.
+Links are encrypted with Windows DPAPI in `%LOCALAPPDATA%\Rime\GoogleCalendar\feeds.bin`. They never go into the pack, repository, logs, or Zebar bridge. Fields remain masked when you reopen the dialog. A failed encryption operation does not fall back to plaintext. Network requests use HTTPS directly to Google Calendar; redirects are rejected. Event data stays in memory.
 
 This option includes **events, not Google Tasks**, and cannot edit events. Each calendar requires its own link. Some managed accounts or calendars you do not own may not offer a secret address; ask the owner/admin about the available sharing options. Google describes this method in its [calendar synchronization instructions](https://support.google.com/calendar/answer/37648?hl=en).
 
@@ -31,7 +31,7 @@ Use either feeds or OAuth for a given calendar. Connecting the same calendar thr
 
 This desktop helper needs its own OAuth application. Connecting Google Calendar to ChatGPT does not authorize a separately running Windows application.
 
-1. Open [Google Cloud Console](https://console.cloud.google.com/) and create or select a project, such as **Nord Rice Calendar**.
+1. Open [Google Cloud Console](https://console.cloud.google.com/) and create or select a project, such as **Rime Calendar**.
 2. Under **APIs & Services → Library**, enable **Google Calendar API** and **Google Tasks API** in that project.
 3. Open **Google Auth Platform**. Complete **Branding** with an app name and your contact email. Under **Audience**, choose the appropriate audience for your account. For a personal Gmail account, use **External**, keep it in **Testing** initially, and add your own Google email as a test user.
 4. Under **Data Access**, add these read-only scopes:
@@ -53,7 +53,7 @@ Google's [desktop OAuth documentation](https://developers.google.com/identity/pr
 
 ## Privacy and synchronization
 
-Client metadata and Google tokens are stored under `%LOCALAPPDATA%\NordRice\GoogleCalendar`, encrypted with Windows DPAPI for the current Windows user. They are independent of the widget pack, so reinstalling the theme preserves sign-in. Nothing is stored in source files or sent through the Zebar bridge. If Windows encryption is unavailable, the app fails rather than saving plaintext credentials. Keep the original downloaded OAuth JSON out of the repository.
+Client metadata and Google tokens are stored under `%LOCALAPPDATA%\Rime\GoogleCalendar`, encrypted with Windows DPAPI for the current Windows user. They are independent of the widget pack, so reinstalling the theme preserves sign-in. Nothing is stored in source files or sent through the Zebar bridge. If Windows encryption is unavailable, the app fails rather than saving plaintext credentials. Keep the original downloaded OAuth JSON out of the repository.
 
 Event/task data is held in memory only. Selecting another date in the loaded range does not issue another API request. The visible Menu refreshes at most every five minutes; hidden tabs do not poll Google. Pagination is followed for calendars, events, task lists and tasks, and network calls are asynchronous/cancellable. Disconnect removes this PC's saved token and clears its in-memory calendar data; it does not revoke the grant in your Google Account. To revoke the grant globally, remove the app under your Google Account's connected apps.
 

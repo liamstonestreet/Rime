@@ -44,6 +44,9 @@ static class Motion {
 /// value, so the same call works again after the slider moves. 100% is the original look, 0% square.
 /// </summary>
 static class Roundness {
+ static readonly DependencyProperty ScopeProperty=DependencyProperty.RegisterAttached("RoundnessScope",typeof(double),typeof(Roundness),new FrameworkPropertyMetadata(-1.0,FrameworkPropertyMetadataOptions.Inherits));
+ static Roundness(){EventManager.RegisterClassHandler(typeof(FrameworkElement),FrameworkElement.LoadedEvent,new RoutedEventHandler(OnLoaded),true);}
+ static void OnLoaded(object sender,RoutedEventArgs args){var node=sender as FrameworkElement;if(node==null)return;double scale=(double)node.GetValue(ScopeProperty);ApplyNode(node,scale<0?Scale:scale);}
  static readonly ConditionalWeakTable<DependencyObject,object> designed=new ConditionalWeakTable<DependencyObject,object>();
 
  /// <summary>The current scale (corner radius / 100), read from the settings file.</summary>
@@ -51,15 +54,21 @@ static class Roundness {
 
  public static void Apply(DependencyObject root){Apply(root,Scale);}
  public static void Apply(DependencyObject root,double scale){
-  if(root==null)return;
+  if(root==null)return;root.SetValue(ScopeProperty,scale);Walk(root,scale);
+ }
+ static void ApplyNode(DependencyObject root,double scale){
   var border=root as Border;
   if(border!=null){var c=(CornerRadius)designed.GetValue(border,b=>((Border)b).CornerRadius);border.CornerRadius=new CornerRadius(c.TopLeft*scale,c.TopRight*scale,c.BottomRight*scale,c.BottomLeft*scale);}
   var element=root as UIElement;var clip=element==null?null:element.Clip as RectangleGeometry;
   if(clip!=null&&!clip.IsFrozen){var r=(Size)designed.GetValue(clip,g=>new Size(((RectangleGeometry)g).RadiusX,((RectangleGeometry)g).RadiusY));clip.RadiusX=r.Width*scale;clip.RadiusY=r.Height*scale;}
+  var rectangle=root as System.Windows.Shapes.Rectangle;
+  if(rectangle!=null){var r=(Size)designed.GetValue(rectangle,g=>new Size(((System.Windows.Shapes.Rectangle)g).RadiusX,((System.Windows.Shapes.Rectangle)g).RadiusY));rectangle.RadiusX=r.Width*scale;rectangle.RadiusY=r.Height*scale;}
+ }
+ static void Walk(DependencyObject root,double scale){ApplyNode(root,scale);
   int count=root is Visual?VisualTreeHelper.GetChildrenCount(root):0;
-  for(int i=0;i<count;i++)Apply(VisualTreeHelper.GetChild(root,i),scale);
+  for(int i=0;i<count;i++)Walk(VisualTreeHelper.GetChild(root,i),scale);
   // Collapsed content has no visual children yet; its logical tree still holds the borders.
-  if(count==0)foreach(var child in LogicalTreeHelper.GetChildren(root))if(child is DependencyObject)Apply((DependencyObject)child,scale);
+  if(count==0)foreach(var child in LogicalTreeHelper.GetChildren(root))if(child is DependencyObject)Walk((DependencyObject)child,scale);
  }
 }
 

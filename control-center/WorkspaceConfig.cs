@@ -28,7 +28,7 @@ static class WorkspaceConfig {
  /// <summary>Applies workspaces.json to GlazeWM. Returns whether app rules are on afterwards.</summary>
  public static bool Apply(string action){
   if(action!="status"&&action!="on"&&action!="off"&&action!="sync")throw new ArgumentException("Unknown action");
-  lock(gate)using(var mutex=new Mutex(false,"Local\\LiamNordWorkspaceRules")){
+  lock(gate)using(var mutex=new Mutex(false,"Local\\LiamRimeWorkspaceRules")){
    bool held=false;
    try{
     try{held=mutex.WaitOne(5000);}catch(AbandonedMutexException){held=true;}
@@ -38,7 +38,7 @@ static class WorkspaceConfig {
     if(WorkspaceSync.Stopping&&action!="status")return enabled;
     if(action=="status")return enabled;
     // Lock-in marks the rule lines it rewrote; regenerating them now would break its restore.
-    if(original.Contains("# nord-focus-owned-"))throw new LockInActive();
+    if(original.Contains("# rime-focus-owned-"))throw new LockInActive();
     bool wantRules=action=="sync"?enabled:action=="on";
     string next=Generate(original,Load(),wantRules);
     if(next!=original&&!WorkspaceSync.Stopping){
@@ -84,7 +84,7 @@ static class WorkspaceConfig {
  public static string Generate(string config,WorkspaceDefinition[] workspaces,bool rules){
   string nl=config.Contains("\r\n")?"\r\n":"\n";
   // Workspaces section: owned entirely by workspaces.json, in its order.
-  var ws=new List<string>{"workspaces:","  # Generated from nord-rice\\workspaces.json. Edit that file instead; changes here are replaced."};
+  var ws=new List<string>{"workspaces:","  # Generated from rime\\workspaces.json. Edit that file instead; changes here are replaced."};
   foreach(var w in workspaces){
    ws.Add("  - name: "+Quote(w.name));
    if(w.monitor.HasValue)ws.Add("    bind_to_monitor: "+(w.monitor.Value-1));
@@ -99,7 +99,7 @@ static class WorkspaceConfig {
   // App assignment rules, regenerated as one marked block at the top of window_rules.
   config=new Regex("^"+Regex.Escape(RulesBegin)+@"\r?\n.*?^"+Regex.Escape(RulesEnd)+@"\r?\n",RegexOptions.Multiline|RegexOptions.Singleline).Replace(config,"");
   if(rules){
-   var lines=new List<string>{RulesBegin,"  # Startup-only app routing is handled by NordControlCenter.","  # Existing instances are never moved; no unconditional native assignment rules."};
+   var lines=new List<string>{RulesBegin,"  # Startup-only app routing is handled by RimeControlCenter.","  # Existing instances are never moved; no unconditional native assignment rules."};
    lines.Add(RulesEnd);
    var anchor=new Regex(@"^window_rules:[ \t]*\r?\n",RegexOptions.Multiline);
    if(!anchor.IsMatch(config))throw new Exception("No window_rules section in GlazeWM's config.");

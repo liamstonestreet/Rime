@@ -1,4 +1,4 @@
-  # BEGIN NORD GAME IGNORE RULES
+  # BEGIN RIME GAME IGNORE RULES
   # Games manage their own window/fullscreen state. Add game executables here.
   - commands: ['ignore']
     match:
@@ -11,4 +11,4 @@
       - window_process: { regex: '(?i)^javaw?$' }
         window_title: { regex: '(?i)minecraft' }
       - window_process: { equals: 'Minecraft.Windows' }
-  # END NORD GAME IGNORE RULES
+  # END RIME GAME IGNORE RULES

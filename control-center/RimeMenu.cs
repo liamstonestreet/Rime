@@ -9,26 +9,26 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
-/// <summary>One row in a <see cref="NordMenu"/>.</summary>
-sealed class NordMenuItem {
+/// <summary>One row in a <see cref="RimeMenu"/>.</summary>
+sealed class RimeMenuItem {
  public string Label; public string Hint; public bool Danger; public Action Run;
- public NordMenuItem(string label,Action run,string hint=null,bool danger=false){Label=label;Run=run;Hint=hint;Danger=danger;}
+ public RimeMenuItem(string label,Action run,string hint=null,bool danger=false){Label=label;Run=run;Hint=hint;Danger=danger;}
 }
 
 /// <summary>
-/// A Nord-themed right-click menu for the bar. WPF's ContextMenu only dismisses on click-away when its
+/// A Rime-themed right-click menu for the bar. WPF's ContextMenu only dismisses on click-away when its
 /// app has focus, and the control center deliberately never takes focus, so menus used to linger.
 /// This one never activates (full-screen apps and GlazeWM are untouched) and closes itself on any
 /// click outside it, on Escape, after a choice, or when another menu opens. Only one is open at a time.
 /// </summary>
-static class NordMenu {
+static class RimeMenu {
  static Window open;
  public static void Stop(){var window=open;open=null;if(window!=null)window.Close();}
 
  /// <summary>Shows a menu at the cursor. Call on the UI thread.</summary>
- public static void Show(string header,IList<NordMenuItem> items,int? anchorX=null,int? anchorY=null){
+ public static void Show(string header,IList<RimeMenuItem> items,int? anchorX=null,int? anchorY=null){
   Close();
-  var w=new Window{Title="Nord Menu",SizeToContent=SizeToContent.WidthAndHeight,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,AllowsTransparency=true,Background=Brushes.Transparent,
+  var w=new Window{Title="Rime Menu",SizeToContent=SizeToContent.WidthAndHeight,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,AllowsTransparency=true,Background=Brushes.Transparent,
    Topmost=true,ShowInTaskbar=false,ShowActivated=false,Focusable=false,Opacity=0,
    FontFamily=RiceFont.Current,Foreground=B("Text"),FontSize=12.5};
   w.Content=Build(header,items,()=>w.Close());Roundness.Apply(w.Content as DependencyObject,BarAppearance.Settings.radius/100.0);
@@ -70,7 +70,7 @@ static class NordMenu {
 
  static Brush B(string role){return ControlCenterTheme.Current.Brush(role);}
 
- static FrameworkElement Build(string header,IList<NordMenuItem> items,Action close){
+ static FrameworkElement Build(string header,IList<RimeMenuItem> items,Action close){
   var stack=new StackPanel{MinWidth=168};
   if(!String.IsNullOrWhiteSpace(header))
    stack.Children.Add(new TextBlock{Text=header,Foreground=B("Muted"),FontSize=11,Margin=new Thickness(10,4,10,6),TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=240});

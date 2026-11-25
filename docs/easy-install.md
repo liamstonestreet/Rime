@@ -6,7 +6,7 @@ From an extracted source folder, run this single command in normal **64-bit Wind
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -CleanDefaults
 ```
 
-If publishing only the `nord-custom` folder as the repository root, use `install.ps1 -CleanDefaults` instead. The root `setup.ps1` is the friendly entry point for the complete source tree.
+If publishing only the `rime` folder as the repository root, use `install.ps1 -CleanDefaults` instead. The root `setup.ps1` is the friendly entry point for the complete source tree.
 
 Setup detects existing applications and installs missing Node.js LTS, GlazeWM and Zebar through WinGet. If WinGet is missing, it attempts Microsoft's `Microsoft.WinGet.Client` repair flow. Windows may display UAC prompts for application installation. Network access and permission to install applications are required; organizational policies and unsupported Windows editions can block setup. Git, Visual Studio, Spotify, Discord, Obsidian and Windhawk are not required. Windows must supply .NET Framework 4.8 and its 64-bit compiler.
 
@@ -22,7 +22,7 @@ Repository: `https://github.com/liamstonestreet/Rime`. The following command bec
 irm https://raw.githubusercontent.com/liamstonestreet/Rime/main/bootstrap.ps1 | iex
 ```
 
-The bootstrap downloads a GitHub source ZIP, retains it under `%LOCALAPPDATA%\NordRice\source`, and runs setup with clean defaults. Git is unnecessary. Prefer a tested release tag or commit SHA for `-Ref` and the script URL rather than a moving branch. Private repositories need authenticated distribution, which this bootstrap does not implement.
+The bootstrap downloads a GitHub source ZIP, retains it under `%LOCALAPPDATA%\Rime\source`, and runs setup with clean defaults. Git is unnecessary. Prefer a tested release tag or commit SHA for `-Ref` and the script URL rather than a moving branch. Private repositories need authenticated distribution, which this bootstrap does not implement.
 
 For updates, rerun the same command. Existing settings and bridge tokens are retained. Before publishing, include only the intended source tree; do not upload the parent folder's backups, personal configuration archives, credentials or generated signing material. A release archive and the bootstrap URL still need to be published before the remote command is usable.
 

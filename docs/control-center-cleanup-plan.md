@@ -70,12 +70,12 @@ Application exit stops these owners before appearance coordination. Work already
 
 `ControlCenterApp` owns registration, single-instance signalling and the WPF application. `AppServices` is the composition root: it starts services in a defined order, arms cleanup before each start, and unwinds in reverse order on startup failure or exit. A cleanup exception is logged without skipping other owners. Registration arguments, named synchronization objects and executable paths remain compatible.
 
-`NordControlCenter` constructs presentation and exposes explicit start/stop interaction methods. Construction no longer starts its bridge, hover polling or global callbacks. Shutdown stops the bridge and view interaction first, then popups, native overlays, wallpaper work, watchers and theme resources. Each popup has an independent cleanup step. Existing static facades still used by callers remain compatibility entry points; pure geometry and parsing helpers remain static.
+`RimeControlCenter` constructs presentation and exposes explicit start/stop interaction methods. Construction no longer starts its bridge, hover polling or global callbacks. Shutdown stops the bridge and view interaction first, then popups, native overlays, wallpaper work, watchers and theme resources. Each popup has an independent cleanup step. Existing static facades still used by callers remain compatibility entry points; pure geometry and parsing helpers remain static.
 
 | Resource | Cleanup owner |
 |---|---|
 | Bridge listener, clients and command ingress | `MediaBridge` / `BarBridgeServer` |
-| Hover polling, callbacks, page animations | `NordControlCenter` / `PanelAnimationController` |
+| Hover polling, callbacks, page animations | `RimeControlCenter` / `PanelAnimationController` |
 | Audio page, microphone and mixer polling | Disposable page/control owners |
 | Retained audio peak endpoint | `AudioPeakSampler`: lazy worker creates, reads and releases it on one MTA thread |
 | Calendar requests and HTTP clients | `CalendarView` and disposable calendar sources |
@@ -95,7 +95,7 @@ Source implementation of phases 1–6 is complete. Live install/restart, repeate
 
 ## Why do it?
 
-At the start of this plan, `NordControlCenter.cs` combined application startup, window construction, monitor placement, animation, tabs, audio devices and asynchronous refresh. The audio responsibilities have since moved into the collaborators described above. Many supporting services own global state through static fields. Those choices made iteration fast, but make resource ownership, ordering and isolated tests harder to reason about. Recent stereo-reset, stale-theme and monitor-placement bugs show where explicit boundaries would help.
+At the start of this plan, `RimeControlCenter.cs` combined application startup, window construction, monitor placement, animation, tabs, audio devices and asynchronous refresh. The audio responsibilities have since moved into the collaborators described above. Many supporting services own global state through static fields. Those choices made iteration fast, but make resource ownership, ordering and isolated tests harder to reason about. Recent stereo-reset, stale-theme and monitor-placement bugs show where explicit boundaries would help.
 
 The goal is a thin window with explicit collaborators and services whose lifetime is owned by the application. Keep .NET Framework 4.8 and C# 5 compatibility; manual constructor injection is sufficient. A new DI framework, runtime migration or wholesale MVVM rewrite is unnecessary for this work.
 
@@ -103,8 +103,8 @@ The goal is a thin window with explicit collaborators and services whose lifetim
 
 | Proposed class or boundary | Current responsibility to move | Owns |
 |---|---|---|
-| `ControlCenterApp` / `AppServices` | Startup currently inside `NordControlCenter.Run` | Service construction, startup order, cancellation and reverse-order disposal |
-| `ControlCenterWindow` | Remaining `NordControlCenter` view | Visual tree, user events and presentation only |
+| `ControlCenterApp` / `AppServices` | Startup currently inside `RimeControlCenter.Run` | Service construction, startup order, cancellation and reverse-order disposal |
+| `ControlCenterWindow` | Remaining `RimeControlCenter` view | Visual tree, user events and presentation only |
 | `PanelPlacementController` | `Fit`, `Place`, `SnapToBar`, anchors, monitor bounds and width/height constraints | Monitor context, physical-pixel/DIP conversion and placement decisions |
 | `PanelAnimationController` | Reveal/conceal, tab-height transitions, underline and shape tracking | UI-thread animation state and rendering subscriptions |
 | `AudioController` | `RefreshAudio`, `RefreshLevels`, device selection, balance/reset and mute operations | Audio snapshots, ordered edits and stale-refresh protection |
@@ -175,4 +175,4 @@ Acceptance means behavioral parity plus clearer ownership and no measured perfor
 
 ## First implementation slice
 
-Start with audio: introduce `IAudioEndpointService` and an `AudioSnapshot`, move device/level reads and balance writes into `AudioController`, and adapt the existing reset regression test to a fake endpoint. Preserve `audioEditRevision` semantics. Only after that slice passes should audio construction leave `NordControlCenter.cs`. This gives a small, useful first change with a known regression case before tackling the cross-process theme pipeline.
+Start with audio: introduce `IAudioEndpointService` and an `AudioSnapshot`, move device/level reads and balance writes into `AudioController`, and adapt the existing reset regression test to a fake endpoint. Preserve `audioEditRevision` semantics. Only after that slice passes should audio construction leave `RimeControlCenter.cs`. This gives a small, useful first change with a known regression case before tackling the cross-process theme pipeline.

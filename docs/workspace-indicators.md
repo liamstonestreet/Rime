@@ -15,8 +15,8 @@ Gallery is designed at 790 x 300 logical pixels (compared with Classic's 820 x 1
 Isolated checks cover three-card visibility, wraparound, current-card placement, rapid-switch settling, label updates, Ribbon digit/marker cleanup and clipped viewports. Previews can be rendered without showing a live overlay:
 
 ```powershell
-.\workspace-indicator\NordWorkspaceIndicator.exe --render-style gallery gallery.png
-.\workspace-indicator\NordWorkspaceIndicator.exe --render-style ribbon ribbon.png
+.\workspace-indicator\RimeWorkspaceIndicator.exe --render-style gallery gallery.png
+.\workspace-indicator\RimeWorkspaceIndicator.exe --render-style ribbon ribbon.png
 ```
 
 The App Rules bar button uses a small folded-map wayfinder, with a quiet route and destination dot. Enabled state uses the current accent without a filled background. Spotify and Helium keep the same responsive width whether playing, paused or without a session; idle players show “Nothing playing.”

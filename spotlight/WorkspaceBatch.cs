@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 static class WorkspaceBatch {
  internal sealed class Window {public string Id,Process,Title,Workspace;public long Handle;public uint Pid;public long Started;}
- static readonly string[] excluded={"zebar","NordRuntime","NordControlCenter","NordSpotlight","NordWorkspaceIndicator","Lightshot","dwm","ShellExperienceHost","StartMenuExperienceHost","SearchHost"};
+ static readonly string[] excluded={"zebar","RimeRuntime","RimeControlCenter","RimeSpotlight","RimeWorkspaceIndicator","Lightshot","dwm","ShellExperienceHost","StartMenuExperienceHost","SearchHost"};
  static readonly string[] protectedProcesses={"explorer","glazewm","glazewm-watcher","windhawk","System","Registry","smss","csrss","wininit","winlogon","services","lsass","svchost","ApplicationFrameHost"};
  static bool Protected(string name){return excluded.Contains(name,StringComparer.OrdinalIgnoreCase)||protectedProcesses.Contains(name,StringComparer.OrdinalIgnoreCase);}
  internal static Func<string,string> Query=args=>SpotlightWindows.Run(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),@"glzr.io\GlazeWM\cli\glazewm.exe"),args,5000);

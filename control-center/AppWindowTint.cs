@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -18,7 +18,7 @@ sealed class WindowTintBackup {public bool NeedsReload;public Dictionary<string,
 sealed class WindowTintController {
  readonly IWindowTintTarget target;readonly IWindowTintJournal journal;
  internal static readonly string[] Keys={"Disabled","ExcludeCustom","Settings/RenderingMod.ThemeBackground","Settings/RenderingMod.Syscolors","Settings/RenderingMod.AccentColorControls","Settings/BackgroundEffects.type","Settings/FlyoutsEffects"};
- internal static readonly string[] Protected={"zebar.exe","msedgewebview2.exe","NordControlCenter.exe","NordSpotlight.exe","NordWorkspaceIndicator.exe","NordRuntime.exe","lightshot.exe","windhawk.exe","Overwatch.exe","javaw.exe","java.exe",@"*\steamapps\common\*"};
+ internal static readonly string[] Protected={"zebar.exe","msedgewebview2.exe","RimeControlCenter.exe","RimeSpotlight.exe","RimeWorkspaceIndicator.exe","RimeRuntime.exe","lightshot.exe","windhawk.exe","Overwatch.exe","javaw.exe","java.exe",@"*\steamapps\common\*"};
  public WindowTintController(IWindowTintTarget target,IWindowTintJournal journal){this.target=target;this.journal=journal;}
  internal static bool Same(object a,object b){return a==null?b==null:b!=null&&a.GetType()==b.GetType()&&Object.Equals(a,b);}
  internal static string[] Exclusions(string text){var values=(text??"").Split(new[]{',',';','\r','\n','|'},StringSplitOptions.RemoveEmptyEntries).Select(s=>s.Trim()).Where(s=>s.Length>0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();if(values.Length>64||values.Any(s=>!Regex.IsMatch(s,@"^[A-Za-z0-9_. -]+\.exe$")))throw new ArgumentException("Use up to 64 process names, separated by commas (for example: game.exe, editor.exe).");return values;}
@@ -43,7 +43,7 @@ sealed class WindhawkTintTarget:IWindowTintTarget {
  public void Reload(){using(var key=Registry.LocalMachine.OpenSubKey(PathName,true)){if(key==null)throw new IOException("Windhawk mod is missing");long now=(long)(DateTime.UtcNow-new DateTime(1970,1,1)).TotalSeconds;int prior=Convert.ToInt32(key.GetValue("SettingsChangeTime",0));key.SetValue("SettingsChangeTime",Math.Max((int)now,prior+1),RegistryValueKind.DWord);}}
 }
 sealed class WindowTintJournal:IWindowTintJournal {
- readonly string path=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NordRice","window-tint-restore.json");
+ readonly string path=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Rime","window-tint-restore.json");
  public WindowTintBackup Load(){if(!File.Exists(path))return null;var value=new JavaScriptSerializer().Deserialize<WindowTintBackup>(File.ReadAllText(path));if(value==null||value.Before==null||value.Written==null||value.Written.Keys.Any(k=>!WindowTintController.Keys.Contains(k)||!value.Before.ContainsKey(k)))throw new IOException("Window tint restore record is invalid; preserved for recovery.");return value;}
  public void Save(WindowTintBackup value){Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));var temp=path+".tmp";File.WriteAllText(temp,new JavaScriptSerializer().Serialize(value));if(File.Exists(path))File.Replace(temp,path,null);else File.Move(temp,path);}
  public void Clear(){if(File.Exists(path))File.Delete(path);}
@@ -56,15 +56,14 @@ static class AppWindowTint {
  public static void Stop(){started=false;BarAppearance.Changed-=Schedule;if(timer!=null){timer.Stop();timer=null;}Changed=null;}
 }
 sealed class AppWindowTintControls:StackPanel {
- readonly Button toggle,rich;readonly TextBlock status;readonly TextBox excluded;bool subscribed;
+ readonly Button toggle,rich;readonly TextBlock status;bool subscribed;
  public AppWindowTintControls(){Margin=new Thickness(0,4,0,14);Children.Add(new TextBlock{Text="App windows",FontSize=15,FontWeight=FontWeights.Medium,Margin=new Thickness(0,8,0,8)});
   var row=new WrapPanel();toggle=RiceLayout.Button("Wallpaper tint","ConfigureAppWindowTint");rich=RiceLayout.Button("Richer tint","ConfigureAppWindowTintRich");var setup=RiceLayout.Button("Windhawk setup","ConfigureAppWindowTintSetup");var retry=RiceLayout.Button("Retry","ConfigureAppWindowTintRetry");foreach(var button in new[]{toggle,rich,setup,retry}){button.Margin=new Thickness(0,0,6,6);row.Children.Add(button);}Children.Add(row);
   toggle.Click+=delegate{BarAppearance.Update(s=>s.appWindowTint=!s.appWindowTint);Paint();};rich.Click+=delegate{BarAppearance.Update(s=>s.appWindowTintRich=!s.appWindowTintRich);Paint();};setup.Click+=delegate{try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://windhawk.net/mods/translucent-windows"){UseShellExecute=true});}catch{}};retry.Click+=delegate{AppWindowTint.Refresh();Paint();};
   Children.Add(RiceLayout.Hint("Optional Translucent Windows mod: applies Windows Mica to supported app backgrounds. Tint follows your wallpaper automatically; richer tint uses Mica Alt. Custom-drawn apps (Signal, Discord, Spotify and browsers) often keep their own colors. Requires Windows 11 22H2+, transparency effects on, and energy saver off. This does not change whole-window opacity."));
-  Children.Add(new TextBlock{Text="Excluded apps",FontSize=12,Margin=new Thickness(0,5,0,5)});excluded=new TextBox{Name="ConfigureAppWindowTintExcluded",Text=BarAppearance.Settings.appWindowTintExcluded??"",Padding=new Thickness(9,6,9,6)};Children.Add(excluded);Children.Add(RiceLayout.Hint("Process names separated by commas, for example game.exe, editor.exe. Press Enter or leave the field to apply. Rice helpers and Lightshot are always excluded. Turn wallpaper tint off to restore the previous mod settings."));
-  Action save=()=>{try{WindowTintController.Exclusions(excluded.Text);if(excluded.Text!=BarAppearance.Settings.appWindowTintExcluded)BarAppearance.Update(s=>s.appWindowTintExcluded=excluded.Text);Paint();}catch(Exception e){status.Text=e.Message;}};
-  excluded.LostKeyboardFocus+=delegate{save();};excluded.PreviewKeyDown+=(sender,e)=>{if(e.Key==System.Windows.Input.Key.Enter){save();e.Handled=true;}};
   status=new TextBlock{FontSize=10,TextWrapping=TextWrapping.Wrap,Foreground=ControlCenterTheme.Current.Brush("Muted"),Margin=new Thickness(0,6,0,0)};Children.Add(status);Loaded+=delegate{if(!subscribed){AppWindowTint.Changed+=Paint;subscribed=true;}Paint();};Unloaded+=delegate{if(subscribed){AppWindowTint.Changed-=Paint;subscribed=false;}};Paint();
  }
+ public static FrameworkElement BuildExclusions(){var panel=new StackPanel{Margin=new Thickness(0,12,0,8)};var status=RiceLayout.Hint("");panel.Children.Add(new TextBlock{Text="App tint exclusions",FontSize=16,FontWeight=FontWeights.Medium});var excluded=new TextBox{Name="ConfigureAppWindowTintExcluded",Text=BarAppearance.Settings.appWindowTintExcluded??"",Padding=new Thickness(9,6,9,6),Margin=new Thickness(0,6,0,0),Background=ControlCenterTheme.Current.Brush("Raised"),Foreground=ControlCenterTheme.Current.Brush("Text")};panel.Children.Add(excluded);panel.Children.Add(RiceLayout.Hint("Keeps these apps out of Appearance's Wallpaper tint effect (the optional Windhawk Translucent Windows mod). It does not disable tiling, workspace rules, or the bar. Enter executable names separated by commas, e.g. game.exe, editor.exe. Press Enter or leave the field to save. Rime helpers and Lightshot are always protected; existing Windhawk exclusions are kept."));panel.Children.Add(status);
+  Action save=()=>{try{WindowTintController.Exclusions(excluded.Text);if(excluded.Text!=BarAppearance.Settings.appWindowTintExcluded)BarAppearance.Update(s=>s.appWindowTintExcluded=excluded.Text);status.Text="Saved. Exclusions apply when Wallpaper tint is enabled.";}catch(Exception e){status.Text=e.Message;}};excluded.LostKeyboardFocus+=delegate{save();};excluded.PreviewKeyDown+=(sender,e)=>{if(e.Key==System.Windows.Input.Key.Enter){save();e.Handled=true;}};return panel;}
  void Paint(){var s=BarAppearance.Settings;toggle.Background=ControlCenterTheme.Current.Brush(s.appWindowTint?"Selected":"Raised");rich.Background=ControlCenterTheme.Current.Brush(s.appWindowTintRich?"Selected":"Raised");status.Text=AppWindowTint.Status;}
 }

@@ -21,7 +21,7 @@ static class ThemeTransitionChecks {
   }
   for(int i=0;i<rendered[0].Length;i++)Check(rendered[0][i]==rendered[1][i],"Wallpaper material changes over light/dark app backgrounds");
   Console.WriteLine("PASS: wallpaper/tint material renders identically over black and white app backgrounds.");
-  var defaults=WallpaperPalette.Interpolate(null,null,.5);Check(defaults["--edge"]=="#6b86a3","Nord fallback must remain stable");
+  var defaults=WallpaperPalette.Interpolate(null,null,.5);Check(defaults["--edge"]=="#6b86a3","Rime fallback must remain stable");
   string fixture=System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"theme-frost-fixture.png");
   try{
    using(var bitmap=new System.Drawing.Bitmap(8,8)){using(var graphics=System.Drawing.Graphics.FromImage(bitmap))graphics.Clear(System.Drawing.Color.CornflowerBlue);bitmap.Save(fixture,System.Drawing.Imaging.ImageFormat.Png);}

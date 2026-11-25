@@ -21,7 +21,7 @@ public static class RiceProcessTree {
 }
 '@
 $processes = @(Get-Process)
-$names = @('glazewm','glazewm-watcher','zebar','NordRuntime','NordControlCenter','NordSpotlight','NordWorkspaceIndicator')
+$names = @('glazewm','glazewm-watcher','zebar','RimeRuntime','RimeControlCenter','RimeSpotlight','RimeWorkspaceIndicator')
 $selected = @($processes | Where-Object { $_.ProcessName -in $names } | ForEach-Object { $_.Id })
 $browserTree = @($processes | Where-Object ProcessName -eq zebar | ForEach-Object { $_.Id })
 $parents = [RiceProcessTree]::Parents()

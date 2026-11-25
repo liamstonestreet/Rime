@@ -11,5 +11,5 @@ test('storage failures never prevent live startup',()=>{
  assert.equal(readDisplay('appearance'),null);assert.doesNotThrow(()=>saveDisplay('appearance',{}));
  const values=new Map();Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)}});
  saveDisplay('widgets',{volume:false});assert.deepEqual(readDisplay('widgets'),{volume:false});
- values.set('nord-display-appearance','invalid');assert.equal(readDisplay('appearance'),null);
+ values.set('rime-display-appearance','invalid');assert.equal(readDisplay('appearance'),null);
 });

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -18,8 +18,9 @@ sealed class IcalCalendarSource:IDisposable {
  internal static readonly string[] Colors={"#88C0D0","#A3BE8C","#B48EAD","#EBCB8B","#D08770","#81A1C1","#BF616A"};
  readonly string path;readonly object gate=new object();
  readonly HttpClient http;int revision;
+ // Stable DPAPI entropy is retained so existing encrypted credentials remain readable.
  static readonly byte[] entropy=Encoding.UTF8.GetBytes("NordRice.PrivateCalendars.v1");
- public IcalCalendarSource():this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NordRice","GoogleCalendar","feeds.bin")){}
+ public IcalCalendarSource():this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Rime","GoogleCalendar","feeds.bin")){}
  internal IcalCalendarSource(string path,HttpMessageHandler handler=null){this.path=path;http=new HttpClient(handler??new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}){Timeout=TimeSpan.FromSeconds(30)};}
  public bool Connected {get{return File.Exists(path);}}
  internal static string ValidateUrl(string value){

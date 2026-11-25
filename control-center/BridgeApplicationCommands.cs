@@ -28,5 +28,5 @@ static class BridgeApplicationCommands {
   case BridgeCommandKind.Power:case BridgeCommandKind.PowerPreview:int x,y;if(!command.Coordinates(out x,out y))return "{\"ok\":false}";Post(()=>PowerMenu.Open(x,y,command.Kind==BridgeCommandKind.PowerPreview));return "{\"ok\":true}";
   default:return "{\"ok\":false}";
  }}
- public static string[] Initial(){var state=BarState.Initial();var frames=new string[state.Length+4];frames[0]=BarAppearance.FontSnapshot();frames[1]=BarAppearance.Snapshot();frames[2]=NotificationCenter.Badge();frames[3]=NotificationPopup.GapSnapshot();Array.Copy(state,0,frames,4,state.Length);return frames;}
+ public static string[] Initial(){var state=BarState.Initial();var frames=new string[state.Length+5];frames[0]=BarAppearance.FontSnapshot();frames[1]=BarAppearance.Snapshot();frames[2]=NotificationCenter.Badge();frames[3]=NotificationPopup.GapSnapshot();frames[4]=GameTasks.Snapshot();Array.Copy(state,0,frames,5,state.Length);return frames;}
 }

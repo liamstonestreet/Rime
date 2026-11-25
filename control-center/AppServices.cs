@@ -11,7 +11,7 @@ sealed class AppServiceStep {
 // partial initialization is unwound too. Cleanup failures cannot skip later owners.
 sealed class AppServices:IDisposable {
  readonly AppServiceStep[] steps;readonly List<AppServiceStep> armed=new List<AppServiceStep>();readonly Action<string> log;bool starting,started,disposed;
- public NordControlCenter Window {get;private set;}
+ public RimeControlCenter Window {get;private set;}
  public AppServices(IEnumerable<AppServiceStep> steps,Action<string> log){this.steps=steps.ToArray();this.log=log;}
  public void Start(){if(disposed)throw new ObjectDisposedException("AppServices");if(started)return;if(starting)throw new InvalidOperationException("Application startup is already in progress");starting=true;
   try{foreach(var step in steps){armed.Add(step);step.Start();if(disposed)throw new ObjectDisposedException("AppServices");}started=true;}catch{Dispose();throw;}finally{starting=false;}
@@ -22,7 +22,7 @@ sealed class AppServices:IDisposable {
   try{foreach(var step in steps){await dispatch(()=>{if(disposed)throw new ObjectDisposedException("AppServices");armed.Add(step);var watch=System.Diagnostics.Stopwatch.StartNew();step.Start();if(watch.ElapsedMilliseconds>=250||step.Name=="screen frame")log("startup "+step.Name+": "+watch.ElapsedMilliseconds+" ms");if(disposed)throw new ObjectDisposedException("AppServices");});}started=true;}catch{Dispose();throw;}finally{starting=false;}
  }
  public void Dispose(){if(disposed)return;disposed=true;for(int i=armed.Count-1;i>=0;i--)try{armed[i].Stop();}catch(Exception ex){try{log("shutdown "+armed[i].Name+": "+ex.GetType().Name+" "+ex.Message);}catch{}}armed.Clear();}
- public static AppServices CreateProduction(Func<NordControlCenter> createWindow,EventWaitHandle signal){AppServices services=null;var router=new WorkspaceLaunchRouter();MediaBridge bridge=null;
+ public static AppServices CreateProduction(Func<RimeControlCenter> createWindow,EventWaitHandle signal){AppServices services=null;var router=new WorkspaceLaunchRouter();MediaBridge bridge=null;
   var steps=new[]{
    new AppServiceStep("theme clock",()=>{},ThemeTransition.Stop),
    new AppServiceStep("theme brushes",()=>ControlCenterTheme.Current.Start(),()=>ControlCenterTheme.Current.Stop()),
@@ -46,7 +46,7 @@ sealed class AppServices:IDisposable {
    new AppServiceStep("focus overlay",FocusBorder.Start,FocusBorder.Stop),
    new AppServiceStep("game presentation",GamePresentation.Start,GamePresentation.Stop),
    new AppServiceStep("window corners",GlazeCorners.Start,GlazeCorners.Stop),
-   new AppServiceStep("menu popup",()=>{},NordMenu.Stop),
+   new AppServiceStep("menu popup",()=>{},RimeMenu.Stop),
    new AppServiceStep("tray popup",()=>{},TrayPopup.Stop),
    new AppServiceStep("quick actions",()=>{},QuickActions.Stop),
    new AppServiceStep("CC interaction",()=>services.Window.StartInteraction(signal),()=>services.Window.StopInteraction()),

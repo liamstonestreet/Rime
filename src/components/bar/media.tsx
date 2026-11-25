@@ -113,7 +113,7 @@ export function Player(props: { source: PlayerSource; label: string }) {
 
   return (
     <div
-      class="nord-player"
+      class="rime-player"
       classList={{
         "has-session": !!session(),
         "is-playing": !!session()?.isPlaying,

@@ -8,7 +8,7 @@ function Find-RiceExecutable([string]$name, [string[]]$candidates) {
   return $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
 }
 function Ensure-RicePrerequisites {
-  if (-not [Environment]::Is64BitOperatingSystem -or $env:OS -ne 'Windows_NT') { throw 'nord-rice requires 64-bit Windows 10/11.' }
+  if (-not [Environment]::Is64BitOperatingSystem -or $env:OS -ne 'Windows_NT') { throw 'rime requires 64-bit Windows 10/11.' }
   if (-not (Test-Path "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe")) { throw '.NET Framework compiler is missing. Enable .NET Framework 4.8 in Windows Features, then rerun this command.' }
   Refresh-SetupPath
   $requirements = @(

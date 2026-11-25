@@ -25,9 +25,16 @@ function Datetime(props: { noIcon?: boolean }) {
     const r=button.getBoundingClientRect(), d=window.devicePixelRatio;
     const a=toScreen(r.left,r.top), b=toScreen(r.right,window.innerHeight);
     anchor=barKey();
-    void glazewm()?.runCommand(`shell-exec ${packCommand('NordControlCenter.exe')} --register ${anchor} ${Math.round((a.x+b.x)/2)} ${b.y} ${d} ${a.x} ${a.y} ${b.x} ${b.y}`);
+    void glazewm()?.runCommand(`shell-exec ${packCommand('RimeControlCenter.exe')} --register ${anchor} ${Math.round((a.x+b.x)/2)} ${b.y} ${d} ${a.x} ${a.y} ${b.x} ${b.y}`);
   }
 
+  async function hoverCenter(){
+    if(!buttonRef)return;
+    await refreshBarOrigin();
+    const r=buttonRef.getBoundingClientRect(),a=toScreen(r.left,r.top),b=toScreen(r.right,window.innerHeight);
+    anchor=barKey();
+    centerHover([anchor,Math.round((a.x+b.x)/2),b.y,window.devicePixelRatio,a.x,a.y,b.x,b.y].join(' '));
+  }
   let buttonRef: HTMLButtonElement | undefined, anchor = '';
   onMount(() => {
     const register = () => { if (buttonRef) void openCenter(buttonRef); };
@@ -47,15 +54,15 @@ function Datetime(props: { noIcon?: boolean }) {
 
   return (
     <button ref={buttonRef} type="button" aria-label="Control center"
-      onPointerEnter={() => { window.dispatchEvent(new Event('nord:center-open')); if (anchor) centerHover(anchor); }}
+      onPointerEnter={() => { window.dispatchEvent(new Event('rime:center-open')); void hoverCenter(); }}
       title={now().toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) + ' \u00b7 Click to pin Control Center'}
       onClick={async e => { e.stopPropagation(); if (!anchor && buttonRef) await openCenter(buttonRef); if (anchor) sendCenter((focusMode().session?'focus-open:':'center-pin:') + anchor); }}
       onDblClick={e=>e.stopPropagation()}
       class={cn(
-        "nord-clock-button h-8 flex items-center transition-all duration-300 justify-center overflow-hidden gap-2 rounded-full px-3 relative"
+        "rime-clock-button h-8 flex items-center transition-all duration-300 justify-center overflow-hidden gap-2 rounded-full px-3 relative"
       )}
     >
-      <Show when={focusMode().session}><span class="nord-focus-countdown" title={focusMode().goal || 'Focus timer'}>{focusMode().phase==='break'?'Break':'Focus'} {focusMode().waiting?'ready':focusMode().paused?'paused':Math.floor(focusMode().remainingSeconds/60)+':'+(focusMode().remainingSeconds%60).toString().padStart(2,'0')}</span></Show>
+      <Show when={focusMode().session}><span class="rime-focus-countdown" title={focusMode().goal || 'Focus timer'}>{focusMode().phase==='break'?'Break':'Focus'} {focusMode().waiting?'ready':focusMode().paused?'paused':Math.floor(focusMode().remainingSeconds/60)+':'+(focusMode().remainingSeconds%60).toString().padStart(2,'0')}</span></Show>
       {!props.noIcon && <i class="ti ti-clock text-lg"></i>}
       <div class="text-sm font-medium">
         {formattedDateTime()}

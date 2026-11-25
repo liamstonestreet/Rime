@@ -1,9 +1,9 @@
 {
   "$schema": "https://github.com/glzr-io/zebar/raw/v3.0.0/resources/zpack-schema.json",
-  "name": "nord-rice",
+  "name": "rime",
   "version": "1.0.0",
-  "description": "Nord top bar for GlazeWM with a hover control center, Spotlight search, Alt workspace switcher and power menu",
-  "tags": ["topbar", "glazewm", "nord", "control-center", "spotlight", "minimal"],
+  "description": "Rime top bar for GlazeWM with a hover control center, Spotlight search, Alt workspace switcher and power menu",
+  "tags": ["topbar", "glazewm", "rime", "control-center", "spotlight", "minimal"],
   "previewImages": ["resources\\screenshots\\desktop.png", "resources\\screenshots\\configure.png", "resources\\screenshots\\wallpapers.png"],
   "repositoryUrl": "https://github.com/liamstonestreet/Rime",
   "widgets": [

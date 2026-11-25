@@ -21,7 +21,7 @@ static class GlazeConfig {
 
  /// <summary>Sets each path to its value (YAML text, e.g. "true" or "'20px'") and reloads GlazeWM if anything changed.</summary>
  public static void Set(IDictionary<string,string> changes){
-  using(var mutex=new Mutex(false,"Local\\LiamNordWorkspaceRules")){
+  using(var mutex=new Mutex(false,"Local\\LiamRimeWorkspaceRules")){
    bool held=false;
    try{
     try{held=mutex.WaitOne(5000);}catch(AbandonedMutexException){held=true;}

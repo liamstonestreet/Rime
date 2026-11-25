@@ -20,7 +20,7 @@ $sdk = if ($SystemWinMetadata) { $null } else {
     Where-Object { $_.Directory.Name -match '^\d+(\.\d+)+$' } | Sort-Object { [version]$_.Directory.Name } -Descending | Select-Object -First 1 }
 $winmd = @(if ($sdk) { '/reference:' + $sdk.FullName } else { Get-ChildItem "$env:WINDIR\System32\WinMetadata\*.winmd" | ForEach-Object { '/reference:' + $_.FullName } })
 
-$sources = @('NotificationShortcut','NotificationPopup','GamePresentation','AppWindowTint','NotificationInbox','NotificationCenter','NotificationsView','NordControlCenter','ControlCenterApp','AppServices','PanelPlacementController','PanelFrameGeometry','PanelAnimationController','ControlCenterTab','QuickActions','DiscordVoice','CalendarView','CalendarData','GoogleCalendar','CalendarConnections','CalendarFeedDialog','IcalData','CalendarChecks','MediaCard','MediaBridge','BarBridgeServer','BridgeConnection','BridgeHub','BridgeCommandRouter','BridgeApplicationCommands','MediaMetadataStore','PowerMenu','PowerMenuController','PowerActions','TaskActions','FocusMode','FocusSession','FocusView','IndicatorKeyControl','ControlCenterTheme','BarAudio','AudioController','AudioPeakSampler','AudioPage','WindowsAudioEndpointService','BarState','MicControl','VolumeMixer','WorkspacePins','TaskPins','RiceLayout','VpnStatus','TrayPopup','WorkspaceConfig','WorkspaceLaunchPolicy','WorkspaceLaunchRouter','NordMenu','BarAppearance','AppearanceSettings','AppearanceSettingsStore','ThemeCoordinator','WindowsThemeHost','WallpaperLookPreparer','AppearancePublisher','WallpaperTheme','CenterBackdrop','Grain','WallpaperSwitcher','WallpaperCoordinator','WindowsDesktopWallpaperRenderer','WallpaperFadeAnimator','WallpaperPicker','WallpaperVariants','HoldKey','FrostMaterial','GlazeBorders','GlazeTab','FocusBorder','ScreenFrame','ScaledDecode','EdgeGlow') | ForEach-Object { "$PSScriptRoot\$_.cs" }
+$sources = @('NotificationShortcut','NotificationPopup','GamePresentation','AppWindowTint','NotificationInbox','NotificationCenter','NotificationsView','RimeControlCenter','ControlCenterApp','AppServices','PanelPlacementController','PanelFrameGeometry','PanelAnimationController','ControlCenterTab','QuickActions','DiscordVoice','CalendarView','CalendarData','GoogleCalendar','CalendarConnections','CalendarFeedDialog','IcalData','CalendarChecks','MediaCard','Lyrics','LyricsView','MediaBridge','BarBridgeServer','BridgeConnection','BridgeHub','BridgeCommandRouter','BridgeApplicationCommands','MediaMetadataStore','PowerMenu','PowerMenuController','PowerActions','TaskActions','FocusMode','FocusSession','FocusView','IndicatorKeyControl','ControlCenterTheme','BarAudio','AudioController','AudioPeakSampler','AudioPage','WindowsAudioEndpointService','BarState','MicControl','VolumeMixer','WorkspacePins','TaskPins','RiceLayout','BarLayoutDocument','BarLayoutEditor','BarLayoutChecks','PaletteEditor','PaletteOptionsChecks','VpnStatus','TrayPopup','WorkspaceConfig','WorkspaceLaunchPolicy','WorkspaceLaunchRouter','RimeMenu','BarAppearance','AppearanceSettings','AppearanceSettingsStore','ThemeCoordinator','WindowsThemeHost','WallpaperLookPreparer','AppearancePublisher','WallpaperTheme','CenterBackdrop','Grain','WallpaperSwitcher','WallpaperCoordinator','WindowsDesktopWallpaperRenderer','WallpaperFadeAnimator','WallpaperPicker','WallpaperVariants','HoldKey','FrostMaterial','GlazeBorders','GlazeTab','FocusBorder','ScreenFrame','ScaledDecode','EdgeGlow') | ForEach-Object { "$PSScriptRoot\$_.cs" }
 $sources += "$PSScriptRoot\..\shared\GameWindows.cs"
 $sources += "$PSScriptRoot\..\shared\BridgeTokens.cs"
  $sources += "$PSScriptRoot\DisplayCadence.cs"
@@ -61,6 +61,7 @@ if ($Checks) {
   $sources += "$PSScriptRoot\WallpaperCategoryChecks.cs"
   $sources += "$PSScriptRoot\LockScreenChecks.cs"
   $sources += "$PSScriptRoot\MediaVisualChecks.cs"
+  $sources += "$PSScriptRoot\LyricsChecks.cs"
   $sources += "$PSScriptRoot\TaskPinChecks.cs"
   $sources += "$PSScriptRoot\WorkspaceLaunchChecks.cs"
   $sources += "$PSScriptRoot\QuickActionChecks.cs"
@@ -75,7 +76,7 @@ if ($Checks) {
   Copy-Item "$PSScriptRoot\control-center-layout.json" "$PSScriptRoot\checks\control-center-layout.json" -Force
   $target = @('/target:exe', '/main:CenterChecks', "/out:$PSScriptRoot\checks\CenterChecks.exe"); $sources += "$PSScriptRoot\CenterChecks.cs"
 } else {
-  $target = @('/target:winexe', "/out:$PSScriptRoot\NordControlCenter.exe")
+  $target = @('/target:winexe', "/out:$PSScriptRoot\RimeControlCenter.exe")
 }
 & "$fx\csc.exe" @facades /nologo /nowarn:1701 /platform:x64 /optimize+ @target /reference:System.Drawing.dll /reference:System.Security.dll /reference:System.Net.Http.dll /reference:System.Windows.Forms.dll /reference:System.Xaml.dll /reference:System.Web.Extensions.dll "/reference:$PSScriptRoot\NAudio.dll" "/reference:$fx\System.Runtime.WindowsRuntime.dll" @winmd @refs @sources
 if ($LASTEXITCODE -ne 0) { throw 'Control center build failed' }

@@ -5,8 +5,8 @@ $facadeRoot=Join-Path $PSScriptRoot '..\control-center\refs\build\.NETFramework\
 $refs=@(Get-ChildItem "$env:WINDIR\System32\WinMetadata\*.winmd" | ForEach-Object {'/reference:'+ $_.FullName})
 $refs+=@(Get-ChildItem "$facadeRoot\*.dll" | ForEach-Object {'/reference:'+ $_.FullName})
 $refs+=@('WindowsBase','PresentationCore','PresentationFramework') | ForEach-Object {'/reference:'+ (Join-Path $fx "WPF\$_.dll")}
-$source=if($Probe){'NotificationProbe.cs'}else{'NordNotificationListener.cs'}
-$name=if($Probe){'NotificationProbe.exe'}else{'NordNotificationListener.exe'}
+$source=if($Probe){'NotificationProbe.cs'}else{'RimeNotificationListener.cs'}
+$name=if($Probe){'NotificationProbe.exe'}else{'RimeNotificationListener.exe'}
 $target=if($Probe){'/target:exe'}else{'/target:winexe'}
 & "$fx\csc.exe" /nologo /nowarn:1701 $target /platform:x64 /optimize+ "/out:$PSScriptRoot\$name" /reference:System.Xaml.dll /reference:System.Web.Extensions.dll "/reference:$fx\System.Runtime.WindowsRuntime.dll" @refs (Join-Path $PSScriptRoot $source) (Join-Path $PSScriptRoot '..\shared\NotificationItem.cs')
 if($LASTEXITCODE -ne 0){throw 'Notification companion build failed'}

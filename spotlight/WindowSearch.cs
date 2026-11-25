@@ -22,7 +22,7 @@ static class SpotlightWindows {
   try{
    var response=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(Run(Glaze,"query windows",1800));var data=(Dictionary<string,object>)response["data"];
    var found=new List<SpotlightResult>();foreach(Dictionary<string,object> window in (IEnumerable)data["windows"]){
-    var process=Convert.ToString(window["processName"]);if(new[]{"NordSpotlight","NordControlCenter","NordWorkspaceIndicator","Lightshot","zebar"}.Contains(process,StringComparer.OrdinalIgnoreCase))continue;
+    var process=Convert.ToString(window["processName"]);if(new[]{"RimeSpotlight","RimeControlCenter","RimeWorkspaceIndicator","Lightshot","zebar"}.Contains(process,StringComparer.OrdinalIgnoreCase))continue;
     var id=Convert.ToString(window["id"]);Guid container;if(!Guid.TryParse(id,out container))continue;
     var title=Convert.ToString(window["title"]);found.Add(SpotlightSearch.Result(String.IsNullOrWhiteSpace(title)?process:title,process+" \u00b7 Running window","window",id));
    }return found.ToArray();
@@ -34,7 +34,7 @@ static class SpotlightWindows {
    var title=new StringBuilder(512);GetWindowText(handle,title,title.Capacity);if(title.Length==0||title.ToString()=="Program Manager")return true;
    uint pid;GetWindowThreadProcessId(handle,out pid);
    try{using(var process=Process.GetProcessById((int)pid)){
-    if(new[]{"NordSpotlight","NordControlCenter","NordWorkspaceIndicator","Lightshot","zebar"}.Contains(process.ProcessName,StringComparer.OrdinalIgnoreCase))return true;
+    if(new[]{"RimeSpotlight","RimeControlCenter","RimeWorkspaceIndicator","Lightshot","zebar"}.Contains(process.ProcessName,StringComparer.OrdinalIgnoreCase))return true;
     var item=SpotlightSearch.Result(title.ToString(),process.ProcessName+" \u00b7 Running window","window",handle.ToInt64().ToString());item.Handle=handle.ToInt64();item.ProcessId=pid;result.Add(item);
    }}catch{}return true;
   },IntPtr.Zero);return result.ToArray();

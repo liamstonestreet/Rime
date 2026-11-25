@@ -12,7 +12,7 @@ using System.Web.Script.Serialization;
 // Two persistent GlazeWM sockets: lifecycle notifications and ordered queries /
 // targeted moves followed by focus. No idle polling or config reloads.
 sealed class WorkspaceLaunchRouter:IDisposable {
- readonly WorkspaceLaunchPolicy policy=new WorkspaceLaunchPolicy();readonly CancellationTokenSource stop=new CancellationTokenSource();Task worker;bool disposed;
+ readonly WorkspaceLaunchPolicy policy=new WorkspaceLaunchPolicy(now=>SessionStartup.FollowNow);readonly CancellationTokenSource stop=new CancellationTokenSource();Task worker;bool disposed;
  public void Start(){if(!disposed&&worker==null)worker=Task.Run((Func<Task>)Run);}
  public void Dispose(){if(disposed)return;disposed=true;stop.Cancel();if(worker!=null)worker.ContinueWith(task=>stop.Dispose());else stop.Dispose();}
  async Task Run(){while(!stop.IsCancellationRequested){try{
@@ -36,7 +36,7 @@ sealed class WorkspaceLaunchRouter:IDisposable {
    var target=peers.FirstOrDefault(w=>Convert.ToString(w["id"])==move.WindowId);if(target==null)continue;
    var rule=AppCatalog.Rules().FirstOrDefault(r=>WorkspaceLaunchPolicy.RuleKey(r)==move.RuleStamp&&WorkspaceLaunchPolicy.Matches(r,new WorkspaceLaunchWindow{Process=Convert.ToString(target["processName"]),Title=Convert.ToString(target["title"]),AppId=AppShortcuts.WindowIdentity(new IntPtr(Convert.ToInt64(target["handle"])))}));if(rule==null)continue;
    if(peers.Any(w=>Convert.ToString(w["id"])!=move.WindowId&&!move.LaunchPeers.Contains(Convert.ToString(w["id"]))&&WorkspaceLaunchPolicy.Matches(rule,new WorkspaceLaunchWindow{Process=Convert.ToString(w["processName"]),Title=Convert.ToString(w["title"]),AppId=AppShortcuts.WindowIdentity(new IntPtr(Convert.ToInt64(w["handle"])))})))continue;
-   if(WorkspaceConfig.RoutingEnabled()){await Request(socket,"command --id "+move.WindowId+" move --workspace "+move.Workspace).ConfigureAwait(false);await Request(socket,"command focus --container-id "+move.WindowId).ConfigureAwait(false);WallpaperSwitcher.Log("workspace launch routed: "+Convert.ToString(target["processName"])+" window "+move.WindowId+" -> "+move.Workspace);}
+   if(WorkspaceConfig.RoutingEnabled()){await Request(socket,"command --id "+move.WindowId+" move --workspace "+move.Workspace).ConfigureAwait(false);if(move.Follow)await Request(socket,"command focus --container-id "+move.WindowId).ConfigureAwait(false);WallpaperSwitcher.Log("workspace launch routed: "+Convert.ToString(target["processName"])+" window "+move.WindowId+" -> "+move.Workspace);}
   }
  }
  static DateTime Started(IntPtr handle){try{uint pid;GetWindowThreadProcessId(handle,out pid);using(var process=System.Diagnostics.Process.GetProcessById((int)pid))return process.StartTime.ToUniversalTime();}catch{return default(DateTime);}}

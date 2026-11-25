@@ -68,7 +68,7 @@ sealed class WallpaperPicker : Window {
  readonly IWallpaperLibrary library;readonly WallpaperBrowserStateStore browserStore=new WallpaperBrowserStateStore();volatile bool pickerDisposed;
  public WallpaperPicker():this(new WallpaperLibraryService()){}
  internal WallpaperPicker(IWallpaperLibrary library){this.library=library;LoadThumbnail=Thumbnail;
-  Title="Nord Wallpapers";WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;AllowsTransparency=true;Background=Brushes.Transparent;
+  Title="Rime Wallpapers";WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;AllowsTransparency=true;Background=Brushes.Transparent;
   Topmost=true;ShowInTaskbar=false;ShowActivated=false;Focusable=false;SizeToContent=SizeToContent.WidthAndHeight;Opacity=0;
   FontFamily=RiceFont.Current;Foreground=B("Text");ControlCenterTheme.Current.Install(Resources);
   count.Foreground=B("Muted");

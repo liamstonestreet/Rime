@@ -15,7 +15,7 @@ function Direction() {
   return (
     <button
       class={cn(
-        "nord-direction h-8 w-8 flex items-center justify-center text-[var(--icon)] bg-[var(--icon)]/10 rounded-full p-1 transition-all duration-300 select-none",
+        "rime-direction h-8 w-8 flex items-center justify-center text-[var(--icon)] bg-[var(--icon)]/10 rounded-full p-1 transition-all duration-300 select-none",
         {
           "rotate-90": isVertical(),
           "cursor-pointer": Boolean(glazewm()?.tilingDirection),
@@ -25,7 +25,7 @@ function Direction() {
       title={
         glazewm()?.tilingDirection
           ? `Toggle Tiling Direction (${glazewm()?.tilingDirection})`
-          : "Zebar Nord"
+          : "Zebar Rime"
       }
     >
       <i class="nf nf-md-lighthouse text-lg"></i>

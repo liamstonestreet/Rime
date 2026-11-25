@@ -1,9 +1,13 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Collections.Generic;
 using System.Web.Script.Serialization;
 static class TaskPinChecks {
  public static void Run(){
+  var fresh=RimeControlCenter.HoverBounds("0_0 120 50 1.25 80 9 160 50");if(fresh==null||fresh[0]!="120"||fresh[7]!="0_0"||RimeControlCenter.HoverBounds("0_0 120 50 NaN 80 9 160 50")!=null||RimeControlCenter.HoverBounds("0_0 120 50 1 160 9 80 50")!=null)throw new Exception("Clock hover bounds must use current valid coordinates");
+  TaskActions.KillIfRunning(()=>{throw new InvalidOperationException("Already exited");},()=>true);
+  bool denied=false;try{TaskActions.KillIfRunning(()=>{throw new UnauthorizedAccessException();},()=>false);}catch(UnauthorizedAccessException){denied=true;}
+  if(!denied)throw new Exception("End task swallowed a genuine failure for a running process");
   var oldExecute=GlazeCommand.Execute;try{
    var commands=new List<string>();bool minimized=true;var id="11111111-1111-1111-1111-111111111111";
    GlazeCommand.Execute=command=>{commands.Add(command);if(command=="query windows")return "{\"data\":{\"windows\":[{\"id\":\""+id+"\",\"handle\":123,\"state\":{\"type\":\""+(minimized?"minimized":"tiling")+"\"}}]}}";if(command.EndsWith("toggle-minimized"))minimized=false;return "{\"success\":true}";};
@@ -13,15 +17,17 @@ static class TaskPinChecks {
   }finally{GlazeCommand.Execute=oldExecute;}
   Console.WriteLine("PASS: taskbar restores minimized windows before focusing, leaves visible windows restored, and rejects stale handles. Fake WM only.");
 
+  var monitor=new System.Drawing.Rectangle(0,0,1920,1080);if(GamePresentation.Covers(new System.Drawing.Rectangle(200,100,1280,720),monitor)||!GamePresentation.Covers(monitor,monitor)||GamePresentation.Covers(new System.Drawing.Rectangle(0,50,1920,1030),monitor)||!GamePresentation.Covers(new System.Drawing.Rectangle(-1920,0,1920,1080),new System.Drawing.Rectangle(-1920,0,1920,1080)))throw new Exception("Windowed/fullscreen presentation classification failed");
+  var nativeCalls=new List<string>();GameTasks.RestoreGame(()=>nativeCalls.Add("workspace6"),()=>true,()=>true,()=>nativeCalls.Add("restore"),()=>nativeCalls.Add("foreground"));if(!nativeCalls.SequenceEqual(new[]{"workspace6","restore","foreground"}))throw new Exception("Ignored game must restore after workspace switch without any WM window command");nativeCalls.Clear();GameTasks.RestoreGame(()=>nativeCalls.Add("workspace6"),()=>false,()=>true,()=>nativeCalls.Add("restore"),()=>nativeCalls.Add("foreground"));if(nativeCalls.Count!=1)throw new Exception("Closed native game was activated");
   if(!GameWindows.Matches("Overwatch.exe","",new string[0])||!GameWindows.Matches("game.exe",@"D:\SteamLibrary\steamapps\common\Example\game.exe",new string[0])||!GameWindows.Matches("game.exe","",new[]{"launcher.exe","steam.exe"})||!GameWindows.Matches("javaw.exe","",new[]{"prismlauncher.exe"}))throw new Exception("Steam/Prism game detection failed");
   if(GameWindows.Matches("steamwebhelper.exe","",new[]{"steam.exe"})||GameWindows.Matches("prismlauncher.exe","",new string[0])||GameWindows.Matches("chrome.exe","",new[]{"steam.exe"})||GameWindows.Matches("javaw.exe","",new string[0])||GameWindows.Matches("editor.exe","",new string[0]))throw new Exception("Game exclusions must preserve launchers, browsers and unrelated Java apps");
   Console.WriteLine("PASS: game exclusions recognize Steam library/ancestry, Prism Java and Overwatch; launchers, browsers and unrelated apps remain managed. Synthetic identities only.");
 
-  if(new AppearanceSettings().centerWidth!=759||NordControlCenter.CenterWidth(759,1920,1.25)!=759||NordControlCenter.CenterWidth(1200,1280,1.5)>1280/1.5-24)throw new Exception("Control Center default width or monitor fitting failed");
+  if(new AppearanceSettings().centerWidth!=759||RimeControlCenter.CenterWidth(759,1920,1.25)!=759||RimeControlCenter.CenterWidth(1200,1280,1.5)>1280/1.5-24)throw new Exception("Control Center default width or monitor fitting failed");
   var widthRoundTrip=new JavaScriptSerializer().Deserialize<AppearanceSettings>(new JavaScriptSerializer().Serialize(new AppearanceSettings{centerWidth=888}));if(widthRoundTrip.centerWidth!=888)throw new Exception("CC width persistence failed");
   var heightRoundTrip=new JavaScriptSerializer().Deserialize<AppearanceSettings>(new JavaScriptSerializer().Serialize(new AppearanceSettings{centerMaxHeight=75}));
-  if(new AppearanceSettings().centerMaxHeight!=50||heightRoundTrip.centerMaxHeight!=75||NordControlCenter.MonitorPanelLimit(1440,1.25,75)!=860||NordControlCenter.MonitorPanelLimit(1080,1,25)!=266)throw new Exception("CC max-height persistence or per-monitor scaling failed");
-  var orderPath=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"nord-task-order-"+Guid.NewGuid().ToString("N")+".json");try{
+  if(new AppearanceSettings().centerMaxHeight!=50||heightRoundTrip.centerMaxHeight!=75||RimeControlCenter.MonitorPanelLimit(1440,1.25,75)!=860||RimeControlCenter.MonitorPanelLimit(1080,1,25)!=266)throw new Exception("CC max-height persistence or per-monitor scaling failed");
+  var orderPath=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"rime-task-order-"+Guid.NewGuid().ToString("N")+".json");try{
    TaskPins.SaveOrder(orderPath,"1",new[]{"pin:helium","app:discord:0"});TaskPins.SaveOrder(orderPath,"2",new[]{"pin:spotify"});TaskPins.SaveOrder(orderPath,"1",new[]{"app:discord:0","pin:helium"});
    var orders=TaskPins.ReadOrders(orderPath);if(orders["1"][0]!="app:discord:0"||orders["2"].Single()!="pin:spotify"||!System.IO.File.Exists(orderPath+".previous"))throw new Exception("Taskbar order must persist separately per workspace with backup");
   }finally{foreach(var path in new[]{orderPath,orderPath+".previous",orderPath+".tmp"})if(System.IO.File.Exists(path))System.IO.File.Delete(path);}

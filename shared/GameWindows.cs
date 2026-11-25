@@ -9,7 +9,7 @@ static class GameWindows {
  sealed class Entry {public uint Parent;public string Name;}
  static string Name(string name){return System.IO.Path.GetFileNameWithoutExtension(name??"").ToLowerInvariant();}
  static readonly string[] Launchers={"steam","steamwebhelper","prismlauncher","prism launcher","battle.net","battle.net launcher","epicgameslauncher","eadesktop","ealauncher","ubisoftconnect","upc","crashpad_handler","crashreporter","gameoverlayui","steamerrorreporter","chrome","msedge","firefox","explorer","cmd","powershell","pwsh"};
- internal static bool Matches(string name,string path,IEnumerable<string> parents){name=Name(name);if(Launchers.Contains(name)||name.StartsWith("nord")||name=="zebar")return false;
+ internal static bool Matches(string name,string path,IEnumerable<string> parents){name=Name(name);if(Launchers.Contains(name)||name.StartsWith("rime")||name=="zebar")return false;
   if(name=="overwatch"||name=="valorant"||name=="valorant-win64-shipping")return true;
   if((path??"").Replace('/','\\').IndexOf(@"\steamapps\common\",StringComparison.OrdinalIgnoreCase)>=0)return true;
   var ancestors=parents.Select(Name).ToArray();return ancestors.Contains("steam")||((name=="java"||name=="javaw")&&(ancestors.Contains("prismlauncher")||ancestors.Contains("prism launcher")));

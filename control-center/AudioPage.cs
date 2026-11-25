@@ -13,13 +13,13 @@ sealed class AudioPage:StackPanel,IDisposable {
  readonly Slider balance=new Slider{Name="AudioBalance",Minimum=-1,Maximum=1,TickFrequency=.1};
  readonly ComboBox outputs=new ComboBox(),inputs=new ComboBox();
  readonly Button masterMute=new Button{Name="AudioMasterMute"};
- readonly MediaCard media=new MediaCard();
+ readonly MediaCard media=new MediaCard();readonly LyricsView lyrics;
  static Brush B(string role){return ControlCenterTheme.Current.Brush(role);}
  static TextBlock Label(string text){return new TextBlock{Text=text,Margin=new Thickness(0,8,0,5),Foreground=B("Muted")};}
  public bool DevicePickerOpen {get{return outputs.IsDropDownOpen||inputs.IsDropDownOpen;}}
  public AudioPage(IAudioEndpointService endpoints):this(new AudioController(endpoints)){}
  internal AudioPage(AudioController controller){audioController=controller;var audio=this;
-  audio.Margin=new Thickness(0,10,0,0);media.Margin=new Thickness(0,0,0,12);audio.Children.Add(media);audio.Children.Add(RiceLayout.RibbonControl());var volumeSection=new StackPanel();var balanceSection=new StackPanel();audio.Children.Add(RiceLayout.Pair(volumeSection,balanceSection));
+  audio.Margin=new Thickness(0,10,0,0);media.Margin=new Thickness(0,0,0,12);audio.Children.Add(media);lyrics=new LyricsView(seconds=>{var pending=media.SeekLyrics(seconds);});media.LyricsChanged+=lyrics.Update;audio.Children.Add(lyrics);audio.Children.Add(RiceLayout.RibbonControl());var volumeSection=new StackPanel();var balanceSection=new StackPanel();audio.Children.Add(RiceLayout.Pair(volumeSection,balanceSection));
   var volumeHeading=new Grid{Margin=new Thickness(0,2,0,2)};volumeHeading.ColumnDefinitions.Add(new ColumnDefinition());volumeHeading.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});volumeHeading.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
   volumeHeading.Children.Add(new TextBlock{Text="Master volume",FontSize=12,VerticalAlignment=VerticalAlignment.Center});masterValue.FontSize=11;masterValue.Foreground=B("Muted");masterValue.VerticalAlignment=VerticalAlignment.Center;masterValue.Margin=new Thickness(0,0,8,0);Grid.SetColumn(masterValue,1);volumeHeading.Children.Add(masterValue);
   masterMute.FontSize=11;masterMute.Content="Mute";masterMute.Padding=new Thickness(8,4,8,4);masterMute.BorderThickness=new Thickness(0);masterMute.Click+=delegate{Attempt(()=>{if(audioController.HasOutput){audioController.ToggleMute();PaintMaster();}});};Grid.SetColumn(masterMute,2);volumeHeading.Children.Add(masterMute);volumeSection.Children.Add(volumeHeading);
@@ -44,7 +44,7 @@ sealed class AudioPage:StackPanel,IDisposable {
  public void RefreshIfDue(double seconds){if(!disposed&&DateTime.UtcNow-lastAudio>TimeSpan.FromSeconds(seconds)){var pending=RefreshDevicesAsync();}}
  public void RefreshMedia(){if(!disposed){var pending=media.Refresh();}}
  public void Tick(){if(disposed)return;RefreshLevels();RefreshMedia();}
- public void Dispose(){if(disposed)return;disposed=true;audioRefreshPending=false;media.Dispose();foreach(var item in Children){var microphone=item as MicControl;if(microphone!=null)microphone.Dispose();var mixer=item as VolumeMixer;if(mixer!=null)mixer.Dispose();}DisposeMicrophone(this);}
+ public void Dispose(){if(disposed)return;disposed=true;audioRefreshPending=false;lyrics.Dispose();media.Dispose();foreach(var item in Children){var microphone=item as MicControl;if(microphone!=null)microphone.Dispose();var mixer=item as VolumeMixer;if(mixer!=null)mixer.Dispose();}DisposeMicrophone(this);}
  static void DisposeMicrophone(System.Windows.DependencyObject node){var microphone=node as MicControl;if(microphone!=null)microphone.Dispose();foreach(var child in System.Windows.LogicalTreeHelper.GetChildren(node).OfType<System.Windows.DependencyObject>())DisposeMicrophone(child);}
  void PaintMaster(){masterValue.Text=((int)Math.Round(volume.Value))+"%";bool muted=audioController.HasOutput&&audioController.Current.Muted;masterMute.IsEnabled=audioController.HasOutput;masterMute.Content=muted?"Unmute":"Mute";masterMute.Foreground=B(muted?"Accent":"Muted");masterMute.ToolTip=muted?"Unmute speakers":"Mute speakers";}
  void PaintAudioValues(){var state=audioController.Current;if(state==null)return;bool before=updating;updating=true;try{volume.Value=state.Volume*100;balance.Value=state.Balance;balance.IsEnabled=state.Stereo;PaintMaster();}finally{updating=before;}}

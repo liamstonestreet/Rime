@@ -103,10 +103,10 @@ sealed class PowerMenuController:IDisposable {
   }catch(Exception ex){dispatcher.BeginInvoke(new Action(delegate{IsOpen=false;File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"power-error.txt"),ex.ToString());if(!test&&!disposed)MessageBox.Show(ex.Message,"Power menu");if(standalone)Application.Current.Shutdown();}));}});
   worker.IsBackground=true;worker.SetApartmentState(ApartmentState.STA);worker.Start();
  }
- public void Run(string[] args){bool created;using(var mutex=new Mutex(true,"Local\\NordPowerMenu",out created)){if(!created)return;standalone=true;SetProcessDPIAware();var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};app.Exit+=delegate{Dispose();};int x=0,y=0;if(args.Length>=3){int.TryParse(args[1],out x);int.TryParse(args[2],out y);}Open(x,y,Array.IndexOf(args,"--preview")>=0||Array.IndexOf(args,"--smoke-test")>=0);app.Run();}}
+ public void Run(string[] args){bool created;using(var mutex=new Mutex(true,"Local\\RimePowerMenu",out created)){if(!created)return;standalone=true;SetProcessDPIAware();var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};app.Exit+=delegate{Dispose();};int x=0,y=0;if(args.Length>=3){int.TryParse(args[1],out x);int.TryParse(args[2],out y);}Open(x,y,Array.IndexOf(args,"--preview")>=0||Array.IndexOf(args,"--smoke-test")>=0);app.Run();}}
  internal Window Create(Display screen,BitmapSource backdrop,bool controls){
   if(disposed)throw new ObjectDisposedException("PowerMenuController");
-  var window=new Window{Title="Nord Power Menu",WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,ShowInTaskbar=false,ShowActivated=false,Topmost=true,Background=Brushes.Black,Foreground=B("#ECEFF4"),FontFamily=RiceFont.Current,Tag=controls};
+  var window=new Window{Title="Rime Power Menu",WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,ShowInTaskbar=false,ShowActivated=false,Topmost=true,Background=Brushes.Black,Foreground=B("#ECEFF4"),FontFamily=RiceFont.Current,Tag=controls};
   displaysByWindow[window]=screen;
   window.SourceInitialized+=delegate{
    var hwnd=new WindowInteropHelper(window).Handle;

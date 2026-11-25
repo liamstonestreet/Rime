@@ -56,7 +56,7 @@ static class QuickActions {
  }
  static async void Show(Anchor r){
   if(popup!=null){if(anchor.left==r.left&&anchor.top==r.top&&anchor.right==r.right&&anchor.bottom==r.bottom){MenuState(true,r);return;}popup.Close();}anchor=r;
-  var w=new Window{Title="Nord Discord Controls",SizeToContent=SizeToContent.WidthAndHeight,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,AllowsTransparency=true,Background=Brushes.Transparent,Topmost=true,ShowInTaskbar=false,ShowActivated=false,Opacity=0,FontFamily=RiceFont.Current,Foreground=B("Text"),FontSize=12};popup=w;
+  var w=new Window{Title="Rime Discord Controls",SizeToContent=SizeToContent.WidthAndHeight,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,AllowsTransparency=true,Background=Brushes.Transparent,Topmost=true,ShowInTaskbar=false,ShowActivated=false,Opacity=0,FontFamily=RiceFont.Current,Foreground=B("Text"),FontSize=12};popup=w;
   if(Application.Current.MainWindow!=null)w.Resources=Application.Current.MainWindow.Resources;
   var stack=new StackPanel{MinWidth=188,MaxWidth=248};
   stack.Children.Add(new TextBlock{Text="DISCORD",Foreground=B("Muted"),FontSize=10,Margin=new Thickness(9,5,9,7)});

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Builds and installs the nord-rice Zebar bar and its helpers for GlazeWM, in one step.
+  Builds and installs the rime Zebar bar and its helpers for GlazeWM, in one step.
 
 .DESCRIPTION
   1. Checks prerequisites (GlazeWM, Zebar, Node.js, .NET Framework 4.8 compiler).
@@ -16,7 +16,7 @@
 [CmdletBinding()]
 param(
   # Where the pack is installed. Zebar loads every folder under ~/.glzr/zebar.
-  [string]$PackDir = (Join-Path $env:USERPROFILE '.glzr\zebar\nord-rice'),
+  [string]$PackDir = (Join-Path $env:USERPROFILE '.glzr\zebar\rime'),
   # btop4win.exe opened by the CPU/memory widgets. Default: auto-detect, else Task Manager.
   [string]$BtopPath,
   # A previous install folder to copy settings and bridge tokens from (e.g. an older pack).
@@ -38,7 +38,7 @@ param(
   [switch]$Rebuild
 )
 $ErrorActionPreference = 'Stop'
-$installMutex = New-Object Threading.Mutex($false, 'Local\NordRiceInstall')
+$installMutex = New-Object Threading.Mutex($false, 'Local\RimeInstall')
 $installOwned = $false
 try {
   try { $installOwned = $installMutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $installOwned = $true }
@@ -57,6 +57,8 @@ if (-not $BackupDir) {
   $BackupDir = if (Test-Path $parent) { [IO.Path]::GetFullPath($parent) } else { Join-Path $repo 'backups' }
 }
 $PackDir = [IO.Path]::GetFullPath($PackDir)
+. (Join-Path $repo 'legacy-upgrade.ps1')
+$MigrateFrom = Resolve-RimeLegacyPack $PackDir $MigrateFrom
 
 # ---------------------------------------------------------------------------------------------
 Step 'Checking prerequisites'
@@ -140,7 +142,7 @@ Step 'Building the helpers'
 # The .NET Framework compiler stamps every build differently, and Smart App Control judges unsigned
 # programs per build, so a needless rebuild can turn an allowed helper into a blocked one. Rebuild a
 # helper only when its sources change (or with -Rebuild).
-foreach ($helper in @(@{dir='control-center';exe='NordControlCenter.exe'}, @{dir='spotlight';exe='NordSpotlight.exe'}, @{dir='workspace-indicator';exe='NordWorkspaceIndicator.exe'}, @{dir='runtime';exe='NordRuntime.exe'})) {
+foreach ($helper in @(@{dir='control-center';exe='RimeControlCenter.exe'}, @{dir='spotlight';exe='RimeSpotlight.exe'}, @{dir='workspace-indicator';exe='RimeWorkspaceIndicator.exe'}, @{dir='runtime';exe='RimeRuntime.exe'})) {
   $folder = Join-Path $repo $helper.dir
   $sources = @(Get-ChildItem $folder -File | Where-Object { $_.Extension -in '.cs', '.ps1', '.xaml' }) + @(Get-ChildItem (Join-Path $repo 'shared') -Filter *.cs -File)
   $sourceStamp = ($sources | Sort-Object FullName | ForEach-Object { (Get-FileHash $_.FullName -Algorithm SHA256).Hash }) -join ''
@@ -154,15 +156,18 @@ foreach ($helper in @(@{dir='control-center';exe='NordControlCenter.exe'}, @{dir
 
 # ---------------------------------------------------------------------------------------------
 Step 'Installing'
+Stop-RimeLegacyHelpers
 # Helpers are single-instance (named mutexes, fixed ports), so stop any running copy first,
 # including one started from an older pack folder.
-Get-Process NordRuntime -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.Id -Force; $_.WaitForExit() }
-Get-Process NordControlCenter, NordSpotlight, NordWorkspaceIndicator -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.Id -Force; $_.WaitForExit() }
+Get-Process RimeRuntime -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.Id -Force; $_.WaitForExit() }
+Get-Process RimeControlCenter, RimeSpotlight, RimeWorkspaceIndicator -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.Id -Force; $_.WaitForExit() }
 Start-Sleep -Milliseconds 500
+Copy-RimeLegacySettings $MigrateFrom $PackDir
+Copy-RimeLegacyProfile
 
 $live = Join-Path $PackDir 'dist\glazewm'
 if (Test-Path $live) {
-  $backup = Join-Path $BackupDir "bar-installs\nord-rice-before-install-$stamp"
+  $backup = Join-Path $BackupDir "bar-installs\rime-before-install-$stamp"
   New-Item -ItemType Directory -Force $backup | Out-Null
   Copy-Item $live (Join-Path $backup 'glazewm') -Recurse
   if (Test-Path (Join-Path $PackDir 'zpack.json')) { Copy-Item (Join-Path $PackDir 'zpack.json') $backup }
@@ -177,11 +182,11 @@ Get-ChildItem $live -Recurse -Directory | Sort-Object FullName -Descending | Whe
 
 # Helpers, their assets and scripts.
 $files = @{
-  'runtime\NordRuntime.exe' = 'NordRuntime.exe'
-  'control-center\NordControlCenter.exe' = 'NordControlCenter.exe'; 'control-center\NAudio.dll' = 'NAudio.dll'
+  'runtime\RimeRuntime.exe' = 'RimeRuntime.exe'
+  'control-center\RimeControlCenter.exe' = 'RimeControlCenter.exe'; 'control-center\NAudio.dll' = 'NAudio.dll'
   'control-center\control-center-styles.xaml' = 'control-center-styles.xaml'
-  'spotlight\NordSpotlight.exe' = 'NordSpotlight.exe'; 'spotlight\launch-apps.ps1' = 'launch-apps.ps1'
-  'workspace-indicator\NordWorkspaceIndicator.exe' = 'NordWorkspaceIndicator.exe'
+  'spotlight\RimeSpotlight.exe' = 'RimeSpotlight.exe'; 'spotlight\launch-apps.ps1' = 'launch-apps.ps1'
+  'workspace-indicator\RimeWorkspaceIndicator.exe' = 'RimeWorkspaceIndicator.exe'
   'open-player.ps1' = 'open-player.ps1'
 }
 foreach ($entry in $files.GetEnumerator()) { Copy-Item (Join-Path $repo $entry.Key) (Join-Path $PackDir $entry.Value) -Force }
@@ -272,37 +277,42 @@ $widget.privileges.shellCommands = @(
 )
 Write-Utf8 (Join-Path $PackDir 'zpack.json') (ConvertTo-Json $pack -Depth 20)
 if (Test-Path (Join-Path $repo 'resources')) { New-Item -ItemType Directory -Force (Join-Path $PackDir 'resources') | Out-Null; Copy-Item (Join-Path $repo 'resources\*') (Join-Path $PackDir 'resources') -Recurse -Force }
+if (Test-Path (Join-Path $repo 'integrations\discord\sync-material.ps1')) {
+  $discordDir=Join-Path $PackDir 'integrations\discord'
+  New-Item -ItemType Directory -Force $discordDir | Out-Null
+  Copy-Item -LiteralPath (Join-Path $repo 'integrations\discord\sync-material.ps1') -Destination $discordDir -Force
+}
 
 # ---------------------------------------------------------------------------------------------
 if ($SkipGlazeConfig) { Step 'Skipping GlazeWM config (-SkipGlazeConfig)' } else {
   Step 'GlazeWM config'
   $original = [IO.File]::ReadAllText($glazeConfig)
-  $config = $original
+  $config = Convert-RimeLegacyConfig $original
   $q = { param($path) $p = $path.Replace("'", "''"); if ($p -match '\s') { '"' + $p + '"' } else { $p } }
-  $runtimeCmd = 'shell-exec ' + (& $q (Join-Path $PackDir 'NordRuntime.exe'))
-  $spotlightCmd = 'shell-exec ' + (& $q (Join-Path $PackDir 'NordSpotlight.exe'))
-  $indicatorCmd = 'shell-exec ' + (& $q (Join-Path $PackDir 'NordWorkspaceIndicator.exe'))
+  $runtimeCmd = 'shell-exec ' + (& $q (Join-Path $PackDir 'RimeRuntime.exe'))
+  $spotlightCmd = 'shell-exec ' + (& $q (Join-Path $PackDir 'RimeSpotlight.exe'))
+  $indicatorCmd = 'shell-exec ' + (& $q (Join-Path $PackDir 'RimeWorkspaceIndicator.exe'))
   # Re-point entries from an older install at this one.
-  $config = [regex]::Replace($config, "shell-exec (`"[^`"]*|[^'`"\s,\]]*)NordSpotlight\.exe`"?", { param($m) $spotlightCmd })
-  $config = [regex]::Replace($config, "shell-exec (`"[^`"]*|[^'`"\s,\]]*)NordWorkspaceIndicator\.exe`"?", { param($m) $indicatorCmd })
-  $config = [regex]::Replace($config, "shell-exec (`"[^`"]*|[^'`"\s,\]]*)NordRuntime\.exe`"?", { param($m) $runtimeCmd })
+  $config = [regex]::Replace($config, "shell-exec (`"[^`"]*|[^'`"\s,\]]*)RimeSpotlight\.exe`"?", { param($m) $spotlightCmd })
+  $config = [regex]::Replace($config, "shell-exec (`"[^`"]*|[^'`"\s,\]]*)RimeWorkspaceIndicator\.exe`"?", { param($m) $indicatorCmd })
+  $config = [regex]::Replace($config, "shell-exec (`"[^`"]*|[^'`"\s,\]]*)RimeRuntime\.exe`"?", { param($m) $runtimeCmd })
   $added = @()
   # Start the helpers with GlazeWM, and stop them when it exits.
   $startup = [regex]::Match($config, '(?m)^(\s*startup_commands:\s*\[)(.*)\]\s*$')
   if ($startup.Success) {
     $items = $startup.Groups[2].Value
-    $extra = @(); if ($items -notmatch 'NordRuntime\.exe') { $extra += "'$runtimeCmd'" }; if ($items -notmatch 'NordSpotlight\.exe') { $extra += "'$spotlightCmd --background'" }; if ($items -notmatch 'NordWorkspaceIndicator\.exe') { $extra += "'$indicatorCmd'" }
+    $extra = @(); if ($items -notmatch 'RimeRuntime\.exe') { $extra += "'$runtimeCmd'" }; if ($items -notmatch 'RimeSpotlight\.exe') { $extra += "'$spotlightCmd --background'" }; if ($items -notmatch 'RimeWorkspaceIndicator\.exe') { $extra += "'$indicatorCmd'" }
     if ($items -notmatch 'shell-exec zebar') { $extra += "'shell-exec zebar'" }
     if ($extra.Count) { $config = $config.Remove($startup.Groups[2].Index, 0).Insert($startup.Groups[2].Index, (($extra -join ', ') + $(if ($items.Trim()) { ', ' } else { '' }))); $added += 'startup commands' }
   } else { Warn 'startup_commands not found as a [..] list; add the helper start commands from the README by hand.' }
   $shutdown = [regex]::Match($config, '(?m)^(\s*shutdown_commands:\s*\[)(.*)\]\s*$')
   if ($shutdown.Success) {
     $items = $shutdown.Groups[2].Value; $extra = @()
-    foreach ($name in 'NordSpotlight', 'NordWorkspaceIndicator', 'NordControlCenter') { if ($items -notmatch "taskkill /IM $name\.exe") { $extra += "'shell-exec taskkill /IM $name.exe /F'" } }
+    foreach ($name in 'RimeSpotlight', 'RimeWorkspaceIndicator', 'RimeControlCenter') { if ($items -notmatch "taskkill /IM $name\.exe") { $extra += "'shell-exec taskkill /IM $name.exe /F'" } }
     if ($extra.Count) { $config = $config.Insert($shutdown.Groups[2].Index, (($extra -join ', ') + $(if ($items.Trim()) { ', ' } else { '' }))); $added += 'shutdown commands' }
   } else { Warn 'shutdown_commands not found as a [..] list; add the helper stop commands from the README by hand.' }
   # Keep game exclusions independent of the optional workspace-assignment toggle.
-  if (-not $config.Contains('# BEGIN NORD GAME IGNORE RULES')) {
+  if (-not $config.Contains('# BEGIN RIME GAME IGNORE RULES')) {
     $rules = [regex]::Match($config, '(?m)^window_rules:\s*\r?\n')
     if ($rules.Success) {
       $nl = if ($config.Contains("`r`n")) { "`r`n" } else { "`n" }
@@ -311,7 +321,7 @@ if ($SkipGlazeConfig) { Step 'Skipping GlazeWM config (-SkipGlazeConfig)' } else
     }
   }
   # Upgrade our original game block without replacing user-added game exclusions.
-  $gameBlock=[regex]::Match($config,'(?s)# BEGIN NORD GAME IGNORE RULES.*?# END NORD GAME IGNORE RULES')
+  $gameBlock=[regex]::Match($config,'(?s)# BEGIN RIME GAME IGNORE RULES.*?# END RIME GAME IGNORE RULES')
   if ($gameBlock.Success -and $gameBlock.Value -notmatch 'Overwatch') {
     $updatedBlock=$gameBlock.Value.Replace('^(VALORANT|VALORANT-Win64-Shipping)$','^(Overwatch|VALORANT|VALORANT-Win64-Shipping)$')
     $config=$config.Remove($gameBlock.Index,$gameBlock.Length).Insert($gameBlock.Index,$updatedBlock)
@@ -319,10 +329,10 @@ if ($SkipGlazeConfig) { Step 'Skipping GlazeWM config (-SkipGlazeConfig)' } else
   # Upgrade existing installs too; preserve all other user/game rules.
   if ($config -notmatch '# Minecraft Java \(including Prism instances\) and Bedrock\.') {
     $minecraftSource = Get-Content (Join-Path $repo 'resources\game-window-rules.yaml') -Raw
-    $minecraft = [regex]::Match($minecraftSource, '(?s)  # Minecraft Java.*?(?=  # END NORD GAME IGNORE RULES)').Value
+    $minecraft = [regex]::Match($minecraftSource, '(?s)  # Minecraft Java.*?(?=  # END RIME GAME IGNORE RULES)').Value
     $nl = if ($config.Contains("`r`n")) { "`r`n" } else { "`n" }
     $minecraft = $minecraft.TrimEnd().Replace("`r`n", "`n").Replace("`n", $nl) + $nl
-    $config = $config.Replace('  # END NORD GAME IGNORE RULES', $minecraft + '  # END NORD GAME IGNORE RULES')
+    $config = $config.Replace('  # END RIME GAME IGNORE RULES', $minecraft + '  # END RIME GAME IGNORE RULES')
   }
   # Capture overlays position themselves and must never be tiled or styled by GlazeWM.
   if ($config -notmatch "window_process:\s*\{\s*equals:\s*'Lightshot'\s*\}") {
@@ -335,22 +345,22 @@ if ($SkipGlazeConfig) { Step 'Skipping GlazeWM config (-SkipGlazeConfig)' } else
   }
   # GlazeWM must not tile the bar's helper windows.
   $ignored = { param($name) $config -match "equals: '$name'" }
-  if (-not $config.Contains('# nord-rice helper windows') -and -not ((& $ignored 'NordControlCenter') -and (& $ignored 'NordSpotlight') -and (& $ignored 'NordWorkspaceIndicator'))) {
+  if (-not $config.Contains('# rime helper windows') -and -not ((& $ignored 'RimeControlCenter') -and (& $ignored 'RimeSpotlight') -and (& $ignored 'RimeWorkspaceIndicator'))) {
     $rules = [regex]::Match($config, '(?m)^window_rules:\s*\r?\n')
     if ($rules.Success) {
       $nl = if ($config.Contains("`r`n")) { "`r`n" } else { "`n" }
-      $block = "  # nord-rice helper windows (install.ps1)$nl  - commands: ['ignore']$nl    match:$nl      - window_process: { regex: '^(NordSpotlight|NordControlCenter|NordWorkspaceIndicator)$' }$nl"
+      $block = "  # rime helper windows (install.ps1)$nl  - commands: ['ignore']$nl    match:$nl      - window_process: { regex: '^(RimeSpotlight|RimeControlCenter|RimeWorkspaceIndicator)$' }$nl"
       $config = $config.Insert($rules.Index + $rules.Length, $block); $added += 'ignore rule'
     } else { Warn 'window_rules: not found; add the ignore rule from the README by hand.' }
   }
   # Ctrl+Space opens floating Spotlight, unless that shortcut is already taken.
-  if ($config -notmatch 'NordSpotlight\.exe"?''\]\s*\r?\n\s*bindings') {
+  if ($config -notmatch 'RimeSpotlight\.exe"?''\]\s*\r?\n\s*bindings') {
     if ($config -match "(?i)'(ctrl|control)\+space'") { Warn 'Ctrl+Space is already bound; not adding the Spotlight shortcut.' }
     else {
       $keys = [regex]::Match($config, '(?m)^keybindings:\s*\r?\n')
       if ($keys.Success) {
         $nl = if ($config.Contains("`r`n")) { "`r`n" } else { "`n" }
-        $config = $config.Insert($keys.Index + $keys.Length, "  # nord-rice floating Spotlight (install.ps1)$nl  - commands: ['$spotlightCmd']$nl    bindings: ['ctrl+space']$nl"); $added += 'Ctrl+Space shortcut'
+        $config = $config.Insert($keys.Index + $keys.Length, "  # rime floating Spotlight (install.ps1)$nl  - commands: ['$spotlightCmd']$nl    bindings: ['ctrl+space']$nl"); $added += 'Ctrl+Space shortcut'
       }
     }
   }
@@ -360,14 +370,14 @@ if ($SkipGlazeConfig) { Step 'Skipping GlazeWM config (-SkipGlazeConfig)' } else
   if ($keys.Success) {
     $nl = if ($config.Contains("`r`n")) { "`r`n" } else { "`n" }
     $beforeCycling = $config
-    $config = [regex]::Replace($config, '(?ms)^  # BEGIN NORD WORKSPACE CYCLING\r?\n.*?^  # END NORD WORKSPACE CYCLING(?:\r?\n)?', '')
+    $config = [regex]::Replace($config, '(?ms)^  # BEGIN RIME WORKSPACE CYCLING\r?\n.*?^  # END RIME WORKSPACE CYCLING(?:\r?\n)?', '')
     $keys = [regex]::Match($config, '(?m)^keybindings:[ \t]*\r?\n')
     $cycling = (Get-Content (Join-Path $repo 'resources\workspace-cycle-keybindings.yaml') -Raw).TrimEnd().Replace("`r`n", "`n").Replace("`n", $nl) + $nl
     $config = $config.Insert($keys.Index + $keys.Length, $cycling)
     if ($config -ne $beforeCycling) { $added += 'Alt+[ / Alt+] workspace cycling' }
   }
   if ($config -ne $original) {
-    $saved = Join-Path $BackupDir "glazewm-configs\config-before-nord-rice-$stamp.yaml"
+    $saved = Join-Path $BackupDir "glazewm-configs\config-before-rime-$stamp.yaml"
     New-Item -ItemType Directory -Force (Split-Path $saved) | Out-Null
     Copy-Item $glazeConfig $saved
     Write-Utf8 $glazeConfig $config
@@ -385,19 +395,20 @@ Write-Utf8 (Join-Path $PackDir 'runtime-zebar.txt') $zebarExe
 # GlazeWM owns startup so every helper runs in the same session and privilege context.
 # Remove only our previous early-logon entry; it could start Zebar without the manager.
 try {
+  Remove-RimeLegacyStartup
   $identity=[Security.Principal.WindowsIdentity]::GetCurrent()
-  $taskName='Nord Rice Logon - '+$identity.User.Value
+  $taskName='Rime Logon - '+$identity.User.Value
   $task=Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
-  if ($task -and @($task.Actions | Where-Object { [IO.Path]::GetFileName($_.Execute) -eq 'NordRuntime.exe' }).Count) {
+  if ($task -and @($task.Actions | Where-Object { [IO.Path]::GetFileName($_.Execute) -eq 'RimeRuntime.exe' }).Count) {
     Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction Stop
   }
-  $shortcutPath=Join-Path ([Environment]::GetFolderPath('Startup')) 'Nord Rice Runtime.lnk'
+  $shortcutPath=Join-Path ([Environment]::GetFolderPath('Startup')) 'Rime Runtime.lnk'
   if (Test-Path -LiteralPath $shortcutPath) {
     $shortcut=(New-Object -ComObject WScript.Shell).CreateShortcut($shortcutPath)
-    if ([IO.Path]::GetFileName($shortcut.TargetPath) -eq 'NordRuntime.exe') { Remove-Item -LiteralPath $shortcutPath -ErrorAction Stop }
+    if ([IO.Path]::GetFileName($shortcut.TargetPath) -eq 'RimeRuntime.exe') { Remove-Item -LiteralPath $shortcutPath -ErrorAction Stop }
   }
   Note 'Recovery starts with GlazeWM; removed the obsolete early-logon launcher'
-} catch { Warn "Could not remove the obsolete Nord runtime startup entry: $($_.Exception.Message)" }
+} catch { Warn "Could not remove the obsolete Rime runtime startup entry: $($_.Exception.Message)" }
 
 if ($Notifications) { try { & (Join-Path $repo 'notifications\install.ps1') -PackDir $PackDir } catch { Warn "Windows notification companion was not installed: $($_.Exception.Message). The bar and local inbox will still start." } }
 
@@ -405,31 +416,41 @@ Step 'Zebar startup'
 $zebarSettings = Join-Path $env:USERPROFILE '.glzr\zebar\settings.json'
 $zs = if (Test-Path $zebarSettings) { Get-Content $zebarSettings -Raw | ConvertFrom-Json } else { [pscustomobject]@{ startupConfigs = @() } }
 if (-not $zs.PSObject.Properties['startupConfigs']) { $zs | Add-Member startupConfigs @() }
-$others = @($zs.startupConfigs | Where-Object { $_.pack -ne $pack.name -and -not ($_.pack -in 'nord', 'quangbhdang.nord' -and $_.widget -eq 'glazewm') })
+$others = @($zs.startupConfigs | Where-Object { $_.pack -ne $pack.name -and -not ($_.pack -in 'nord-rice','nord','quangbhdang.nord' -and $_.widget -eq 'glazewm') })
 $replaced = @($zs.startupConfigs).Count - $others.Count
 $zs.startupConfigs = @($others) + @([pscustomobject]@{ pack = $pack.name; widget = 'glazewm'; preset = 'default' })
-if (Test-Path $zebarSettings) { New-Item -ItemType Directory -Force (Join-Path $BackupDir 'zebar-configs') | Out-Null; Copy-Item $zebarSettings (Join-Path $BackupDir "zebar-configs\settings-before-nord-rice-$stamp.json") }
+if (Test-Path $zebarSettings) { New-Item -ItemType Directory -Force (Join-Path $BackupDir 'zebar-configs') | Out-Null; Copy-Item $zebarSettings (Join-Path $BackupDir "zebar-configs\settings-before-rime-$stamp.json") }
 Write-Utf8 $zebarSettings (ConvertTo-Json $zs -Depth 10)
-Note "Zebar starts $($pack.name)/glazewm$(if ($replaced) { " (replaced $replaced older Nord bar entry)" })"
+Note "Zebar starts $($pack.name)/glazewm$(if ($replaced) { " (replaced $replaced older Rime bar entry)" })"
 if (@($others).Count) { Note "Other startup widgets kept: $(($others | ForEach-Object { "$($_.pack)/$($_.widget)" }) -join ', ')" }
 
 # ---------------------------------------------------------------------------------------------
-$extension = Join-Path $env:APPDATA 'spicetify\Extensions\nord-media-link.js'
-$linkScript = (Get-Content (Join-Path $repo 'control-center\nord-media-link.js') -Raw).Replace('__NORD_CENTER_TOKEN__', $tokens.center)
-if ($Spicetify) {
-  Step 'Spicetify extension'
+$extension = Join-Path $env:APPDATA 'spicetify\Extensions\rime-media-link.js'
+$linkScript = (Get-Content (Join-Path $repo 'control-center\rime-media-link.js') -Raw).Replace('__RIME_CENTER_TOKEN__', $tokens.center)
+$legacyExtension=Join-Path $env:APPDATA 'spicetify\Extensions\nord-media-link.js'
+$upgradeSpotify=Test-Path -LiteralPath $legacyExtension
+if ($Spicetify -or $upgradeSpotify) {
+  Step 'Spicetify extension' 
+  # A stopped runtime may have had a patch subprocess already in flight. Let it finish.
+  $repairDeadline=[DateTime]::UtcNow.AddSeconds(120)
+  while(@(Get-Process spicetify -ErrorAction SilentlyContinue | Where-Object {$_.SessionId -eq [Diagnostics.Process]::GetCurrentProcess().SessionId}).Count){
+    if([DateTime]::UtcNow -ge $repairDeadline){throw 'Spicetify is already running. Let that command finish, then retry the installer.'}
+    Start-Sleep -Milliseconds 500
+  }
   $spicetifyCommand = Get-Command spicetify -ErrorAction SilentlyContinue
   $spicetifyExe = if ($spicetifyCommand) { $spicetifyCommand.Source } else { Join-Path $env:LOCALAPPDATA 'spicetify\spicetify.exe' }
   if (-not (Test-Path -LiteralPath $spicetifyExe)) { Warn 'spicetify not found; skipped (https://spicetify.app).' } else {
     New-Item -ItemType Directory -Force (Split-Path $extension) | Out-Null
     Write-Utf8 $extension $linkScript
-    & $spicetifyExe config extensions nord-media-link.js | Out-Null
+    if($upgradeSpotify){& $spicetifyExe config extensions nord-media-link.js- | Out-Null;if($LASTEXITCODE -ne 0){throw 'Could not remove the legacy Spotify extension registration.'}}
+    & $spicetifyExe config extensions rime-media-link.js | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Could not register the Spotify metadata extension.' }
     # Spotify updates replace the patched app. Refresh the backup before applying
     # instead of reapplying files from an older Spotify version.
     & $spicetifyExe backup apply | Out-Host
     if ($LASTEXITCODE -ne 0) { throw 'Spicetify repair failed. Check its output above; the Spotify link connection has not been repaired.' }
-    Note 'Installed nord-media-link.js; refreshed Spotify backup and applied. Reopen Spotify to load the extension.'
+    if($upgradeSpotify){Remove-Item -LiteralPath $legacyExtension -Force}
+    Note 'Installed rime-media-link.js; refreshed Spotify backup and applied. Reopen Spotify to load the extension.'
   }
 } elseif (Test-Path $extension) {
   # Keep an existing install in step with the current token (takes effect on the next spicetify apply).
@@ -458,10 +479,10 @@ if ($NoRestart) { Step 'Done (not restarted: -NoRestart)' } else {
   $zebarLaunch = if ($glaze -and (Get-Command zebar -ErrorAction SilentlyContinue)) { 'zebar' } else { $zebarExe }
   # A blocked helper must not stop the rest of the rice from starting.
   $launches = @(
-    { Launch (Join-Path $PackDir 'NordSpotlight.exe') '--background' },
-    { Launch (Join-Path $PackDir 'NordWorkspaceIndicator.exe') '' },
+    { Launch (Join-Path $PackDir 'RimeSpotlight.exe') '--background' },
+    { Launch (Join-Path $PackDir 'RimeWorkspaceIndicator.exe') '' },
     { Launch $zebarLaunch '' },
-    { Launch (Join-Path $PackDir 'NordRuntime.exe') '' })
+    { Launch (Join-Path $PackDir 'RimeRuntime.exe') '' })
   foreach ($launch in $launches) {
     try { & $launch }
     catch {
@@ -471,6 +492,6 @@ if ($NoRestart) { Step 'Done (not restarted: -NoRestart)' } else {
   }
   Note 'Zebar restarted; the control center starts with the bar.'
 }
-Write-Host "`nnord-rice is installed in $PackDir" -ForegroundColor Green
+Write-Host "`nRime is installed in $PackDir" -ForegroundColor Green
 
 } finally { if ($installOwned) { $installMutex.ReleaseMutex() }; $installMutex.Dispose() }

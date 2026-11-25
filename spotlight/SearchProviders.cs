@@ -48,15 +48,15 @@ static class SpotlightSearch {
   try{string answer;if(!SpotlightCalculator.Convert(text,out answer))answer=SpotlightCalculator.Format(SpotlightCalculator.Evaluate(text));return Result(answer,text+"  \u00b7  Enter to copy","copy",answer);}
   catch(FormatException e){return explicitMode||Regex.IsMatch(text,@"[+*/^%()]|\s+(?:to|in)\s+")?Result("Check your calculation",e.Message,"hint",""):null;}
  }
- static SpotlightResult[] Apps(AppEntry[] apps,string text){return NordSpotlight.RankApps(apps,text).Select(app=>new SpotlightResult{Name=app.Name,Detail="Application",Kind="app",Value=app.Key,App=app}).ToArray();}
- static IEnumerable<SpotlightResult> Windows(SpotlightResult[] windows,string text){return windows.Where(w=>NordSpotlight.Score(w.Name+" "+w.Detail,text)>0).Take(7);}
+ static SpotlightResult[] Apps(AppEntry[] apps,string text){return RimeSpotlight.RankApps(apps,text).Select(app=>new SpotlightResult{Name=app.Name,Detail="Application",Kind="app",Value=app.Key,App=app}).ToArray();}
+ static IEnumerable<SpotlightResult> Windows(SpotlightResult[] windows,string text){return windows.Where(w=>RimeSpotlight.Score(w.Name+" "+w.Detail,text)>0).Take(7);}
  public static SpotlightResult[] Quick(string query,AppEntry[] apps,SpotlightResult[] windows){
   string text=query.Trim();if(text.Length==0)return Apps(apps,"");if(text=="~")return new[]{Shortcut("/home")};
   if(text.StartsWith("/")){
    int split=text.IndexOf(' ');string command=split<0?text:text.Substring(0,split);string arg=split<0?"":text.Substring(split+1).Trim();command=command.ToLowerInvariant();if(command=="/launch")command="/openall";
    if(command=="/help")return commands.Where(c=>c[0]!="/help"&&(arg.Length==0||c[0].IndexOf(arg,StringComparison.OrdinalIgnoreCase)>=0||c[1].IndexOf(arg,StringComparison.OrdinalIgnoreCase)>=0)).Select(c=>Command(c)).ToArray();
    if(command=="/apps")return Apps(apps,arg);
-   if(command=="/settings")return settings.Where(s=>arg.Length==0||NordSpotlight.Score(s[0],arg)>0).Select(s=>Result(s[0],"Windows settings","uri","ms-settings:"+s[1])).ToArray();
+   if(command=="/settings")return settings.Where(s=>arg.Length==0||RimeSpotlight.Score(s[0],arg)>0).Select(s=>Result(s[0],"Windows settings","uri","ms-settings:"+s[1])).ToArray();
    if(command=="/windows")return Windows(windows,arg).ToArray();
    if(command=="/calc")return new[]{arg.Length==0?Result("Calculator","Try 20% of 150, sqrt(144), or 5 km to mi","query","/calc "):Calculate(arg,true)};
    if(command=="/web")return new[]{arg.Length==0?Result("Search the web","Type a search after /web","query","/web "):Web(arg)};
@@ -109,6 +109,6 @@ static class SpotlightFiles {
   token.ThrowIfCancellationRequested();if(direct!=null)return new[]{direct};
   Task<Entry[]> task;lock(gate){if(entries!=null&&DateTime.UtcNow-built<TimeSpan.FromMinutes(2))task=Task.FromResult(entries);else{if(building==null||building.IsCompleted){int generation=revision;building=Task.Run(()=>Build(generation));}task=building;}}
   var data=await task.ConfigureAwait(false);token.ThrowIfCancellationRequested();
-  return data.Where(e=>!folders||e.Folder).Select(e=>new{Entry=e,Score=NordSpotlight.Score(e.Name,term)}).Where(e=>e.Score>0).OrderByDescending(e=>e.Score).ThenBy(e=>e.Entry.Name.Length).ThenBy(e=>e.Entry.Name,StringComparer.OrdinalIgnoreCase).Take(5).Select(e=>SpotlightSearch.Result(e.Entry.Name,(e.Entry.Folder?"Folder \u00b7 ":"File \u00b7 ")+e.Entry.Path,"path",e.Entry.Path)).ToArray();
+  return data.Where(e=>!folders||e.Folder).Select(e=>new{Entry=e,Score=RimeSpotlight.Score(e.Name,term)}).Where(e=>e.Score>0).OrderByDescending(e=>e.Score).ThenBy(e=>e.Entry.Name.Length).ThenBy(e=>e.Entry.Name,StringComparer.OrdinalIgnoreCase).Take(5).Select(e=>SpotlightSearch.Result(e.Entry.Name,(e.Entry.Folder?"Folder \u00b7 ":"File \u00b7 ")+e.Entry.Path,"path",e.Entry.Path)).ToArray();
  }
 }

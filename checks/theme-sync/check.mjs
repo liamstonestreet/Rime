@@ -28,11 +28,11 @@ try{
   context.fillStyle='red';context.fillRect(0,0,2,2);window.frostA=canvas.toDataURL('image/jpeg');context.fillStyle='blue';context.fillRect(0,0,2,2);window.frostB=canvas.toDataURL('image/jpeg');
   window.data={revision:'frost',startsAt:Date.now()+180,duration:450,from:null,to:null};window.applyFrost(window.frostA,128);window.applyFrost(window.frostB,128,window.data);
  });
- assert.equal(await page.locator('.nord-theme-frost').count(),1);assert.equal(await page.locator('.nord-theme-frost').evaluate(el=>el.style.opacity),'1');
- await page.clock.runFor(405);assert(Math.abs(Number(await page.locator('.nord-theme-frost').evaluate(el=>el.style.opacity))-.5)<.06);
+ assert.equal(await page.locator('.rime-theme-frost').count(),1);assert.equal(await page.locator('.rime-theme-frost').evaluate(el=>el.style.opacity),'1');
+ await page.clock.runFor(405);assert(Math.abs(Number(await page.locator('.rime-theme-frost').evaluate(el=>el.style.opacity))-.5)<.06);
  await page.evaluate(()=>{window.data={...window.data,revision:'interrupt-frost',startsAt:Date.now()+100};window.applyFrost(window.frostA,128,window.data);});
- assert.equal(await page.locator('.nord-theme-frost > .nord-theme-frost').count(),1,'Interrupted frost must retain its currently blended image');
- await page.clock.runFor(600);assert.equal(await page.locator('.nord-theme-frost').count(),0,'Completed frost must release all old image layers');
+ assert.equal(await page.locator('.rime-theme-frost > .rime-theme-frost').count(),1,'Interrupted frost must retain its currently blended image');
+ await page.clock.runFor(600);assert.equal(await page.locator('.rime-theme-frost').count(),0,'Completed frost must release all old image layers');
  await page.emulateMedia({reducedMotion:'reduce'});await page.evaluate(()=>{window.data={revision:'reduce',startsAt:Date.now()+180,duration:450,from:{'--edge':'#000000'},to:{'--edge':'#ffffff'}};window.applyTheme(window.data.to,window.data);});assert.equal((await value()).color,'#ffffff');
  console.log('PASS: browser shared start, cosine midpoint, duplicate suppression, stale rejection, late join, final settling and reduced motion.');
 }finally{await browser.close();}

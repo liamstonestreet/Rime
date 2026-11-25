@@ -7,19 +7,19 @@ param(
 )
 $ErrorActionPreference='Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-$root=Join-Path $env:LOCALAPPDATA 'NordRice\source'
+$root=Join-Path $env:LOCALAPPDATA 'Rime\source'
 New-Item -ItemType Directory -Force $root | Out-Null
 # Unique retained source folder avoids overwriting a concurrent or previous installation.
 $stage=Join-Path $root ([Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory $stage | Out-Null
 $archive=Join-Path $stage 'source.zip'
-Write-Host 'Downloading nord-rice source...' -ForegroundColor Cyan
+Write-Host 'Downloading rime source...' -ForegroundColor Cyan
 Invoke-WebRequest -UseBasicParsing -Uri "https://api.github.com/repos/$Repository/zipball/$Ref" -OutFile $archive
 Expand-Archive -LiteralPath $archive -DestinationPath $stage
 $source=Get-ChildItem -LiteralPath $stage -Directory | Select-Object -First 1
-$installer=Join-Path $source.FullName 'nord-custom\install.ps1'
+$installer=Join-Path $source.FullName 'rime\install.ps1'
 if (-not (Test-Path -LiteralPath $installer)) { $installer=Join-Path $source.FullName 'install.ps1' }
-if (-not (Test-Path -LiteralPath $installer)) { throw 'The GitHub archive does not contain the nord-rice installer.' }
+if (-not (Test-Path -LiteralPath $installer)) { throw 'The GitHub archive does not contain the rime installer.' }
 $arguments=@('-NoProfile','-ExecutionPolicy','Bypass','-File',$installer,'-CleanDefaults')
 if($Notifications){$arguments+='-Notifications'}
 if($Spicetify){$arguments+='-Spicetify'}

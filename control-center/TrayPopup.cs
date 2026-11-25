@@ -64,7 +64,7 @@ static class TrayPopup {
 
  static void Show(Session session){
   var r=session.request;
-  var w=new Window{Title="Nord Tray",SizeToContent=SizeToContent.WidthAndHeight,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,AllowsTransparency=true,Background=Brushes.Transparent,Topmost=true,ShowInTaskbar=false,ShowActivated=false,Opacity=0,
+  var w=new Window{Title="Rime Tray",SizeToContent=SizeToContent.WidthAndHeight,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,AllowsTransparency=true,Background=Brushes.Transparent,Topmost=true,ShowInTaskbar=false,ShowActivated=false,Opacity=0,
    FontFamily=RiceFont.Current,Foreground=B("Text")};
   session.window=w;
   if(Application.Current.MainWindow!=null)w.Resources=Application.Current.MainWindow.Resources;

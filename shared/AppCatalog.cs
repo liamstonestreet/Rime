@@ -60,7 +60,7 @@ static class AppUsage {
  public static void Refresh(){var saved=Read();lock(gate){foreach(var pair in saved){long old;if(!entries.TryGetValue(pair.Key,out old)||pair.Value>old)entries[pair.Key]=pair.Value;}loaded=true;}}
  public static long Last(string id){lock(gate){long value;return entries.TryGetValue(id,out value)?value:0;}}
  public static void Record(string id){if(String.IsNullOrEmpty(id))return;if(!loaded)Refresh();lock(gate){if(stopping)return;entries[id]=DateTime.UtcNow.Ticks;writer.Change(750,Timeout.Infinite);}}
- static void Flush(){try{using(var mutex=new Mutex(false,"Local\\NordSpotlightHistory")){bool acquired=false;try{try{acquired=mutex.WaitOne(2000);}catch(AbandonedMutexException){acquired=true;}if(!acquired)return;
+ static void Flush(){try{using(var mutex=new Mutex(false,"Local\\RimeSpotlightHistory")){bool acquired=false;try{try{acquired=mutex.WaitOne(2000);}catch(AbandonedMutexException){acquired=true;}if(!acquired)return;
   Refresh();Dictionary<string,long> snapshot;
   lock(gate){entries=entries.OrderByDescending(p=>p.Value).Take(2048).ToDictionary(p=>p.Key,p=>p.Value,StringComparer.OrdinalIgnoreCase);snapshot=new Dictionary<string,long>(entries,StringComparer.OrdinalIgnoreCase);}
   // Ranking reads this dictionary on every keystroke: never hold its lock across disk IO.

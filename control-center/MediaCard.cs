@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Threading.Tasks;
 using System.IO;
@@ -11,6 +11,7 @@ using NAudio.CoreAudioApi;
 using Windows.Media.Control;
 
 sealed class MediaCard : Grid,IDisposable {
+ public event Action<LyricsQuery,double,bool> LyricsChanged;
  bool disposed;readonly DispatcherTimer timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(25)},noticeTimer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(2)};
  GlobalSystemMediaTransportControlsSessionManager manager;
  GlobalSystemMediaTransportControlsSession session;
@@ -72,16 +73,18 @@ sealed class MediaCard : Grid,IDisposable {
   if(manager==null){var available=await WinRT.Await(GlobalSystemMediaTransportControlsSessionManager.RequestAsync());if(disposed)return;manager=available;}
   var current=manager.GetCurrentSession();
   session=current!=null&&current.GetPlaybackInfo().PlaybackStatus==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing?current:manager.GetSessions().FirstOrDefault(s=>s.GetPlaybackInfo().PlaybackStatus==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)??current;
-  ApplyPlayerHeight();IsEnabled=session!=null;pulse.Playing=session!=null&&session.GetPlaybackInfo().PlaybackStatus==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;if(session==null){title.Text="No active media";artist.Text="";art.Source=null;lastKey=null;albumText.Text=playlistText.Text="";UpdateLinkButtons(false,new MediaLinks(null,null,null));PaintShuffle();return;}
+  ApplyPlayerHeight();IsEnabled=session!=null;pulse.Playing=session!=null&&session.GetPlaybackInfo().PlaybackStatus==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;if(session==null){if(LyricsChanged!=null)LyricsChanged(null,0,false);title.Text="No active media";artist.Text="";art.Source=null;lastKey=null;albumText.Text=playlistText.Text="";UpdateLinkButtons(false,new MediaLinks(null,null,null));PaintShuffle();return;}
   var props=await WinRT.Await(session.TryGetMediaPropertiesAsync());if(disposed)return;var key=session.SourceAppUserModelId+props.Title+props.Artist;
   bool spotify=IsSpotify(session.SourceAppUserModelId);
   title.Text=props.Title;artist.Text=String.IsNullOrWhiteSpace(props.Artist)?"":"Artist: "+props.Artist;artist.ToolTip=null;title.ToolTip=null;
   var details=spotify?MediaBridge.Context(props.Title):new[]{"",""};var album=String.IsNullOrWhiteSpace(details[0])?props.AlbumTitle:details[0];albumText.Text=String.IsNullOrWhiteSpace(album)?"":"Album: "+album;albumText.Visibility=Visibility.Visible;playlistText.Text=String.IsNullOrWhiteSpace(details[1])?"":"Playlist: "+details[1];UpdateLinkButtons(spotify,MediaBridge.Links(props.Title));PaintShuffle();
+  if(LyricsChanged!=null){var timeline=session.GetTimelineProperties();bool playing=session.GetPlaybackInfo().PlaybackStatus==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;double elapsed=playing?Math.Max(0,(DateTimeOffset.UtcNow-timeline.LastUpdatedTime).TotalSeconds):0;double duration=(timeline.EndTime-timeline.StartTime).TotalSeconds;LyricsChanged(spotify?new LyricsQuery{Title=props.Title,Artist=props.Artist,Album=album,Duration=duration}:null,Math.Max(0,Math.Min(duration>0?duration:Double.MaxValue,timeline.Position.TotalSeconds+elapsed)),playing);}
   play.Content=session.GetPlaybackInfo().PlaybackStatus==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing?"\uE769":"\uE768";
   if(key!=lastKey){lastKey=key;art.Source=null;if(props.Thumbnail!=null){using(var stream=await WinRT.Await(props.Thumbnail.OpenReadAsync())){var size=stream.Size;if(size>0&&size<8388608){var bytes=new byte[size];using(var reader=new Windows.Storage.Streams.DataReader(stream)){await WinRT.Await(reader.LoadAsync((uint)size));reader.ReadBytes(bytes);}using(var source=new MemoryStream(bytes)){var image=new BitmapImage();image.BeginInit();image.CacheOption=BitmapCacheOption.OnLoad;image.DecodePixelWidth=160;image.StreamSource=source;image.EndInit();image.Freeze();if(!disposed)art.Source=image;}}}}}
  }catch{if(!disposed)title.Text="Media unavailable";}finally{busy=false;}}
+ public async Task SeekLyrics(double seconds){var target=session;if(disposed||target==null||!IsSpotify(target.SourceAppUserModelId))return;try{await WinRT.Await(target.TryChangePlaybackPositionAsync((long)(Math.Max(0,seconds)*TimeSpan.TicksPerSecond)));await Refresh();}catch{}}
  internal void ResetMeter(){var previous=meter;meter=null;if(previous!=null)previous.Dispose();}
- public void Dispose(){if(disposed)return;disposed=true;BarAppearance.Changed-=ApplyPlayerHeight;timer.Stop();noticeTimer.Stop();ResetMeter();pulse.Dispose();art.Source=null;session=null;manager=null;}
+ public void Dispose(){if(disposed)return;disposed=true;BarAppearance.Changed-=ApplyPlayerHeight;timer.Stop();noticeTimer.Stop();ResetMeter();pulse.Dispose();LyricsChanged=null;art.Source=null;session=null;manager=null;}
 
 }
 

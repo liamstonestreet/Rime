@@ -11,7 +11,7 @@ Escape, Close, clicking outside, or activating the bell/shortcut again dismisses
 Install the companion once from the repository:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\nord-custom\install.ps1 -Notifications
+powershell -ExecutionPolicy Bypass -File .\rime\install.ps1 -Notifications
 ```
 
 Open the notification panel, choose **Connect Windows**, then **Allow Windows access**. Windows presents its notification-access prompt. The connection status appears near the top. The companion is a per-user MSIX; its signing key stays non-exportable in CurrentUser/My. Its specific public certificate needs LocalMachine/TrustedPeople trust once, requiring administrator access. The installer prints the exact import command if needed; it never adds a root CA or exports a private key. Windows SDK packaging tools are required to build it.
@@ -22,7 +22,7 @@ The collector uses the supported Windows notification-listener API. It reads not
 
 Search by message/title/source, filter by app or All/Unread/Pinned/History, mark read/unread, pin, archive, restore, copy text or open the source app. Archive/read/pin apply only to this inbox. **Dismiss** removes that specific Windows notification after revalidating its native identity; it does not mark a chat message read in its original app.
 
-History is encrypted locally at `%LOCALAPPDATA%\NordRice\notifications.bin`, retained for 7 days / 500 items, with pinned items protected within the count limit. Existing unreadable history is preserved. Encryption failure has no plaintext fallback. Message contents are not written to diagnostic logs or the bar badge. Communication uses the existing authenticated loopback bridge. No notification data is uploaded.
+History is encrypted locally at `%LOCALAPPDATA%\Rime\notifications.bin`, retained for 7 days / 500 items, with pinned items protected within the count limit. Existing unreadable history is preserved. Encryption failure has no plaintext fallback. Message contents are not written to diagnostic logs or the bar badge. Communication uses the existing authenticated loopback bridge. No notification data is uploaded.
 
 ## Verification
 

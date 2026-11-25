@@ -16,13 +16,13 @@ using System.Windows.Media.Imaging;
 using System.Threading.Tasks;
 
 class SearchRequest { public int id {get;set;} public string source {get;set;} public string action {get;set;} public string query {get;set;} public double x {get;set;} public double y {get;set;} public double width {get;set;} public double scale {get;set;} }
-class NordSpotlight : Window {
+class RimeSpotlight : Window {
     static readonly string RequestFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"spotlight-requests");
     readonly Grid header = new Grid { Margin = new Thickness(4,2,4,14) };
     bool dropdown; IntPtr barWindow;
     Border surface;
     readonly Poof poof = new Poof();
-    static readonly DependencyProperty FramePulseProperty=DependencyProperty.Register("FramePulse",typeof(double),typeof(NordSpotlight),new FrameworkPropertyMetadata(0.0,FrameworkPropertyMetadataOptions.AffectsRender));
+    static readonly DependencyProperty FramePulseProperty=DependencyProperty.Register("FramePulse",typeof(double),typeof(RimeSpotlight),new FrameworkPropertyMetadata(0.0,FrameworkPropertyMetadataOptions.AffectsRender));
     bool motionActive;
     TimeSpan lastRenderTime=TimeSpan.MinValue;
     int motionFrames;
@@ -46,8 +46,8 @@ class NordSpotlight : Window {
     int queryVersion,windowVersion;bool refreshing,readingCatalog,readingWindows;string requestSource;
     readonly string catalog = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "spotlight-apps.json");
     static SolidColorBrush Color(string hex) { return SpotlightTheme.Brush(hex); }
-    public NordSpotlight() {
-        Title = "Nord Spotlight"; Width = 720; SizeToContent = SizeToContent.Height;
+    public RimeSpotlight() {
+        Title = "Rime Spotlight"; Width = 720; SizeToContent = SizeToContent.Height;
         WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize;
         AllowsTransparency = false; Background = Brushes.Transparent; Topmost = true; ShowInTaskbar = false;
         Resources["ThemeTrack"]=Color("#4C566A");ScrollChrome.Install(Resources);
@@ -303,7 +303,7 @@ class NordSpotlight : Window {
         IntPtr memory=Marshal.AllocHGlobal(Marshal.SizeOf(typeof(ACCENT)));
         try{Marshal.StructureToPtr(accent,memory,false);var data=new COMPOSITION{attribute=19,data=memory,size=Marshal.SizeOf(typeof(ACCENT))};SetWindowCompositionAttribute(handle,ref data);}finally{Marshal.FreeHGlobal(memory);}
     }
-    // Frosted glass under a Nord tint when the Rice tab's frost is on (the accent blur shows otherwise);
+    // Frosted glass under a Rime tint when the Rice tab's frost is on (the accent blur shows otherwise);
     // lock-in keeps the plain look.
     void Frost() {
         if(!IsVisible)return;
@@ -399,7 +399,7 @@ class NordSpotlight : Window {
     }
     [STAThread] static void Main(string[] args) {
         if ((args.Length == 2||args.Length==3) && (args[0] == "--render" || args[0] == "--render-dropdown")) {
-            var preview = new NordSpotlight();
+            var preview = new RimeSpotlight();
             if (args[0] == "--render-dropdown") { preview.header.Visibility = Visibility.Collapsed; preview.Width = 520; }
             preview.apps = new[] { new AppEntry { Name = "Spotify", AppID = "preview" }, new AppEntry { Name = "Helium", AppID = "preview" }, new AppEntry { Name = "Obsidian", AppID = "preview" } };
             if(args.Length==3)preview.query.Text=args[2];
@@ -423,16 +423,16 @@ class NordSpotlight : Window {
             string file = Path.Combine(RequestFolder,DateTime.UtcNow.Ticks.ToString("D19")+"-"+Guid.NewGuid().ToString("N"));
             File.WriteAllText(file+".tmp",new JavaScriptSerializer().Serialize(request)); File.Move(file+".tmp",file+".json");
         }
-        using (var mutex = new Mutex(true,"Local\\LiamNordSpotlight",out first))
-        using (var signal = new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\LiamNordSpotlightShow")) {
+        using (var mutex = new Mutex(true,"Local\\LiamRimeSpotlight",out first))
+        using (var signal = new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\LiamRimeSpotlightShow")) {
             if (!first) {
-                foreach (var process in Process.GetProcessesByName("NordSpotlight")) {
+                foreach (var process in Process.GetProcessesByName("RimeSpotlight")) {
                     if (process.Id != Process.GetCurrentProcess().Id) AllowSetForegroundWindow((uint)process.Id);
                 }
                 signal.Set(); return;
             }
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-            var window = new NordSpotlight();
+            var window = new RimeSpotlight();
             window.Dispatcher.BeginInvoke(new Action(window.ReadCatalog),System.Windows.Threading.DispatcherPriority.Background);
             window.usageTracker=new AppUsageTracker(()=>window.apps,window.Dispatcher);
             app.Exit+=delegate{window.usageTracker.Dispose();};

@@ -43,7 +43,7 @@ export default function Tray(){
  };
  const count=()=>output()?.icons.length??0;
  const title=()=>error()||(count()?`Tray icons (${count()})`:'No tray icons');
- return <button type="button" class="nord-tray" classList={{open:open()}} title={title()} aria-label={title()} aria-expanded={open()} onDblClick={e=>e.stopPropagation()} onClick={e=>void toggle(e.currentTarget)}>
+ return <button type="button" class="rime-tray" classList={{open:open()}} title={title()} aria-label={title()} aria-expanded={open()} onDblClick={e=>e.stopPropagation()} onClick={e=>void toggle(e.currentTarget)}>
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m7 10 5 5 5-5" stroke-linecap="round" stroke-linejoin="round"/></svg>
  </button>;
 }

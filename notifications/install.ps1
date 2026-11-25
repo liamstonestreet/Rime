@@ -7,7 +7,7 @@ $signer=Join-Path $sdk.DirectoryName 'signtool.exe'
 & (Join-Path $PSScriptRoot 'build.ps1')
 $stage=Join-Path $PSScriptRoot 'package'
 New-Item -ItemType Directory -Force $stage,(Join-Path $stage 'Assets') | Out-Null
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'NordNotificationListener.exe') -Destination $stage -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'RimeNotificationListener.exe') -Destination $stage -Force
 [IO.File]::WriteAllText((Join-Path $stage 'bridge-location.txt'),$pack,[Text.UTF8Encoding]::new($false))
 [xml]$manifest=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'AppxManifest.xml') -Raw
 $days=[int]([DateTime]::UtcNow.Date-[DateTime]'2026-01-01').TotalDays
@@ -20,7 +20,7 @@ foreach($asset in @(@{name='Logo44.png';size=44},@{name='Logo150.png';size=150},
  $bitmap=New-Object Drawing.Bitmap($asset.size,$asset.size);$g=[Drawing.Graphics]::FromImage($bitmap);$pen=New-Object Drawing.Pen([Drawing.Color]::FromArgb(136,192,208),2.5)
  try{$g.Clear([Drawing.Color]::FromArgb(35,42,53));$g.SmoothingMode='AntiAlias';$g.ScaleTransform($asset.size/44.0,$asset.size/44.0);$g.DrawArc($pen,12,8,20,25,180,180);$g.DrawLine($pen,12,20,10,32);$g.DrawLine($pen,32,20,34,32);$g.DrawLine($pen,10,32,34,32);$g.DrawArc($pen,18,30,8,8,0,180);$bitmap.Save((Join-Path $stage ('Assets\'+$asset.name)),[Drawing.Imaging.ImageFormat]::Png)}finally{$pen.Dispose();$g.Dispose();$bitmap.Dispose()}
 }
-$package=Join-Path $PSScriptRoot 'NordRice.Notifications.msix'
+$package=Join-Path $PSScriptRoot 'Rime.Notifications.msix'
 & $sdk.FullName pack /o /d $stage /p $package | Out-Host
 if($LASTEXITCODE -ne 0){throw 'Notification package validation failed'}
 if($BuildOnly){Write-Output "Validated notification package: $package";return}
@@ -29,7 +29,7 @@ if($BuildOnly){Write-Output "Validated notification package: $package";return}
 $subject='CN=NordRice Notifications (local)'
 $cert=Get-ChildItem Cert:\CurrentUser\My | Where-Object {$_.Subject -eq $subject -and $_.HasPrivateKey -and $_.NotAfter -gt (Get-Date).AddDays(7)} | Sort-Object NotAfter -Descending | Select-Object -First 1
 if(-not $cert){$cert=New-SelfSignedCertificate -Type CodeSigningCert -Subject $subject -CertStoreLocation Cert:\CurrentUser\My -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -KeyExportPolicy NonExportable -NotAfter (Get-Date).AddYears(2)}
-$public=Join-Path $PSScriptRoot 'NordRice.Notifications.cer'
+$public=Join-Path $PSScriptRoot 'Rime.Notifications.cer'
 Export-Certificate -Cert $cert -FilePath $public -Force | Out-Null
 $trustPath='Cert:\LocalMachine\TrustedPeople\'+$cert.Thumbprint
 if(-not (Test-Path -LiteralPath $trustPath)){

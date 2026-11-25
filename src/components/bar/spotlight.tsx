@@ -49,10 +49,10 @@ export default function Spotlight() {
   };
   // The control center is opening: close the dropdown / floating Spotlight so they don't overlap.
   const closeForCenter = () => { if (document.activeElement === input) input.blur(); send('hide'); };
-  onMount(() => { connect(); window.addEventListener('nord:center-open', closeForCenter); });
-  onCleanup(() => window.removeEventListener('nord:center-open', closeForCenter));
+  onMount(() => { connect(); window.addEventListener('rime:center-open', closeForCenter); });
+  onCleanup(() => window.removeEventListener('rime:center-open', closeForCenter));
   onCleanup(() => { disposed = true; clearTimeout(timer); clearTimeout(reconnect); socket?.close(); });
-  return <div ref={pane} class="nord-search-button" onPointerDown={e=>{if(!(e.target as HTMLElement).closest("button"))focusSearch();}} title={error() || 'Search apps, files and windows · / for commands · Ctrl+Space for Spotlight'} onDblClick={event => event.stopPropagation()}>
+  return <div ref={pane} class="rime-search-button" onPointerDown={e=>{if(!(e.target as HTMLElement).closest("button"))focusSearch();}} title={error() || 'Search apps, files and windows · / for commands · Ctrl+Space for Spotlight'} onDblClick={event => event.stopPropagation()}>
     <button type="button" aria-label="Open floating Spotlight" title="Floating Spotlight · Ctrl+Space"
       style={{ background: 'transparent', border: 'none', padding: '0', color: 'inherit', cursor: 'pointer' }} onClick={() => send('floating')}>
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">

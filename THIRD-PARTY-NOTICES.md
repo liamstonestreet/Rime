@@ -1,6 +1,6 @@
 # Third-party notices
 
-nord-rice is MIT licensed (see `LICENSE`). It includes or uses the following.
+rime is MIT licensed (see `LICENSE`). It includes or uses the following.
 
 ## Included in this repository
 

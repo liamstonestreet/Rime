@@ -16,6 +16,8 @@ static class BarAppearance {
  public static void Start(){coordinator.Start();}
  public static void Stop(){coordinator.Dispose();}
  public static void Update(Action<AppearanceSettings> change){coordinator.Update(change);}
+ internal static void PreviewColors(AppearanceSettings draft){coordinator.PreviewColors(draft);}
+ internal static void CancelColorPreview(){coordinator.CancelColorPreview();}
  public static void Refresh(string upcoming=null){coordinator.Refresh(upcoming);}
  public static Task<ThemeTransitionData> BeginWallpaper(string path){return coordinator.BeginWallpaper(path);}
  public static void EndWallpaper(){coordinator.EndWallpaper();}

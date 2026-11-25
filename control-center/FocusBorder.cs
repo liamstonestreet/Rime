@@ -16,7 +16,7 @@ static class FocusBorder {
  static readonly System.Collections.Generic.List<IntPtr> hooks=new System.Collections.Generic.List<IntPtr>();
  static Window frame;static Border outline;
  static IntPtr target;static WinEventProc proc;static int width;static bool enabled;static double radius;
- static readonly string[] Ignored={"NordControlCenter","NordSpotlight","NordWorkspaceIndicator","zebar","Lightshot"};
+ static readonly string[] Ignored={"RimeControlCenter","RimeSpotlight","RimeWorkspaceIndicator","zebar","Lightshot"};
  static readonly string[] Shell={"Progman","WorkerW","Shell_TrayWnd","Shell_SecondaryTrayWnd"};
  static bool eligible; // the focused window wants a border (checked once per focus change)
 
@@ -91,7 +91,7 @@ static class FocusBorder {
 
  static void Create(){
   outline=new Border{SnapsToDevicePixels=true};
-  frame=new Window{Title="Nord Focus Border",WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,AllowsTransparency=true,Background=Brushes.Transparent,
+  frame=new Window{Title="Rime Focus Border",WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,AllowsTransparency=true,Background=Brushes.Transparent,
    ShowInTaskbar=false,ShowActivated=false,Focusable=false,Topmost=false,Width=1,Height=1,Left=-32000,Top=-32000,Content=outline,IsHitTestVisible=false};
   frame.SourceInitialized+=delegate{var h=new WindowInteropHelper(frame).Handle;SetWindowLong(h,-20,GetWindowLong(h,-20)|0x08000000|0x80|0x20);}; // no-activate, tool window, click-through
   // Placement is ours in physical pixels; ignore WPF's DPI-change resize.

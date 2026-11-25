@@ -5,8 +5,8 @@ export function savedAppearance(value:Appearance) {
  return appearance;
 }
 export function readDisplay(key:string):any {
- try {return JSON.parse(localStorage.getItem('nord-display-'+key)||'null');} catch {return null;}
+ try {return JSON.parse(localStorage.getItem('rime-display-'+key)||'null');} catch {return null;}
 }
 export function saveDisplay(key:string,value:unknown) {
- try {localStorage.setItem('nord-display-'+key,JSON.stringify(value));} catch {/* Live configuration always remains authoritative. */}
+ try {localStorage.setItem('rime-display-'+key,JSON.stringify(value));} catch {/* Live configuration always remains authoritative. */}
 }

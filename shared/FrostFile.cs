@@ -6,7 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
 /// <summary>
-/// The frosted-glass material shared by every nord-rice surface: the control center renders the blurred
+/// The frosted-glass material shared by every rime surface: the control center renders the blurred
 /// wallpaper of each monitor to frost-&lt;DISPLAYn&gt;.jpg beside the helpers (and deletes the files when the
 /// option is off); a surface paints the part of its monitor's image that lies under it, so neighbouring
 /// surfaces line up like one pane of glass. Works in any DPI mode: the window and monitor rectangles

@@ -1,13 +1,13 @@
-/* Nord colours, with Caelestia's expressive spatial/effects timing.
+/* Rime colours, with Caelestia's expressive spatial/effects timing.
    Every hover selector is scoped to one player, never an ancestor .group. */
-.nord-players {
+.rime-players {
   display: flex;
   align-items: center;
   gap: 5px;
   --player-spatial: cubic-bezier(.38, 1.21, .22, 1);
   --player-effects: cubic-bezier(.34, .8, .34, 1);
 }
-.nord-player {
+.rime-player {
   --player-accent: var(--nord-14, var(--nord-14));
   position: relative;
   display: flex;
@@ -22,11 +22,11 @@
   background: color-mix(in srgb, var(--player-accent) 7%, transparent);
   transition: width calc(350ms * var(--motion-time, 1)) var(--player-spatial), background calc(180ms * var(--motion-time, 1)) var(--player-effects);
 }
-.nord-player[data-player="helium"] { --player-accent: var(--nord-15, var(--nord-15)); }
+.rime-player[data-player="helium"] { --player-accent: var(--nord-15, var(--nord-15)); }
 
-.nord-player.is-playing { background: color-mix(in srgb, var(--player-accent) 13%, transparent); }
-.nord-player.has-session:hover,
-.nord-player.has-session:has(:focus-visible) { background: color-mix(in srgb, var(--player-accent) 19%, transparent); }
+.rime-player.is-playing { background: color-mix(in srgb, var(--player-accent) 13%, transparent); }
+.rime-player.has-session:hover,
+.rime-player.has-session:has(:focus-visible) { background: color-mix(in srgb, var(--player-accent) 19%, transparent); }
 .player-badge {
   padding: 0;
   border: 0;
@@ -64,7 +64,7 @@
 .player-track, .player-detail { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15; }
 .player-track { font-family: "Segoe UI", sans-serif; font-size: 11.5px; font-weight: 600; color: var(--nord-5, var(--nord-5)); }
 .player-detail { font-family: "Segoe UI", sans-serif; font-size: 9px; font-weight: 400; color: var(--player-accent); opacity: .8; }
-.nord-player:not(.has-session) .player-track { color: var(--player-accent); opacity: .65; font-size: 11px; }
+.rime-player:not(.has-session) .player-track { color: var(--player-accent); opacity: .65; font-size: 11px; }
 .player-controls {
   position: absolute;
   inset: 0;
@@ -77,10 +77,10 @@
   pointer-events: none;
   transition: transform calc(300ms * var(--motion-time, 1)) var(--player-spatial), opacity calc(140ms * var(--motion-time, 1)) var(--player-effects);
 }
-.nord-player.has-session:hover .player-caption,
-.nord-player.has-session:has(:focus-visible) .player-caption { transform: translateY(-16px); opacity: 0; }
-.nord-player.has-session:hover .player-controls,
-.nord-player.has-session:has(:focus-visible) .player-controls { transform: translateY(0); opacity: 1; pointer-events: auto; }
+.rime-player.has-session:hover .player-caption,
+.rime-player.has-session:has(:focus-visible) .player-caption { transform: translateY(-16px); opacity: 0; }
+.rime-player.has-session:hover .player-controls,
+.rime-player.has-session:has(:focus-visible) .player-controls { transform: translateY(0); opacity: 1; pointer-events: auto; }
 .player-controls button {
   display: grid;
   place-items: center;
@@ -113,9 +113,9 @@
 .is-playing .player-playing-mark span:nth-child(1) { height: 6px; }
 .is-playing .player-playing-mark span:nth-child(2) { height: 11px; }
 .is-playing .player-playing-mark span:nth-child(3) { height: 8px; }
-.nord-player:not(.has-session) .player-playing-mark { display: none; }
+.rime-player:not(.has-session) .player-playing-mark { display: none; }
 .has-error .player-track { color: var(--nord-11, var(--nord-11)); }
-@media (max-width: 1550px) { .nord-player { width: 146px; } }
+@media (max-width: 1550px) { .rime-player { width: 146px; } }
 @media (prefers-reduced-motion: reduce) {
-  .nord-player, .nord-player * { transition: none !important; animation: none !important; }
+  .rime-player, .rime-player * { transition: none !important; animation: none !important; }
 }

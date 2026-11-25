@@ -1,4 +1,4 @@
-# Nord Spotlight
+# Rime Spotlight
 
 Type in Search beside CPU in LiamTesting. Matching apps appear below the field;
 Up/Down selects, Enter opens, Escape or leaving the field dismisses it.
@@ -21,7 +21,7 @@ The server binds only to 127.0.0.1:6137, accepts token-authenticated WebSockets,
 limits message sizes/connections, and launches only catalog app identifiers.
 The shortcut's occasional helper invocation still uses its named-event handoff.
 
-Appearance and matching: `NordSpotlight.cs`. Transport: `SearchBridge.cs`.
+Appearance and matching: `RimeSpotlight.cs`. Transport: `SearchBridge.cs`.
 Bar input: `../src/components/bar/spotlight.tsx`; styling: `../src/frost-bar.css`.
 `Filter` is the future slash-command routing point. Slash commands aren't implemented.
 

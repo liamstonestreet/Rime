@@ -19,7 +19,7 @@ sealed class AudioPeakSampler:IDisposable {
  internal Task Stopped {get{return stopped.Task;}}
  public AudioPeakSampler():this(()=>new WindowsAudioPeakSource()){}
  internal AudioPeakSampler(Func<IAudioPeakSource> create){this.create=create;}
- public Task<float> Read(){var result=new TaskCompletionSource<float>();lock(gate){if(disposed){result.SetCanceled();return result.Task;}if(worker==null){worker=new Thread(Run){IsBackground=true,Name="Nord audio peak"};worker.SetApartmentState(ApartmentState.MTA);worker.Start();}if(!requests.TryAdd(result))result.TrySetCanceled();}return result.Task;}
+ public Task<float> Read(){var result=new TaskCompletionSource<float>();lock(gate){if(disposed){result.SetCanceled();return result.Task;}if(worker==null){worker=new Thread(Run){IsBackground=true,Name="Rime audio peak"};worker.SetApartmentState(ApartmentState.MTA);worker.Start();}if(!requests.TryAdd(result))result.TrySetCanceled();}return result.Task;}
  void Run(){IAudioPeakSource source=null;try{foreach(var request in requests.GetConsumingEnumerable()){if(disposed){request.TrySetCanceled();continue;}try{if(source==null)source=create();float value=source.Read();if(disposed)request.TrySetCanceled();else request.TrySetResult(value);}catch(Exception ex){if(source!=null){try{source.Dispose();}catch{}source=null;}request.TrySetException(ex);}}}
   finally{if(source!=null)try{source.Dispose();}catch{}requests.Dispose();stopped.TrySetResult(true);}
  }

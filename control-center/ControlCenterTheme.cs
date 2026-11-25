@@ -8,7 +8,7 @@ sealed class ControlCenterPalette {
  public readonly Dictionary<string,Color> Colors=new Dictionary<string,Color>();
  public static Color Parse(string s){return (Color)ColorConverter.ConvertFromString(s);}
  public static Color Mix(Color a,Color b,double t){return Color.FromRgb((byte)(a.R+(b.R-a.R)*t),(byte)(a.G+(b.G-a.G)*t),(byte)(a.B+(b.B-a.B)*t));}
- // Lock-in colors win; otherwise the wallpaper palette (bar CSS variable names) if given; else Nord.
+ // Lock-in colors win; otherwise the wallpaper palette (bar CSS variable names) if given; else Rime.
  public ControlCenterPalette(FocusState state,Dictionary<string,string> wallpaper=null){
   Colors["Surface"]=Parse("#FF2E3440");
   Colors["Edge"]=Parse("#6B86A3");
@@ -91,7 +91,7 @@ sealed class ControlCenterTheme {
   // Panel is the shell fill: Surface at the bar's opacity, so panel and bar read as one surface.
   // Lock-in keeps an opaque bar, so the panel stays opaque too.
   byte panelAlpha=state.ThemeActive?(byte)255:(byte)Math.Round(255*(1-BarAppearance.Settings.transparency/100.0));
-  string key=(state.ThemeActive?s.background+"/"+s.edge+"/"+s.accent:wallpaper??"Nord")+"/"+panelAlpha+"/"+BarAppearance.Settings.surfaceContrast+"/"+(ThemeTransition.Current==null?"":ThemeTransition.Current.revision);if(key==signature)return;
+  string key=(state.ThemeActive?s.background+"/"+s.edge+"/"+s.accent:wallpaper??"Rime")+"/"+panelAlpha+"/"+BarAppearance.Settings.surfaceContrast+"/"+(ThemeTransition.Current==null?"":ThemeTransition.Current.revision);if(key==signature)return;
   var palette=new ControlCenterPalette(state,wallpaper==null?null:BarAppearance.Palette);
   SurfaceContrast(palette,BarAppearance.Settings.surfaceContrast);
   var surface=palette.Colors["Surface"];palette.Colors["Panel"]=System.Windows.Media.Color.FromArgb(panelAlpha,surface.R,surface.G,surface.B);

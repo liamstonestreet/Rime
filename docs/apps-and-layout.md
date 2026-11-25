@@ -10,7 +10,7 @@ Research: [PowerToys History](https://github.com/microsoft/PowerToys/blob/main/s
 
 ## Workspaces
 
-`workspaces.json` in the install folder (`%USERPROFILE%\.glzr\zebar\nord-rice`) is the single definition of every workspace. The installer keeps your copy; the repo's copy is only the default for new installs.
+`workspaces.json` in the install folder (`%USERPROFILE%\.glzr\zebar\rime`) is the single definition of every workspace. The installer keeps your copy; the repo's copy is only the default for new installs.
 
 ```json
 { "name": "5", "label": "Terminal", "monitor": 1, "apps": [
@@ -40,8 +40,48 @@ The rules button controls automatic placement; it does not hide pins.
 
 Closed apps are grey; clicking launches the catalog entry. Apps open on another workspace retain color with a dashed border; clicking focuses their existing window there. Other windows in the current workspace remain on the strip. Right-click a running icon for Focus/End task. A repeated launch is briefly debounced; locked-in restrictions still apply.
 
-## Rice → Widgets & layout
+## Configure → Widgets & layout
 
-Click a name to toggle visibility. Up/down change its order; the horizontal arrow moves it to the other side. Apply saves visibility and order together to `rice-widgets.json`; all monitor bars pick it up without restarting. Discard restores the last saved settings. Reset layout restores arrangement, preserving visibility. A `.previous` file keeps the preceding saved config.
+The editor uses full-width **Left, Center, Right** rows. Drag a widget by its name between rows or into a group's child area. Drop on a chip's left/right half to insert before/after it; empty row space appends. Click a name to toggle visibility. Hidden widgets keep their position. The clock stays visible so Control Center remains reachable.
 
-The centered clock and the reserved workspace task strip stay fixed. The left lane keeps its 34vw endpoint (clamped safely on narrower displays). Crowded side lanes scroll horizontally instead of overlapping the clock or task strip. Disabled/hidden widgets retain their saved position. Invalid/duplicate entries are repaired and newly introduced widgets are appended to their default side. The older Nord preset editor no longer controls the GlazeWM bar arrangement; use the Rice tab.
+Open a widget's **...** settings and choose **Center between neighboring widgets** to give it equal free space on both sides, bounded by its immediate visible neighbors or the group edges. Each row/group has one centered widget; choosing another replaces the previous choice. Stretch a custom group to give its centered widget room. Without spare space, widgets keep their usual gap and overflow remains scrollable.
+
+Left and Right are anchored to the screen edges, and Center remains at screen center with equal side zones. **Apply** saves changes to all bars; **Discard** restores the saved layout. **Reset layout** restores arrangement while preserving visibility. Changes remain a draft until Apply.
+
+### Spacers and groups
+
+- **Fixed gap:** reserves a configurable 0–200 CSS-pixel gap.
+- **Flexible space:** absorbs remaining space in its containing zone/group. Multiple flexible spacers share available space.
+- **Group:** contains widgets/spacers with configurable name, Start/Center/End alignment, 0–24 px internal gap, optional soft background, and explicit stretch behavior. Alignment becomes visible when the group stretches or contains spare width. Ungroup unwraps children in place; it never deletes widgets. Nested groups are deliberately unsupported.
+
+Widgets only expand their surrounding space when explicitly centered. In particular, the tiling-direction icon and Quick Actions have no special neighbor-positioning rules. The clock and workspace taskbar no longer create implicit layout anchors or measure neighboring widgets on every resize.
+
+### Monitor fit and migration
+
+The live Center zone sits at the screen center, with equal remaining space for the side zones. Center is limited to 40% of screen width; side and center zones scroll horizontally when crowded rather than overlapping. Groups can scroll too. Mouse-wheel scrolling works over overflowing zones/groups. Text/font settings, actual workspace counts, and open apps determine exact fit.
+
+The editor's 1280/1920/2560/3840-width preview reports **estimated** overflow using representative widget widths. It is a layout schematic, not a pixel-exact desktop render or live settings application.
+
+Existing two-lane layouts migrate to version 2 while retaining widget order and visibility. The clock starts in Center; workspace apps are appended to Left. Former implicit centering/stretch rules are removed. Create an explicit stretched group or flexible spacer to reproduce spacing you want. Invalid/duplicate references are repaired; each real widget appears once across all zones/groups. Hidden widgets retain their placement. Unknown top-level settings are preserved.
+
+### Standalone group rows
+
+**+ Group** creates an independent row. Drag widgets into its empty area or between its chips. Use the **Up/Down arrows** in the top right to position a custom row between the fixed Left, Center and Right anchors. Those three anchors cannot be reordered. Removing a row returns its widgets to Left.
+
+Each row offers Left, Center, Right and Between neighbors alignment. Custom rows default to Between neighbors: they occupy equally allocated space between the adjacent rows on their side of the center anchor. Within that space widgets can instead align to either edge. Crowded rows scroll horizontally. Existing nested groups migrate to standalone rows with their widget contents retained.
+
+Row controls are inline: choose alignment and drag the Gap slider directly in the row. Custom rows also offer a soft background checkbox and a visible Delete button. Double-click a custom row title to rename; Enter or leaving the field saves, Escape cancels. Use the top-right Up/Down arrows to move custom rows; arrows disable at the outer anchors. Creation and deletion animate gently when Windows client-area animations are enabled. Delete returns widgets to Left, and Discard restores the saved layout before Apply.
+
+Right-click a widget chip (or use Shift+F10) for visibility, Clear background, and Center between side elements. Spacer context menus provide flexible/fixed width controls and Delete. Clear backgrounds on individual widgets and custom rows use the global roundedness and surface contrast settings. Rows use compact spacing; drag guidance overlays the row without reserving vertical space.
+
+**Show background on hover** requires Clear background. When enabled, the layout surface is transparent until the pointer enters the widget. Media (Spotify/Helium), RAM and CPU default to this combination. These defaults migrate once; subsequent saved choices, including disabling both options, are retained.
+
+Every row, including the fixed anchors, has Clear background, Compact background and Show background on hover controls. The latter two require Clear background. Compact paints behind the content strip rather than the full allocated row width; full group-area hover still reveals it. Row surfaces use the shared roundedness and palette. Apply saves these choices with the layout.
+
+### Games outside the tiling tree
+
+Recognized Steam/Prism games remain ignored by GlazeWM for tiling. A background native-window sampler supplies their taskbar entries under workspace 6, including minimized games. Clicking an entry switches to workspace 6, restores it if minimized, and focuses its existing HWND without asking GlazeWM to manage it. First foreground activation routes each new game window once; later workspace switches do not repeatedly route it. Closed windows and reused handles are rejected, and native and managed taskbar feeds deduplicate by HWND. Icon resolution uses the same native app-icon path as other windows.
+
+Zebar and the screen frame now hide only on the monitor of a foreground game that covers the monitor bounds. Normal windowed games keep both visible; minimizing or leaving fullscreen restores them. The Alt indicator suppression during games is unchanged.
+
+The empty workspace taskbar shows a centered three-dot placeholder. Single app icons use the same symmetric inset as multi-icon groups. Control Center hover openings use current clock bounds supplied by the bar; saved anchor files are not hover hotspots. This prevents a previous clock position from opening CC after widgets/layout move.

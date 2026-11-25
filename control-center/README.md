@@ -1,10 +1,10 @@
-# Nord control center
+# Rime control center
 
 ## Rice → Widgets & layout
 Visibility and arrangement are staged until Apply, with Discard and Reset layout. Left/right placement and ordering are stored with widget visibility in `rice-widgets.json`. The clock and workspace taskbar anchors stay fixed. See [apps and layout](../docs/apps-and-layout.md) for behavior, configuration, and launcher research.
 
 ## Current-media links
-`nord-media-link.js` is installed as a Spicetify extension. It reports only the current track/episode URL and title to the control center on loopback port 6138, on changes and every 15 seconds. It does not send data to an internet service. The helper matches the title against Windows media metadata and expires stale data after 45 seconds. Browser links use the matching window's exposed address field; unavailable addresses report a visible failure instead of claiming to copy.
+`rime-media-link.js` is installed as a Spicetify extension. It reports only the current track/episode URL and title to the control center on loopback port 6138, on changes and every 15 seconds. It does not send data to an internet service. The helper matches the title against Windows media metadata and expires stale data after 45 seconds. Browser links use the matching window's exposed address field; unavailable addresses report a visible failure instead of claiming to copy.
 
 The WebSocket token must match in `MediaBridge.cs`, the Spicetify extension, and `../src/lib/rice-widgets.ts`. Generate a new matching local token when packaging for another user.
 
@@ -15,7 +15,7 @@ The WebSocket token must match in `MediaBridge.cs`, the Spicetify extension, and
 Each tab fits its content up to half the current monitor's physical resolution height, converted to WPF units at that monitor's scale. Taller tabs scroll with their scrollbar inside the right gutter. `control-center-layout.json` controls `transitionMs`; legacy fixed height values are ignored. Reopening or moving between monitor anchors recalculates the selected tab's height.
 
 ## Power menu
-The far-right bar button opens `NordControlCenter.exe --power x y`. All monitors receive a dimmed, progressively blurred desktop snapshot; the clicked monitor shows Shutdown, Restart, Sleep and Screensaver. Escape/background click dismisses. The blur and button fade share a 220 ms ease-out transition. The background is frozen while open. Shutdown/restart do not force-close applications. Screensaver uses the Windows-configured `.scr` or the built-in blank screensaver. `--preview` disables power actions for testing.
+The far-right bar button opens `RimeControlCenter.exe --power x y`. All monitors receive a dimmed, progressively blurred desktop snapshot; the clicked monitor shows Shutdown, Restart, Sleep and Screensaver. Escape/background click dismisses. The blur and button fade share a 220 ms ease-out transition. The background is frozen while open. Shutdown/restart do not force-close applications. Screensaver uses the Windows-configured `.scr` or the built-in blank screensaver. `--preview` disables power actions for testing.
 
 ## Bar edge
 

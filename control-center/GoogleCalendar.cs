@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -26,11 +26,12 @@ sealed class GoogleCalendarSource : ICalendarSource,IDisposable {
  CalendarSnapshot cached;int accountRevision;Token saved;
  internal sealed class Client {public string Id {get;set;}public string Secret {get;set;}}
  internal sealed class Token {public string Access {get;set;}public string Refresh {get;set;}public string Scope {get;set;}public DateTime ExpiresUtc {get;set;}}
- public GoogleCalendarSource():this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NordRice","GoogleCalendar")){}
+ public GoogleCalendarSource():this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Rime","GoogleCalendar")){}
  internal GoogleCalendarSource(string folder){this.folder=folder;}
  string ClientPath {get{return Path.Combine(folder,"client.bin");}} string TokenPath {get{return Path.Combine(folder,"token.bin");}}
  public bool HasClient {get{return File.Exists(ClientPath);}}
  public bool Connected {get{return File.Exists(TokenPath);}}
+ // Stable DPAPI entropy is retained so existing encrypted credentials remain readable.
  static readonly byte[] entropy=Encoding.UTF8.GetBytes("NordRice.GoogleCalendar.v1");
  void Write(string path,object value){Directory.CreateDirectory(folder);var bytes=ProtectedData.Protect(Encoding.UTF8.GetBytes(json.Serialize(value)),entropy,DataProtectionScope.CurrentUser);File.WriteAllBytes(path+".tmp",bytes);if(File.Exists(path))File.Replace(path+".tmp",path,null);else File.Move(path+".tmp",path);}
  T Read<T>(string path){return json.Deserialize<T>(Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(path),entropy,DataProtectionScope.CurrentUser)));}
@@ -68,7 +69,7 @@ sealed class GoogleCalendarSource : ICalendarSource,IDisposable {
      Uri uri;if(!Uri.TryCreate("http://127.0.0.1"+line[1],UriKind.Absolute,out uri)||uri.AbsolutePath!="/")continue;
      var values=new Dictionary<string,string>();foreach(var pair in uri.Query.TrimStart('?').Split('&')){int equals=pair.IndexOf('=');if(equals>0)values[WebUtility.UrlDecode(pair.Substring(0,equals))]=WebUtility.UrlDecode(pair.Substring(equals+1));}
      string state,code,error;bool valid=values.TryGetValue("state",out state)&&SameState(expected,state);
-     string body="<!doctype html><meta charset=utf-8><title>Nord Calendar</title><body style='background:#2e3440;color:#eceff4;font:16px system-ui;padding:48px'>"+(valid?"You can close this tab and return to Control Center.":"This sign-in response could not be verified.")+"</body>";
+     string body="<!doctype html><meta charset=utf-8><title>Rime Calendar</title><body style='background:#2e3440;color:#eceff4;font:16px system-ui;padding:48px'>"+(valid?"You can close this tab and return to Control Center.":"This sign-in response could not be verified.")+"</body>";
      var bytes=Encoding.UTF8.GetBytes(body);var response=Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: "+bytes.Length+"\r\nConnection: close\r\n\r\n");stream.Write(response,0,response.Length);stream.Write(bytes,0,bytes.Length);
      if(!valid)continue;if(values.TryGetValue("error",out error))throw new InvalidOperationException("Google sign-in was not completed. You can try again.");
      if(values.TryGetValue("code",out code)&&!String.IsNullOrWhiteSpace(code))return code;

@@ -139,7 +139,7 @@ static class ScreenFrame {
 
   public Pane(System.Drawing.Rectangle area,double thickness){
    this.area=area;this.thickness=thickness;
-   window=new Window{Title="Nord Screen Frame",WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,AllowsTransparency=true,Background=Brushes.Transparent,
+   window=new Window{Title="Rime Screen Frame",WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,AllowsTransparency=true,Background=Brushes.Transparent,
     ShowInTaskbar=false,ShowActivated=false,Focusable=false,IsHitTestVisible=false,Width=1,Height=1,Left=-32000,Top=-32000,Content=root};
    window.SourceInitialized+=delegate{
     var h=new WindowInteropHelper(window).Handle;SetWindowLong(h,-20,GetWindowLong(h,-20)|0x08000000|0x80|0x20); // no-activate, tool window, click-through

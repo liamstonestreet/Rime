@@ -1,0 +1,22 @@
+﻿using System;
+using System.Collections.Generic;
+static class PaletteOptionsChecks {
+ static void Check(bool value,string message){if(!value)throw new Exception(message);}
+ public static void Run(){
+  var raw=WallpaperPalette.Defaults();var settings=new AppearanceSettings{paletteMode="wallpaper",wallpaperColors=true};
+  settings.Normalize();Check(settings.discordColorSync==false,"Discord integration must be opt-in");
+  var original=raw["--nord-8"];var edits=PaletteOptions.Edit(settings,"one.jpg");PaletteOptions.Set(edits,raw,"--nord-8","#22aa44",true);
+  var adjusted=PaletteOptions.Resolve(raw,settings,"one.jpg");Check(adjusted["--nord-8"]=="#22aa44"&&adjusted["--nord-9"]!=raw["--nord-9"],"Accent variants did not derive");
+  Check(PaletteOptions.Resolve(raw,settings,"two.jpg")["--nord-8"]==original,"Per-wallpaper edits leaked");Check(raw["--nord-8"]==original,"Raw palette mutated");
+  var copy=settings.Copy();PaletteOptions.Edit(copy,"one.jpg")["--nord-8"]="#ffffff";Check(PaletteOptions.Resolve(raw,settings,"one.jpg")["--nord-8"]=="#22aa44","Draft mutated saved settings");
+  settings.paletteMode="wallpaper";Check(PaletteOptions.Resolve(raw,settings,"one.jpg")["--nord-8"]==original,"Automatic mode used overrides");
+  settings.paletteMode="custom";settings.customPalette=new Dictionary<string,string>(adjusted);Check(PaletteOptions.Resolve(null,settings,null)["--nord-8"]=="#22aa44","Custom palette needs a wallpaper");
+  settings.customPalette["--edge"]="invalid";settings.customPalette["--unknown"]="#ffffff";var safe=PaletteOptions.Resolve(raw,settings,"two.jpg");Check(safe["--edge"]==raw["--edge"]&&!safe.ContainsKey("--unknown"),"Invalid override accepted");
+  Check(PaletteEditor.Hsl(120,1,.5)=="#00ff00"&&PaletteEditor.Hsl(0,0,.5)=="#808080","HSL inputs incorrect");Check(Math.Abs(PaletteOptions.Contrast("#000000","#ffffff")-21)<.001,"Contrast calculation incorrect");
+  var json=new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(settings);var loaded=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<AppearanceSettings>(json);Check(loaded.customPalette["--nord-8"]=="#22aa44","Custom palette serialization failed");
+  var scope=new System.Windows.Controls.StackPanel();Roundness.Apply(scope,0);var late=new System.Windows.Controls.Border{CornerRadius=new System.Windows.CornerRadius(8)};scope.Children.Add(late);late.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.FrameworkElement.LoadedEvent));Check(late.CornerRadius.TopLeft==0,"Late-created rounded border ignored square configuration");var swatch=new System.Windows.Shapes.Rectangle{RadiusX=4,RadiusY=4};scope.Children.Add(swatch);swatch.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.FrameworkElement.LoadedEvent));Check(swatch.RadiusX==0&&swatch.RadiusY==0,"Rectangle swatch ignored roundedness");Roundness.Apply(scope,1.5);Check(late.CornerRadius.TopLeft==12&&swatch.RadiusX==6,"Original designed radii must survive repeated scaling");Roundness.Apply(scope,0);late.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.FrameworkElement.LoadedEvent));Check(late.CornerRadius.TopLeft==0,"Reload reset roundedness");
+  var editor=(System.Windows.Controls.StackPanel)PaletteEditor.Build();editor.Resources=(System.Windows.ResourceDictionary)System.Windows.Markup.XamlReader.Load(System.Xml.XmlReader.Create(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"control-center-styles.xaml")));ControlCenterTheme.Current.Install(editor.Resources);editor.SetValue(System.Windows.Documents.TextElement.ForegroundProperty,ControlCenterTheme.Current.Brush("Text"));editor.SetValue(System.Windows.Documents.TextElement.FontSizeProperty,14.0);editor.Measure(new System.Windows.Size(680,Double.PositiveInfinity));editor.Arrange(new System.Windows.Rect(editor.DesiredSize));editor.UpdateLayout();
+  var visual=new System.Windows.Media.Imaging.RenderTargetBitmap(680,(int)Math.Ceiling(editor.ActualHeight),96,96,System.Windows.Media.PixelFormats.Pbgra32);visual.Render(editor);var png=new System.Windows.Media.Imaging.PngBitmapEncoder();png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(visual));using(var file=System.IO.File.Create(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"palette-editor-preview.png")))png.Save(file);
+  Console.WriteLine("PASS: palette modes, per-wallpaper isolation, derived accent tones, deep draft copies, invalid override filtering, HSL/contrast, custom persistence and opt-in Discord. No live settings changed.");
+ }
+}

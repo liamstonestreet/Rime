@@ -8,9 +8,11 @@ const sessions = [{sessionId:'Spotify.exe',title:'See You Again',artist:'Hevi',i
 const mediaListeners=new Set<(value:unknown)=>void>();
 let mediaOutput={allSessions:sessions,previous:command,next:command,togglePlayPause:command};
 (window as any).fixtureMedia=(active:boolean)=>{mediaOutput={...mediaOutput,allSessions:active?sessions:[]};for(const listener of mediaListeners)listener(mediaOutput);};
+const glazeListeners=new Set<(value:unknown)=>void>();
+(window as any).fixtureWorkspace=(name:string)=>{const next={...glaze,displayedWorkspace:workspaces.find(w=>w.name===name),focusedWorkspace:workspaces.find(w=>w.name===name)};for(const listener of glazeListeners)listener(next);};
 export function createProvider(config: {type:string}) {
  const output = config.type==='glazewm'?glaze:config.type==='cpu'?{usage:18}:config.type==='memory'?{usedMemory:12e9,totalMemory:32e9}:config.type==='systray'?{icons:[]}:mediaOutput;
- return {output,onOutput:(listener:(value:unknown)=>void)=>{if(config.type==='media')mediaListeners.add(listener);return()=>mediaListeners.delete(listener);},stop:async()=>{}};
+ return {output,onOutput:(listener:(value:unknown)=>void)=>{if(config.type==='media')mediaListeners.add(listener);if(config.type==='glazewm')glazeListeners.add(listener);return()=>{mediaListeners.delete(listener);glazeListeners.delete(listener);};},stop:async()=>{}};
 }
 export const shellExec=command;
 export function currentWidget(){return {configPath:'C:/fixture/zpack.json',htmlPath:'C:/fixture/dist/glazewm/glazewm.html',tauriWindow:{outerPosition:async()=>({x:0,y:0}),setFocus:async()=>{}}};}

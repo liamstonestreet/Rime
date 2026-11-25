@@ -16,7 +16,7 @@ using System.Windows.Threading;
 /// (it restores them by exact text), so syncing waits until it ends.
 /// </summary>
 static class GlazeBorders {
- const string NordEdge="#6b86a3",NordBase="#2e3440"; // the bar's defaults (src/index.css)
+ const string RimeEdge="#6b86a3",RimeBase="#2e3440"; // the bar's defaults (src/index.css)
  static readonly string Config=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),@".glzr\glazewm\config.yaml");
  internal static Func<string> ReadConfig=()=>File.ReadAllText(Config);
  internal static Action<string> WriteConfig=text=>File.WriteAllText(Config,text);
@@ -61,8 +61,8 @@ static class GlazeBorders {
  static void PaintFinal(){if(stopped||latest==null)return;PaintColors(latest,1);}
  static void PaintColors(ThemeTransitionData data,double t){
   if(FocusMode.State.ThemeActive||FocusMode.Transitioning)return;
-  var edge=ThemeTransition.Mix(WallpaperPalette.Get(data.from,"--edge",NordEdge),WallpaperPalette.Get(data.to,"--edge",NordEdge),t);
-  var bg=ThemeTransition.Mix(WallpaperPalette.Get(data.from,"--nord-0",NordBase),WallpaperPalette.Get(data.to,"--nord-0",NordBase),t);
+  var edge=ThemeTransition.Mix(WallpaperPalette.Get(data.from,"--edge",RimeEdge),WallpaperPalette.Get(data.to,"--edge",RimeEdge),t);
+  var bg=ThemeTransition.Mix(WallpaperPalette.Get(data.from,"--nord-0",RimeBase),WallpaperPalette.Get(data.to,"--nord-0",RimeBase),t);
   var other=ThemeTransition.Mix(edge,bg,.5);var foreground=GetForegroundWindow();
   if(Array.IndexOf(animated,foreground)<0)foreground=focusedTarget; // CC/other ignored overlays do not change GlazeWM's managed focus
   foreach(var h in animated){bool focused=h==foreground;if(!(focused?focusedEnabled:otherEnabled)||!IsWindow(h))continue;var c=focused?edge:other;int rgb=c.R|(c.G<<8)|(c.B<<16);DwmSetWindowAttribute(h,34,ref rgb,4);}
@@ -76,15 +76,15 @@ static class GlazeBorders {
 
  internal static Action ReloadNative=GlazeCommand.ReloadConfig;
  static readonly object nativeGate=new object();
- static void SyncNative(ThemeTransitionData data){lock(nativeGate){if(stopped||latest!=data||FocusMode.State.ThemeActive||FocusMode.Transitioning)return;Sync(data.to,true);}}
+ static void SyncNative(ThemeTransitionData data){lock(nativeGate){if(PaletteOptions.Previewing||stopped||latest!=data||FocusMode.State.ThemeActive||FocusMode.Transitioning)return;Sync(data.to,true);}}
  public static void Sync(Dictionary<string,string> palette){Sync(palette,false);}
  internal static void Sync(Dictionary<string,string> palette,bool refreshNative){
   if(stopped)return;
   if(FocusMode.State.ThemeActive||FocusMode.Transitioning)return;
-  string edge=Pick(palette,"--edge",NordEdge),other=Blend(edge,Pick(palette,"--nord-0",NordBase),.5);
+  string edge=Pick(palette,"--edge",RimeEdge),other=Blend(edge,Pick(palette,"--nord-0",RimeBase),.5);
   if(edge+other==applied)return;
   try{
-   using(var mutex=new Mutex(false,"Local\\LiamNordWorkspaceRules")){ // shared with the other GlazeWM config editors
+   using(var mutex=new Mutex(false,"Local\\LiamRimeWorkspaceRules")){ // shared with the other GlazeWM config editors
     bool held=false;
     try{
      try{held=mutex.WaitOne(5000);}catch(AbandonedMutexException){held=true;}
@@ -92,7 +92,7 @@ static class GlazeBorders {
      // A previous fade's persistence job may have waited behind another config editor.
      // Never persist stale colors over a newer transition.
      var current=ThemeTransition.Current;if(ThemeTransition.Active&&!refreshNative)return;
-     if(current!=null){var desired=Pick(current.to,"--edge",NordEdge);if(edge!=desired||other!=Blend(desired,Pick(current.to,"--nord-0",NordBase),.5))return;}
+     if(current!=null){var desired=Pick(current.to,"--edge",RimeEdge);if(edge!=desired||other!=Blend(desired,Pick(current.to,"--nord-0",RimeBase),.5))return;}
      var text=ReadConfig();var next=Patch(text,edge,other);
      if(next!=text&&!stopped){WriteConfig(next);if(refreshNative)ReloadNative();} // One final native color, never per-frame reloads.
      applied=edge+other;

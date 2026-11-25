@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 sealed class LockScreenPreferences {public bool Enabled;public int Blur;}
 interface ILockScreenPlatform {string CacheFolder {get;}void Build(string path,string target,int blur);Task SetImage(string path);void Dispatch(Action changed);void Log(string message);}
 sealed class WindowsLockScreenPlatform:ILockScreenPlatform {
- public string CacheFolder {get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NordRice","LockScreen");}}
+ public string CacheFolder {get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Rime","LockScreen");}}
  public void Build(string path,string target,int blur){LockScreenImageBuilder.Build(path,target,blur);}
  public async Task SetImage(string path){var file=await WinRT.Await(Windows.Storage.StorageFile.GetFileFromPathAsync(path)).ConfigureAwait(false);await WinRT.Await(Windows.System.UserProfile.LockScreen.SetImageFileAsync(file)).ConfigureAwait(false);}
  public void Dispatch(Action action){var app=System.Windows.Application.Current;if(app!=null&&!app.Dispatcher.HasShutdownStarted)app.Dispatcher.BeginInvoke(action);}

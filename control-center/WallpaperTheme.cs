@@ -135,7 +135,7 @@ static class PaletteExtractor {
 /// family built on its signature color (vivid and with real presence), 10% a second color that
 /// sits in harmony with the accent (analogous, triadic, split-complementary or complementary).
 /// Each accent takes the deepest lightness that still reads on the background, so saturated hues
-/// stay saturated instead of washing out to pastel. Status colors keep their Nord meanings.
+/// stay saturated instead of washing out to pastel. Status colors keep their Rime meanings.
 /// </summary>
 static class WallpaperTheme {
  static readonly double[] Harmonies={30,120,150,180}; // degrees from the accent

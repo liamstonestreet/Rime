@@ -1,5 +1,5 @@
 // Reports current Spotify metadata and canonical track/playlist/album links locally.
-(async function nordMediaLink(){
+(async function rimeMediaLink(){
  while(!globalThis.Spicetify?.Player?.addEventListener)await new Promise(r=>setTimeout(r,500));
  let socket,retry,shuffleRefresh;
  const publish=()=>{
@@ -20,6 +20,6 @@
   const shuffle=typeof Spicetify.Player.getShuffle==='function'&&typeof Spicetify.Player.setShuffle==='function'?String(Spicetify.Player.getShuffle()):'';
   socket.send(JSON.stringify({artistUrl,shuffle,albumUrl,playlistUrl,url:`https://open.spotify.com/${match[1]}/${match[2]}`,title:item.metadata?.title||item.name||'',album:item.metadata?.album_title||item.album?.name||'',playlist}));
  };
- const connect=()=>{socket=new WebSocket('ws://127.0.0.1:6138/__NORD_CENTER_TOKEN__');socket.onopen=()=>{socket.send('subscribe');publish();};socket.onmessage=event=>{try{const command=JSON.parse(event.data).mediaControl;if(command?.action!=='shuffle'||typeof command.value!=='boolean'||typeof Spicetify.Player.setShuffle!=='function')return;const uri=Spicetify.Player.data?.item?.uri||'';const current=/^spotify:(track|episode):([A-Za-z0-9]+)$/.exec(uri);if(!current||command.url!==`https://open.spotify.com/${current[1]}/${current[2]}`)return;Spicetify.Player.setShuffle(command.value);clearTimeout(shuffleRefresh);shuffleRefresh=setTimeout(publish,800);}catch{}};socket.onerror=()=>{};socket.onclose=()=>{clearTimeout(shuffleRefresh);clearTimeout(retry);retry=setTimeout(connect,3000);};};
+ const connect=()=>{socket=new WebSocket('ws://127.0.0.1:6138/__RIME_CENTER_TOKEN__');socket.onopen=()=>{socket.send('subscribe');publish();};socket.onmessage=event=>{try{const command=JSON.parse(event.data).mediaControl;if(command?.action!=='shuffle'||typeof command.value!=='boolean'||typeof Spicetify.Player.setShuffle!=='function')return;const uri=Spicetify.Player.data?.item?.uri||'';const current=/^spotify:(track|episode):([A-Za-z0-9]+)$/.exec(uri);if(!current||command.url!==`https://open.spotify.com/${current[1]}/${current[2]}`)return;Spicetify.Player.setShuffle(command.value);clearTimeout(shuffleRefresh);shuffleRefresh=setTimeout(publish,800);}catch{}};socket.onerror=()=>{};socket.onclose=()=>{clearTimeout(shuffleRefresh);clearTimeout(retry);retry=setTimeout(connect,3000);};};
  Spicetify.Player.addEventListener('songchange',publish);Spicetify.Player.addEventListener('onplaypause',publish);setInterval(publish,15000);connect();
 })();

@@ -45,6 +45,16 @@ static class ThemeCoordinatorChecks {
    coordinator.Update(s=>s.motion=0);coordinator.AutoSync=true;var still=coordinator.BeginWallpaper("C").GetAwaiter().GetResult();Check(still.duration==0,"Motion-off ignored");coordinator.AutoSync=false;coordinator.EndWallpaper();coordinator.Update(s=>{s.motion=100;s.wallpaperColors=false;});coordinator.AutoSync=true;
    coordinator.SynchronizeAsync(true).GetAwaiter().GetResult();Check(coordinator.Palette==null&&host.Saved==null,"Explicit match-off failed to restore default palette");
   }
+  // Preview publishes through the same pipeline without persisting settings; cancel restores saved colors.
+  store=new Store();host=new Host();using(var coordinator=new ThemeCoordinator(store,host)){
+   coordinator.SynchronizeAsync(true).GetAwaiter().GetResult();coordinator.AutoSync=false;
+   var draft=coordinator.Settings;draft.paletteMode="custom";draft.customPalette=new Dictionary<string,string>{{"--edge","#22aa44"}};
+   coordinator.PreviewColors(draft);Check(store.Value.customPalette==null,"Preview persisted settings");
+   coordinator.AutoSync=true;coordinator.SynchronizeAsync(true).GetAwaiter().GetResult();Check(coordinator.Palette["--edge"]=="#22aa44","Preview did not reach coordinated palette");
+   coordinator.AutoSync=false;coordinator.CancelColorPreview();coordinator.AutoSync=true;coordinator.SynchronizeAsync(true).GetAwaiter().GetResult();Check(coordinator.Palette["--edge"]=="#112233"&&!PaletteOptions.Previewing,"Cancel did not restore saved palette");
+   coordinator.AutoSync=false;coordinator.PreviewColors(draft);coordinator.AutoSync=true;coordinator.SynchronizeAsync(true).GetAwaiter().GetResult();coordinator.AutoSync=false;int before=host.Applies;
+   coordinator.Update(s=>PaletteOptions.Copy(draft,s));coordinator.AutoSync=true;coordinator.SynchronizeAsync(true).GetAwaiter().GetResult();Check(store.Value.customPalette["--edge"]=="#22aa44"&&host.Applies>before&&!PaletteOptions.Previewing,"Apply did not persist/recommit preview for integrations");
+  }
   // A setting edit while a commit waits for UI invalidates that prepared generation.
   store=new Store();host=new Host{HoldUi=true};using(var coordinator=new ThemeCoordinator(store,host)){
    var pending=coordinator.SynchronizeAsync(true);Check(host.UiReady.Wait(3000),"Preparation did not reach UI boundary");coordinator.AutoSync=false;coordinator.Update(s=>s.blur=80);host.ReleaseUi();Check(pending.GetAwaiter().GetResult()==null&&host.Applies==0,"Stale preparation committed after settings edit");coordinator.AutoSync=true;Check(coordinator.SynchronizeAsync(true).GetAwaiter().GetResult()!=null,"Fresh preparation did not recover");

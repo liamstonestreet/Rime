@@ -25,7 +25,7 @@ The command downloads the source from this repository and runs its installer. Yo
 Setup reuses detected installations and installs missing **Node.js LTS, GlazeWM, and Zebar** through WinGet. It attempts to repair WinGet if necessary, initializes a missing GlazeWM configuration, builds the helpers, and installs Rime to:
 
 ```text
-%USERPROFILE%\.glzr\zebar\nord-rice
+%USERPROFILE%\.glzr\zebar\rime
 ```
 
 Existing Rime settings and bridge tokens are preserved. GlazeWM configuration changes are backed up. Fresh installs use neutral workspace rules and the bundled wallpaper library. Git and Visual Studio are not required.
@@ -49,7 +49,7 @@ Fresh installs start with Sora, wallpaper-matched frost, blur 45, brightness 30,
 1. **Open Control Center:** hover the bar's clock to preview it, or click to pin it open.
 2. **Configure the bar:** in **Configure → Widgets & layout**, choose what appears and where, then Apply.
 3. **Choose a look:** adjust fonts, wallpaper colors, transparency, blur, contrast, grain, rounded corners, and the screen frame. CC width and maximum height are editable.
-4. **Browse wallpapers:** hold **Right Ctrl**, browse, then release to apply. Configure → Wallpaper library selects your own folder or returns to the presets.
+4. **Browse wallpapers:** hold **Right Ctrl**, browse, then release to apply. Appearance → Wallpaper library selects your own folder or returns to the presets.
 5. **Set up workspaces:** pin apps from their taskbar context menu and configure assignment rules for your workflow.
 
 GlazeWM owns the workspaces and launches the recovery runtime. Start GlazeWM to start the rice; configure GlazeWM to launch at sign-in if you want Rime available after every login.
@@ -59,7 +59,7 @@ GlazeWM owns the workspaces and launches the recovery runtime. Start GlazeWM to 
 ### A bar that follows your desktop
 
 - Per-monitor workspace numbers, a workspace taskbar, and Spotlight search.
-- Show, hide, and reorder widgets across the left and right lanes.
+- Arrange widgets in Left, Center, and Right zones using a draggable preview, explicit spacers, and configurable groups. Clock and workspace apps move too; fit estimates help with narrower monitors.
 - Pin apps to workspaces; drag taskbar icons to reorder them. Orders persist.
 - Spotify and browser media widgets, CPU/memory meters, volume, VPN status, tray access, and power controls.
 - Optional quick actions for Discord microphone mute, GitHub, and an Obsidian reflection note. Personal quick actions are disabled on clean installs; the Obsidian path currently needs customization in source.
@@ -67,11 +67,14 @@ GlazeWM owns the workspaces and launches the recovery runtime. Start GlazeWM to 
 
 ### Control Center
 
+**Appearance → Colors** shows extracted wallpaper swatches and editable theme colors, with HEX/RGB fields, HSL sliders, per-wallpaper adjustments, and a persistent Custom palette. Preview edits before Apply; Cancel restores the saved palette. Optional Discord Material sync is off by default and safely skips missing themes. [Color controls](docs/colors.md).
+
 | Tab | Controls |
 | --- | --- |
 | **Menu** | Sunday-first month calendar, selectable dates, daily event/task timeline, and a compact calendar/timeline layout. |
-| **Audio** | Media playback, flowing audio ribbons, player height/sensitivity, master volume, stereo balance, input/output devices, microphone mute, and per-app volumes. |
-| **Configure** | Appearance, wallpaper library, widgets/layout, GlazeWM window settings, indicator styles, panel animation choices, and keybinds. |
+| **Audio** | Media playback, expandable Spotify lyrics, flowing audio ribbons, player height/sensitivity, master volume, stereo balance, input/output devices, microphone mute, and per-app volumes. |
+| **Appearance** | Colors, fonts, wallpaper library, blur, grain, contrast, corners, screen frame, indicator styles, and panel animations. |
+| **Configure** | Widgets/layout, GlazeWM window-management settings, and keybinds. |
 | **Focus** | Optional goal, custom work/break durations, pause/resume, extra time, session counts, and reversible distraction hiding. |
 
 CC and Notifications each have independent **Slide** or **Fade** opening/closing styles. Panel height follows the selected monitor and configured limit; longer pages scroll.
@@ -101,7 +104,7 @@ Hold **Left Alt** for the workspace indicator. Choose **Classic**, **Gallery**, 
 
 Hold **Right Ctrl** for wallpapers. Choose **Classic**, **Showcase**, or **Filmstrip**; browse categories with Up/Down and images with Left/Right or `[` / `]`. Release to apply, or Escape to cancel.
 
-The bundled **44 wallpapers** are organized into **Elden Ring, Ghibli, Nature, and Space**. **All** combines every category. Add JPG/JPEG, PNG, or BMP images to your library; top-level subfolders become categories. Configure → Wallpaper library provides **Choose folder**, **Open folder**, and **Use presets**. Existing users keep their selected folder on updates.
+The bundled **44 wallpapers** are organized into **Elden Ring, Ghibli, Nature, and Space**. **All** combines every category. Add JPG/JPEG, PNG, or BMP images to your library; top-level subfolders become categories. Appearance → Wallpaper library provides **Choose folder**, **Open folder**, and **Use presets**. Existing users keep their selected folder on updates.
 
 Wallpaper changes coordinate the desktop fade and theme colors. Optional lock-screen sync creates a blurred copy with configurable blur. [Wallpaper categories](docs/wallpaper-categories.md) · [Lock-screen sync](docs/lock-screen-sync.md).
 
@@ -134,6 +137,7 @@ Indicator hold keys and the notification shortcut are editable at the bottom of 
 
 Rime runs without Spotify, Discord, Obsidian, Google services, or Windhawk.
 
+- **Spotify lyrics:** open **Audio ? Lyrics** for synced highlighting and automatic scrolling, with plain lyrics when timing is unavailable. Scroll to read ahead, use **Follow song** to resume, or click a timed line to seek. Opening the viewer sends the current title, artist, album, and duration to [LRCLIB](https://lrclib.net/); no Spotify account token or Spicetify is required. Lyrics are fetched only while the viewer is open and visible, cached in memory, and may be unavailable for some tracks. **Retry** fetches a fresh result.
 - **Spotify links:** install Spotify and Spicetify first, then run `install.ps1 -Spicetify`. Adds track, artist, album, and playlist link copying, metadata, and shuffle control. The runtime checks for a missing/outdated patched extension at startup; Spotify may need reopening after repair.
 - **Windows notifications:** run `install.ps1 -Notifications`, then use **Connect Windows** in the notification drawer. Packaging requires Windows SDK tools; setup involves signing trust and notification-access approval. [Guide](docs/notification-center.md).
 - **Google calendars:** use multiple private iCal feeds for read-only events without Google Cloud, or configure desktop OAuth for Google Calendar and Tasks. Accounts are never connected automatically. [Guide](docs/google-calendar.md).
@@ -143,13 +147,17 @@ Rime runs without Spotify, Discord, Obsidian, Google services, or Windhawk.
 ## Troubleshooting and development
 
 - **An optional feature is empty:** check its connection/setup guide above; enabling a widget does not install or authenticate its app.
-- **Wallpapers missing:** check Configure → Wallpaper library, then reopen the picker after changing folders.
+- **Wallpapers missing:** check Appearance → Wallpaper library, then reopen the picker after changing folders.
 - **Startup/recovery issues:** inspect `runtime.log` and `wallpaper.log` in the installed pack. [Runtime recovery](docs/runtime-recovery.md).
 - **Changes not visible:** rebuild/reinstall from the source folder. `-Rebuild` recompiles all helpers; `-NoRestart` installs without restarting them.
 
-Rime uses a Solid/TypeScript bar, .NET Framework/WPF helpers, and local authenticated WebSocket bridges. Internal executable/pack names remain `Nord*` and `nord-rice` for existing-install compatibility. [Architecture and source map](docs/architecture-guide.md).
+Rime uses a Solid/TypeScript bar, .NET Framework/WPF helpers, and local authenticated WebSocket bridges. Internal executable/pack names remain `Rime*` and `rime` for existing-install compatibility. [Architecture and source map](docs/architecture-guide.md).
 
 Build the bar with `npm.cmd ci` followed by `npm.cmd run build -- --configLoader runner`. Each native helper has a `build.ps1`. Tests and preview renderers live beside their source and under `checks/` and `scripts/`; generated output is ignored by Git. Helper builds need the dependencies provisioned by the installer. See the [performance notes](docs/performance.md) for measurement guidance; smoothness and resource use depend on hardware and workload.
+
+## Upgrading from the old folder name
+
+The source directory is now `rime/`. From the parent WindowsRice directory, run `powershell -ExecutionPolicy Bypass -File .\rime\install.ps1`. The installer migrates missing settings and tokens from the old installed pack and replaces its startup entries. See [rename and compatibility notes](docs/rime-rename.md).
 
 ## Credits and license
 

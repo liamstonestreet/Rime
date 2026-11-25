@@ -8,11 +8,11 @@ static class TaskPinChecks {
   if(GameWindows.Matches("steamwebhelper.exe","",new[]{"steam.exe"})||GameWindows.Matches("prismlauncher.exe","",new string[0])||GameWindows.Matches("chrome.exe","",new[]{"steam.exe"})||GameWindows.Matches("javaw.exe","",new string[0])||GameWindows.Matches("editor.exe","",new string[0]))throw new Exception("Game exclusions must preserve launchers, browsers and unrelated Java apps");
   Console.WriteLine("PASS: game exclusions recognize Steam library/ancestry, Prism Java and Overwatch; launchers, browsers and unrelated apps remain managed. Synthetic identities only.");
 
-  if(new AppearanceSettings().centerWidth!=759||NordControlCenter.CenterWidth(759,1920,1.25)!=759||NordControlCenter.CenterWidth(1200,1280,1.5)>1280/1.5-24)throw new Exception("Control Center default width or monitor fitting failed");
+  if(new AppearanceSettings().centerWidth!=759||RimeControlCenter.CenterWidth(759,1920,1.25)!=759||RimeControlCenter.CenterWidth(1200,1280,1.5)>1280/1.5-24)throw new Exception("Control Center default width or monitor fitting failed");
   var widthRoundTrip=new JavaScriptSerializer().Deserialize<AppearanceSettings>(new JavaScriptSerializer().Serialize(new AppearanceSettings{centerWidth=888}));if(widthRoundTrip.centerWidth!=888)throw new Exception("CC width persistence failed");
   var heightRoundTrip=new JavaScriptSerializer().Deserialize<AppearanceSettings>(new JavaScriptSerializer().Serialize(new AppearanceSettings{centerMaxHeight=75}));
-  if(new AppearanceSettings().centerMaxHeight!=50||heightRoundTrip.centerMaxHeight!=75||NordControlCenter.MonitorPanelLimit(1440,1.25,75)!=860||NordControlCenter.MonitorPanelLimit(1080,1,25)!=266)throw new Exception("CC max-height persistence or per-monitor scaling failed");
-  var orderPath=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"nord-task-order-"+Guid.NewGuid().ToString("N")+".json");try{
+  if(new AppearanceSettings().centerMaxHeight!=50||heightRoundTrip.centerMaxHeight!=75||RimeControlCenter.MonitorPanelLimit(1440,1.25,75)!=860||RimeControlCenter.MonitorPanelLimit(1080,1,25)!=266)throw new Exception("CC max-height persistence or per-monitor scaling failed");
+  var orderPath=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"rime-task-order-"+Guid.NewGuid().ToString("N")+".json");try{
    TaskPins.SaveOrder(orderPath,"1",new[]{"pin:helium","app:discord:0"});TaskPins.SaveOrder(orderPath,"2",new[]{"pin:spotify"});TaskPins.SaveOrder(orderPath,"1",new[]{"app:discord:0","pin:helium"});
    var orders=TaskPins.ReadOrders(orderPath);if(orders["1"][0]!="app:discord:0"||orders["2"].Single()!="pin:spotify"||!System.IO.File.Exists(orderPath+".previous"))throw new Exception("Taskbar order must persist separately per workspace with backup");
   }finally{foreach(var path in new[]{orderPath,orderPath+".previous",orderPath+".tmp"})if(System.IO.File.Exists(path))System.IO.File.Delete(path);}

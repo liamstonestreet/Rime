@@ -21,7 +21,7 @@ param(
   [string]$BtopPath,
   # A previous install folder to copy settings and bridge tokens from (e.g. an older pack).
   [string]$MigrateFrom,
-  # Where backups go. Default: ..\backups when it exists (WindowsRice layout), else .\backups.
+  # Where backups go. Default: ..\backups when it exists (parent-folder layout), else .\backups.
   [string]$BackupDir,
   # Leave ~/.glzr/glazewm/config.yaml untouched (you then add the entries from the README yourself).
   [switch]$SkipGlazeConfig,

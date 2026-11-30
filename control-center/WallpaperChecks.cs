@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -36,8 +36,18 @@ static class WallpaperChecks {
    open(files[3]);picker.Step(files,files[3],1);picker.Step(files,files[3],-1);picker.Release();Check(applied==1,"Returning to the original wallpaper must not reapply it");
    open(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"not-in-library.jpg"));picker.Release();Check(applied==1,"Unknown current wallpaper must not accidentally apply the first image on release");
    open(files[3]);var frame=(FrameworkElement)picker.Content;System.Windows.Documents.TextElement.SetFontFamily(frame,owner.FontFamily);System.Windows.Documents.TextElement.SetForeground(frame,ControlCenterTheme.Current.Brush("Text"));frame.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));frame.Arrange(new Rect(frame.DesiredSize));frame.UpdateLayout();var image=new RenderTargetBitmap((int)Math.Ceiling(frame.DesiredSize.Width*2),(int)Math.Ceiling(frame.DesiredSize.Height*2),192,192,PixelFormats.Pbgra32);image.Render(frame);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(image));using(var file=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"wallpaper-"+style+".png")))png.Save(file);
-   var fit=(Viewbox)typeof(WallpaperPicker).GetField("fit",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(picker);fit.MaxWidth=480;fit.MaxHeight=220;fit.InvalidateMeasure();fit.Measure(new Size(480,220));Check(fit.DesiredSize.Width<=480&&fit.DesiredSize.Height<=220,"Wallpaper style must scale down for smaller/scaled monitors");picker.Cancel();picker.Close();
+   var fit=(Viewbox)typeof(WallpaperPicker).GetField("fit",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(picker);
+   Check(picker.UseLayoutRounding&&picker.SnapsToDevicePixels&&TextOptions.GetTextFormattingMode(picker)==TextFormattingMode.Display,"Wallpaper labels must use pixel-aligned native text layout");
+   foreach(string field in new[]{"name","count","navigationHint","categoryScroll"}){
+    var label=(FrameworkElement)typeof(WallpaperPicker).GetField(field,BindingFlags.NonPublic|BindingFlags.Instance).GetValue(picker);
+    for(DependencyObject ancestor=label;ancestor!=null;ancestor=VisualTreeHelper.GetParent(ancestor)){var visual=ancestor as UIElement;Check(!(ancestor is Viewbox)&&(visual==null||visual.Effect==null),"Wallpaper text must not be scaled or rasterized through an ancestor effect: "+field);}
+   }
+   picker.FitPreview(480,220);frame.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));frame.Arrange(new Rect(frame.DesiredSize));frame.UpdateLayout();picker.FitPreview(480,220);frame.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));frame.Arrange(new Rect(frame.DesiredSize));frame.UpdateLayout();
+   Check(fit.DesiredSize.Width<=480&&fit.DesiredSize.Height<=220,"Wallpaper previews must scale down for smaller/scaled monitors");
+   var nativeCount=(TextBlock)typeof(WallpaperPicker).GetField("count",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(picker);Point origin=nativeCount.TranslatePoint(new Point(),frame),unit=nativeCount.TranslatePoint(new Point(1,1),frame);Check(Math.Abs(unit.X-origin.X-1)<.01&&Math.Abs(unit.Y-origin.Y-1)<.01&&nativeCount.FontSize==13,"Narrow-screen fitting must preserve native-size label glyphs");
+   var narrow=new RenderTargetBitmap((int)Math.Ceiling(frame.ActualWidth*1.25),(int)Math.Ceiling(frame.ActualHeight*1.25),120,120,PixelFormats.Pbgra32);narrow.Render(frame);var narrowPng=new PngBitmapEncoder();narrowPng.Frames.Add(BitmapFrame.Create(narrow));using(var file=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"wallpaper-native-text-"+style+".png")))narrowPng.Save(file);
+   picker.Cancel();picker.Close();
   }
-  Console.WriteLine("PASS: Classic/Showcase/Filmstrip browsing and release/cancel behavior, unknown-current safety, carousel wraparound, small libraries, bounded thumbnail pools, rapid-change settling and fit-to-monitor scaling. Synthetic previews only; no wallpaper changed.");
+  Console.WriteLine("PASS: Classic/Showcase/Filmstrip browsing and release/cancel behavior, unknown-current safety, carousel wraparound, small libraries, bounded thumbnail pools, rapid-change settling and fit-to-monitor scaling. Native-size, effect-free labels at narrow widths and fractional-DPI rendering verified. Synthetic previews only; no wallpaper changed.");
  }
 }

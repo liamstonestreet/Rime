@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -70,18 +70,21 @@ sealed class WallpaperPicker : Window {
  internal WallpaperPicker(IWallpaperLibrary library){this.library=library;LoadThumbnail=Thumbnail;
   Title="Rime Wallpapers";WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;AllowsTransparency=true;Background=Brushes.Transparent;
   Topmost=true;ShowInTaskbar=false;ShowActivated=false;Focusable=false;SizeToContent=SizeToContent.WidthAndHeight;Opacity=0;
+  UseLayoutRounding=true;SnapsToDevicePixels=true;TextOptions.SetTextFormattingMode(this,TextFormattingMode.Display);TextOptions.SetTextRenderingMode(this,TextRenderingMode.Grayscale);TextOptions.SetTextHintingMode(this,TextHintingMode.Fixed);
   FontFamily=RiceFont.Current;Foreground=B("Text");ControlCenterTheme.Current.Install(Resources);
   count.Foreground=B("Muted");
   var viewport=classicViewport=new Canvas{Width=ViewWidth,Height=CardHeight+8,ClipToBounds=true};
   strip.RenderTransform=scroll;Canvas.SetTop(strip,4);viewport.Children.Add(strip);
   var header=new DockPanel{Margin=new Thickness(4,0,4,12),LastChildFill=true};
   DockPanel.SetDock(count,Dock.Right);header.Children.Add(count);header.Children.Add(name);
-  categoryScroll.Content=categoryStrip;categoryScroll.PreviewMouseWheel+=(sender,e)=>{categoryScroll.ScrollToHorizontalOffset(categoryScroll.HorizontalOffset-e.Delta);e.Handled=true;};body.Children.Add(categoryScroll);viewportHost.Children.Add(viewport);body.Children.Add(header);body.Children.Add(viewportHost);navigationHint.Foreground=B("Muted");body.Children.Add(navigationHint);fit.Child=body;
+  categoryScroll.Content=categoryStrip;categoryScroll.PreviewMouseWheel+=(sender,e)=>{categoryScroll.ScrollToHorizontalOffset(categoryScroll.HorizontalOffset-e.Delta);e.Handled=true;};body.Children.Add(categoryScroll);viewportHost.Children.Add(viewport);body.Children.Add(header);fit.Child=viewportHost;body.Children.Add(fit);navigationHint.Foreground=B("Muted");navigationHint.TextWrapping=TextWrapping.Wrap;body.Children.Add(navigationHint);
   // Frosted glass under the theme tint (Panel: Surface at the bar's transparency, opaque in lock-in).
   frame=new Border{Margin=new Thickness(18),CornerRadius=new CornerRadius(20),BorderBrush=B("Edge"),BorderThickness=new Thickness(1.5),
-   Child=new Border{Child=fit,Padding=new Thickness(20,16,20,18),CornerRadius=new CornerRadius(19),Background=B("Panel")},
+   Child=new Border{Child=body,Padding=new Thickness(20,16,20,18),CornerRadius=new CornerRadius(19),Background=B("Panel")}};
+  // Shadow only the outline: an Effect on a text ancestor rasterizes every label with it.
+  var shadow=new Border{Margin=frame.Margin,CornerRadius=frame.CornerRadius,BorderBrush=Brushes.Black,BorderThickness=frame.BorderThickness,IsHitTestVisible=false,
    Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=24,ShadowDepth=3,Opacity=.4,Color=Colors.Black}};
-  Content=frame;
+  var layers=new Grid();layers.Children.Add(shadow);layers.Children.Add(frame);Content=layers;
   SourceInitialized+=delegate{var h=new WindowInteropHelper(this).Handle;SetWindowLongPtr(h,-20,new IntPtr(GetWindowLongPtr(h,-20).ToInt64()|0x08000000L|0x80L|0x20L));};
   settle.Tick+=delegate{settle.Stop();Apply();};saveBrowser.Tick+=delegate{SaveBrowser();};
   // A DPI change resizes the window in pixels without changing its DIP size, so recentre after both.
@@ -182,11 +185,18 @@ sealed class WallpaperPicker : Window {
  /// <summary>Keeps the window centred on its monitor's work area, from its real size in pixels.</summary>
  void Center(){
   if(!IsVisible)return;
-  if(area.Width>0){var dpi=VisualTreeHelper.GetDpi(this);double width=Math.Max(160,area.Width/dpi.DpiScaleX-96),height=Math.Max(100,area.Height/dpi.DpiScaleY-96);if(Math.Abs(fit.MaxWidth-width)>.1||Math.Abs(fit.MaxHeight-height)>.1){fit.MaxWidth=width;fit.MaxHeight=height;Dispatcher.BeginInvoke(new Action(Center),DispatcherPriority.Background);return;}}
+  if(area.Width>0){var dpi=VisualTreeHelper.GetDpi(this);double width=Math.Max(160,area.Width/dpi.DpiScaleX-96),height=Math.Max(100,area.Height/dpi.DpiScaleY-96);if(FitPreview(width,height)){Dispatcher.BeginInvoke(new Action(Center),DispatcherPriority.Background);return;}}
   var handle=new WindowInteropHelper(this).Handle;RECT r;if(!GetWindowRect(handle,out r))return;
   int x=area.Left+(area.Width-(r.right-r.left))/2,y=area.Top+(area.Height-(r.bottom-r.top))/2;
   if(r.left!=x||r.top!=y)SetWindowPos(handle,new IntPtr(-1),x,y,0,0,0x0001|0x0010);
   Dispatcher.BeginInvoke(new Action(Frost),DispatcherPriority.Loaded);
+ }
+ // Keep labels outside the Viewbox: only image previews shrink on small or high-DPI monitors.
+ internal bool FitPreview(double width,double height){
+  double textHeight=body.Children.OfType<FrameworkElement>().Where(child=>child!=fit).Sum(child=>child.DesiredSize.Height);
+  double previewHeight=Math.Max(48,height-textHeight),bodyWidth=Math.Min(viewportHost.Width,width);
+  if(Math.Abs(fit.MaxWidth-width)<=.1&&Math.Abs(fit.MaxHeight-previewHeight)<=.1&&Math.Abs(body.Width-bodyWidth)<=.1)return false;
+  body.Width=bodyWidth;fit.MaxWidth=width;fit.MaxHeight=previewHeight;return true;
  }
  /// <summary>Shows the frost that lies under the panel's spot on screen (none when frost is off).</summary>
  void Frost(){

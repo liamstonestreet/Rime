@@ -74,3 +74,27 @@ test('layout motion handles interruption, exit cleanup, reduced motion and dispo
   motion.update(new Set(['b']),()=>{nodes=[b];});motion.dispose();await Promise.resolve();
   assert.equal(active.size,0);assert.equal(ghosts.size,0,'dispose must remove pending exit ghosts');
 });
+
+
+test('taskbar retains transient provider gaps, updates workspace moves, and immediately drops confirmed closes',async()=>{
+ const {TaskWindowLedger}=await import('../src/lib/taskbar-windows.ts');
+ const ledger=new TaskWindowLedger(3000),app={id:'a',handle:123,processName:'Example',hasFocus:true};
+ const initial=ledger.update(new Map([['1',[app]]]),0);assert.equal(initial.get('1')[0],app);
+ const gap=ledger.update(new Map(),100);assert.equal(gap.get('1')[0].id,'a');assert.equal(gap.get('1')[0].hasFocus,false);
+ assert.equal(ledger.probes().length,1);assert.equal(ledger.probes().length,0,'Missing windows should be probed once, without idle polling');
+ assert.equal(ledger.update(new Map(),1000).get('1').length,1);
+ const returned={...app,id:'re-registered'};const back=ledger.update(new Map([['2',[returned]]]),1100);
+ assert.equal(back.has('1'),false);assert.equal(back.get('2')[0].id,'re-registered');assert.equal(ledger.deadline(),Infinity);
+ assert.equal(ledger.confirm('a',123,false),false,'A stale close reply must not remove a returned/reused HWND');
+ ledger.update(new Map(),1200);assert.equal(ledger.confirm('re-registered',123,false),true);assert.equal(ledger.update(new Map(),1201).size,0);
+ ledger.update(new Map([['1',[app]]]),2000);ledger.update(new Map(),2100);assert.equal(ledger.update(new Map(),5100).size,0,'Prolonged hide/tray-close must eventually leave the taskbar');
+});
+
+test('re-registration after native animation preserves unpinned and pinned icon nodes',()=>{
+ let seq=0;const allocate=()=>String(++seq),app={id:'before',handle:123,processName:'Example'};
+ let previous=retainTaskIdentity([{key:'before',window:app}],[],allocate);
+ const next=retainTaskIdentity([{key:'after',window:{...app,id:'after'}}],previous,allocate);
+ assert.equal(next[0].renderKey,previous[0].renderKey);
+ const pinned=retainTaskIdentity([{key:'pin:app',pin:{id:'app'},window:app}],[],allocate);
+ assert.equal(retainTaskIdentity([{key:'pin:app',pin:{id:'app'},window:{...app,id:'after'}}],pinned,allocate)[0].renderKey,pinned[0].renderKey);
+});

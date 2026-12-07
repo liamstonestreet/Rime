@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -57,8 +57,9 @@ sealed class WindowsDesktopWallpaperRenderer:IWallpaperPlatform {
 // Coalesced, short-lived integration work after the native wallpaper transition.
 static class DiscordMaterialSync {
  static readonly object gate=new object();static bool running,pending,stopped;static string lastKey;
- public static string Status {get {if(!BarAppearance.Settings.discordColorSync)return "Discord color sync is off. No Discord theme is required to use Rime.";return File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),@"Equicord\themes\MaterialDiscord.theme.css"))?"Material theme found. Sync uses the selected accent after Apply or wallpaper changes.":"Material theme not found. Sync will safely skip it; your Discord client is unchanged.";}}
- public static void Queue(){var settings=BarAppearance.Settings;if(!settings.discordColorSync||PaletteOptions.Previewing)return;var palette=BarAppearance.Palette;if(palette==null)return;string key=new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(palette)+settings.discordAccent+settings.discordCustomColor;lock(gate){if(stopped||key==lastKey)return;lastKey=key;pending=true;if(running)return;running=true;}Task.Run((Action)Run);}
+ public static string Status {get {if(!BarAppearance.Settings.discordColorSync)return "Discord theme sync is off. No Discord theme is required to use Rime.";return File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),@"Equicord\themes\MaterialDiscord.theme.css"))?"Material theme found. Sync matches the selected accent and Rime corner radius after Apply or appearance changes.":"Material theme not found. Sync will safely skip it; your Discord client is unchanged.";}}
+ internal static string SyncKey(System.Collections.Generic.Dictionary<string,string> palette,AppearanceSettings settings){return new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(palette)+settings.discordAccent+settings.discordCustomColor+"|radius="+settings.radius;}
+ public static void Queue(bool force=false){var settings=BarAppearance.Settings;if(!settings.discordColorSync||PaletteOptions.Previewing)return;var palette=BarAppearance.Palette;string key=SyncKey(palette,settings);lock(gate){if(stopped||(!force&&key==lastKey))return;lastKey=key;pending=true;if(running)return;running=true;}Task.Run((Action)Run);}
  public static void Stop(){lock(gate){stopped=true;pending=false;}}
  static void Run(){while(true){lock(gate){if(stopped||!pending){running=false;return;}pending=false;}
   try{
@@ -67,8 +68,10 @@ static class DiscordMaterialSync {
    if(!File.Exists(script)||!File.Exists(theme))continue;
    var settings=BarAppearance.Settings;if(!settings.discordColorSync)continue;
    string palette=Path.Combine(AppCatalog.Folder,"wallpaper-theme.json");
+   string rounding=" -Roundedness "+settings.radius.ToString(System.Globalization.CultureInfo.InvariantCulture);
    string accent=settings.discordAccent=="secondary"?"--nord-7":"--nord-8";string extra=settings.discordAccent=="custom"&&PaletteOptions.Valid(settings.discordCustomColor)?" -AccentHex \""+settings.discordCustomColor+"\"":" -AccentKey \""+accent+"\"";
-   var info=new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),@"WindowsPowerShell\v1.0\powershell.exe"),"-NoProfile -ExecutionPolicy Bypass -File \""+script+"\" -Once -PaletteFile \""+palette+"\""+extra){UseShellExecute=false,CreateNoWindow=true,WindowStyle=System.Diagnostics.ProcessWindowStyle.Hidden};
+   if(BarAppearance.Palette==null&&settings.discordAccent!="custom")extra=" -SkipAccent";
+   var info=new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),@"WindowsPowerShell\v1.0\powershell.exe"),"-NoProfile -ExecutionPolicy Bypass -File \""+script+"\" -Once -PaletteFile \""+palette+"\""+extra+rounding){UseShellExecute=false,CreateNoWindow=true,WindowStyle=System.Diagnostics.ProcessWindowStyle.Hidden};
    System.Diagnostics.Process process;
    lock(gate){if(stopped){running=false;return;}process=System.Diagnostics.Process.Start(info);}
    using(process){if(!process.WaitForExit(15000)){process.Kill();WallpaperSwitcher.Log("Discord Material sync timed out");}else if(process.ExitCode!=0)WallpaperSwitcher.Log("Discord Material sync failed: "+process.ExitCode);}

@@ -1,5 +1,9 @@
 # Rime
 
+> **BETA VERSION — Test in a virtual machine first.**
+>
+> Rime is under active development and has not been validated across all Windows and hardware configurations. Installation changes GlazeWM/Zebar configuration and startup behavior, and may install dependencies. Back up your existing setup before trying Rime on your main PC.
+
 ![Rime desktop with wallpaper-matched Zebar colors](resources/screenshots/desktop.png)
 
 ![Rime Configure tab with frosted surfaces and wallpaper-derived colors](resources/screenshots/configure.png)
@@ -13,6 +17,8 @@ Inspired by the feel of Caelestia, adapted to Windows. Rime is a customization l
 <!-- Add the full desktop walkthrough video here when ready. -->
 
 ## Install
+
+**Try the installation in a VM before using it on your everyday desktop.**
 
 Run in **64-bit Windows PowerShell**:
 

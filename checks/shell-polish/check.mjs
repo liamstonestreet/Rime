@@ -78,7 +78,7 @@ try{
    for(const edge of Object.values(inset))assert(Math.abs(edge-4)<1,'Compound group inset must be 4px: '+key+' '+JSON.stringify(inset));
   }
   await page.evaluate(()=>{window.centerSockets[0].emit({gameWindows:[{id:'00000000-0000-0000-0000-000000000006',handle:606,title:'Geometry Dash',processName:'GeometryDash',hasFocus:false,nativeGame:true,workspace:'6'}]});window.fixtureWorkspace('6');});await page.clock.runFor(100);
-  const gameTask=page.getByRole('button',{name:'Focus Geometry Dash',exact:true});await gameTask.waitFor();await gameTask.click();assert(await page.evaluate(()=>window.bridgeMessages.some(m=>m.startsWith('task-focus:00000000-0000-0000-0000-000000000006:606:'))),'Ignored game must use native-capable task action');
+  const gameTask=page.getByRole('button',{name:'Restore / focus Geometry Dash',exact:true});await gameTask.waitFor();await gameTask.click();assert(await page.evaluate(()=>window.bridgeMessages.some(m=>m.startsWith('task-toggle:00000000-0000-0000-0000-000000000006:606:0'))),'Ignored game must use native-capable task action');
   await page.evaluate(()=>window.fixtureWorkspace('1'));await page.clock.runFor(100);assert.equal(await gameTask.count(),0,'Ignored games belong to workspace 6 taskbar only');
   await page.evaluate(()=>{window.fixtureWorkspace('2');window.centerSockets[0].emit({volume:false,tasks:true,layout:{left:[],center:['clock'],right:['power'],groups:{'group:task':{name:'Task group',items:['tasks']}},rowOrder:['left','group:task','center','right'],rowSurfaces:{'group:task':{background:true,compact:true,hover:false}},backgrounds:[],hoverBackgrounds:[]}});});await page.clock.runFor(250);await page.getByRole('img',{name:'No apps in this workspace',exact:true}).waitFor();
   await page.evaluate(()=>window.fixtureWorkspace('1'));await page.clock.runFor(250);await page.evaluate(()=>document.getAnimations().forEach(a=>{try{a.finish();}catch{}}));assert.equal(await page.getByRole('img',{name:'No apps in this workspace',exact:true}).count(),0);
@@ -98,16 +98,35 @@ try{
   assert.equal(taskMenu.pinId,'closed-test');assert.equal(taskMenu.workspace,'1');assert.equal(taskMenu.handle,0);
   const runningTask=appGroup.locator('[data-order-key="app:discord:0"]'),closedTask=appGroup.locator('[data-order-key="pin:closed-test"]');
   const runningBox=await runningTask.boundingBox(),closedBox=await closedTask.boundingBox();
-  const focusBefore=await page.evaluate(()=>window.bridgeMessages.filter(m=>m.startsWith('task-focus:')).length);
+  const focusBefore=await page.evaluate(()=>window.bridgeMessages.filter(m=>m.startsWith('task-toggle:')).length);
   await page.mouse.move(runningBox.x+runningBox.width/2,runningBox.y+runningBox.height/2);await page.mouse.down();await page.mouse.move(closedBox.x+2,closedBox.y+closedBox.height/2,{steps:8});await page.mouse.up();
-  assert.equal(await page.evaluate(()=>window.bridgeMessages.filter(m=>m.startsWith('task-focus:')).length),focusBefore,'Dragging must not focus the app');  const savedOrder=await page.evaluate(()=>JSON.parse(window.bridgeMessages.filter(m=>m.startsWith('task-order:')).at(-1).slice(11)));
+  assert.equal(await page.evaluate(()=>window.bridgeMessages.filter(m=>m.startsWith('task-toggle:')).length),focusBefore,'Dragging must not focus the app');  const savedOrder=await page.evaluate(()=>JSON.parse(window.bridgeMessages.filter(m=>m.startsWith('task-order:')).at(-1).slice(11)));
   assert.equal(savedOrder.workspace,'1');assert.deepEqual(savedOrder.keys,['app:discord:0','pin:closed-test']);
   await page.evaluate(order=>window.centerSockets[0].emit({taskOrders:{'1':order}}),savedOrder.keys);
-  assert.equal(await appGroup.locator('button').first().getAttribute('data-order-key'),'app:discord:0');
+  assert.equal(await appGroup.locator('.rime-task-slot').first().getAttribute('data-order-key'),'app:discord:0');
   const orderCount=await page.evaluate(()=>window.bridgeMessages.filter(m=>m.startsWith('task-order:')).length);
   const from=await runningTask.boundingBox(),to=await closedTask.boundingBox();await page.mouse.move(from.x+from.width/2,from.y+from.height/2);await page.mouse.down();await page.mouse.move(to.x+to.width-2,to.y+to.height/2,{steps:8});await page.keyboard.press('Escape');await page.mouse.up();
-  assert.equal(await appGroup.locator('button').first().getAttribute('data-order-key'),'app:discord:0','Escape must restore the saved order');assert.equal(await page.evaluate(()=>window.bridgeMessages.filter(m=>m.startsWith('task-order:')).length),orderCount,'Cancelled drag must not save');
-  await runningTask.click();assert.equal(await page.evaluate(()=>window.bridgeMessages.filter(m=>m.startsWith('task-focus:')).length),focusBefore+1,'Normal click must still focus');  await page.getByRole('button',{name:'Launch Closed test',exact:true}).click();assert(await page.evaluate(()=>window.bridgeMessages.includes('pin-launch:closed-test')));
+  assert.equal(await appGroup.locator('.rime-task-slot').first().getAttribute('data-order-key'),'app:discord:0','Escape must restore the saved order');assert.equal(await page.evaluate(()=>window.bridgeMessages.filter(m=>m.startsWith('task-order:')).length),orderCount,'Cancelled drag must not save');
+  // The bar taking focus between pointer-down and click must not lose minimize intent.
+  await page.evaluate(()=>window.fixtureTaskFocus(true));
+  const pressed=await runningTask.boundingBox();await page.mouse.move(pressed.x+pressed.width/2,pressed.y+pressed.height/2);await page.mouse.down();
+  await page.evaluate(()=>window.fixtureTaskFocus(false));await page.mouse.up();
+  assert(await page.evaluate(()=>window.bridgeMessages.at(-1)==='task-toggle:sample-app:100:1'),'Pointer-down must preserve the pre-click focused state');
+  await runningTask.click();assert.equal(await page.evaluate(()=>window.bridgeMessages.filter(m=>m.startsWith('task-toggle:')).length),focusBefore+2,'Normal click must toggle the app');  await page.getByRole('button',{name:'Launch Closed test',exact:true}).click();assert(await page.evaluate(()=>window.bridgeMessages.includes('pin-launch:closed-test')));
+  await page.evaluate(()=>{window.fixtureTaskVisibility(true);window.taskNode=document.querySelector('[data-order-key="app:discord:0"]');});await page.clock.runFor(50);
+  await page.evaluate(()=>window.fixtureTaskVisibility(false));await page.clock.runFor(400);
+  assert.equal(await runningTask.count(),1,'Unpinned icon must remain through a temporary provider hide');
+  assert.equal(await runningTask.getAttribute('data-task-state'),'loose:running');
+  await page.evaluate(()=>window.fixtureTaskVisibility(true,'re-registered'));await page.clock.runFor(50);
+  assert(await page.evaluate(()=>window.taskNode===document.querySelector('[data-order-key="app:discord:0"]')),'Re-registration must preserve the icon DOM node');
+  await page.evaluate(()=>window.centerSockets[0].emit({workspacePins:[{id:'retained',workspace:'1',name:'Discord pin',processPattern:'^Discord$'}]}));await page.clock.runFor(50);
+  await page.evaluate(()=>window.fixtureTaskVisibility(false));await page.clock.runFor(400);
+  const retained=page.locator('[data-order-key="pin:retained"]');assert.equal(await retained.getAttribute('data-task-state'),'pinned:running');
+  assert.equal(await retained.locator('button.is-closed').count(),0,'Pinned icon must not show the closed/dimmed state while its window animates');
+  await page.evaluate(()=>window.centerSockets[0].emit({taskPresence:[{id:'re-registered',handle:100,alive:false}]}));await page.clock.runFor(50);
+  assert.equal(await retained.getAttribute('data-task-state'),'pinned:closed','Confirmed native close must update the pin without waiting for the grace deadline');
+  await page.evaluate(()=>{window.centerSockets[0].emit({workspacePins:[]});window.fixtureTaskVisibility(true);});await page.clock.runFor(50);
+  if(process.argv.includes('--taskbar-only')){console.log(`PASS: ${width}px/${scale}: taskbar native-toggle routing, pre-click focus capture, ignored games, drag/cancel, order persistence and closed-pin launch.`);await page.close();continue;}
   await page.evaluate(()=>window.centerSockets[0].emit({workspacePins:[]}));
   const actions=page.getByRole('group',{name:'Quick actions'});await actions.waitFor();assert.equal(await actions.getByRole('button').count(),3);
   assert.equal(await page.locator('.rime-layout-right .rime-layout-slot').first().getAttribute('data-widget'),'quickActions','Quick actions must migrate into the space before right widgets');

@@ -10,6 +10,9 @@ let mediaOutput={allSessions:sessions,previous:command,next:command,togglePlayPa
 (window as any).fixtureMedia=(active:boolean)=>{mediaOutput={...mediaOutput,allSessions:active?sessions:[]};for(const listener of mediaListeners)listener(mediaOutput);};
 const glazeListeners=new Set<(value:unknown)=>void>();
 (window as any).fixtureWorkspace=(name:string)=>{const next={...glaze,displayedWorkspace:workspaces.find(w=>w.name===name),focusedWorkspace:workspaces.find(w=>w.name===name)};for(const listener of glazeListeners)listener(next);};
+(window as any).fixtureTaskFocus=(focused:boolean)=>{(workspaces[0].children[0] as any).hasFocus=focused;for(const listener of glazeListeners)listener({...glaze,allWorkspaces:workspaces.map(w=>({...w,children:w.children.map(child=>({...child as object}))}))});};
+const fixtureApp={...workspaces[0].children[0] as any};
+(window as any).fixtureTaskVisibility=(visible:boolean,id='sample-app')=>{workspaces[0].children=(visible?[{...fixtureApp,id}]:[]) as never[];for(const listener of glazeListeners)listener({...glaze,allWorkspaces:workspaces.map(w=>({...w,children:[...w.children]}))});};
 export function createProvider(config: {type:string}) {
  const output = config.type==='glazewm'?glaze:config.type==='cpu'?{usage:18}:config.type==='memory'?{usedMemory:12e9,totalMemory:32e9}:config.type==='systray'?{icons:[]}:mediaOutput;
  return {output,onOutput:(listener:(value:unknown)=>void)=>{if(config.type==='media')mediaListeners.add(listener);if(config.type==='glazewm')glazeListeners.add(listener);return()=>{mediaListeners.delete(listener);glazeListeners.delete(listener);};},stop:async()=>{}};

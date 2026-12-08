@@ -1,10 +1,21 @@
-using System;
+﻿using System;
 
 static class WorkspaceLaunchChecks {
  static readonly DateTime Now=new DateTime(2026,11,3,20,0,0,DateTimeKind.Utc);
  static WorkspaceLaunchWindow Window(int id,string process,string title,string appId=null){return new WorkspaceLaunchWindow{Id=new Guid(id,0,0,new byte[8]).ToString(),Process=process,Title=title,AppId=appId};}
  static void Check(bool value,string message){if(!value)throw new Exception(message);}
- public static void Run(){var rule=new WorkspaceApp{id="editor",workspace="4",processPattern="^Code$"};var rules=new[]{rule};var empty=new WorkspaceLaunchWindow[0];var policy=new WorkspaceLaunchPolicy();
+ public static void Run(){
+  var game=Window(91,"GeometryDash","Geometry Dash");game.IsGame=true;game.Handle=991;
+  var gameRules=GameWorkspacePolicy.Rules(new[]{game},new WorkspaceApp[0]);Check(gameRules.Length==1&&gameRules[0].workspace=="6","Unconfigured games need a workspace 6 launch default");
+  var gamePolicy=new WorkspaceLaunchPolicy();gamePolicy.Observe(new WorkspaceLaunchWindow[0],gameRules,true,Now);Check(gamePolicy.Observe(new[]{game},gameRules,true,Now.AddSeconds(1)).Length==1,"New floating games must participate in workspace routing");
+  Check(gamePolicy.Observe(new[]{game},gameRules,true,Now.AddSeconds(2)).Length==0,"Moving a running game must not pull it back to its launch workspace");
+  gamePolicy.Observe(new WorkspaceLaunchWindow[0],gameRules,true,Now.AddSeconds(3));var rebound=Window(92,"GeometryDash","Geometry Dash");rebound.IsGame=true;rebound.Handle=991;Check(gamePolicy.Observe(new[]{rebound},gameRules,true,Now.AddSeconds(4)).Length==0,"Animation re-registration of the same game HWND must not reroute it");
+  var explicitGame=new WorkspaceApp{id="game-rule",workspace="8",processPattern="^GeometryDash$"};var customGames=GameWorkspacePolicy.Rules(new[]{game},new[]{explicitGame});Check(customGames.Length==1&&customGames[0].workspace=="8","Explicit game rules must override the workspace 6 fallback");
+  Check(GameWorkspacePolicy.ShouldFloat("tiling")&&!GameWorkspacePolicy.ShouldFloat("floating")&&!GameWorkspacePolicy.ShouldFloat("fullscreen")&&!GameWorkspacePolicy.ShouldFloat("minimized"),"Games must float without changing existing fullscreen/minimized states");
+  var titleRule=new WorkspaceApp{id="titled-game",workspace="9",processPattern="^GeometryDash$",titlePattern="^Ready$"};var warming=Window(94,"GeometryDash","Loading");warming.IsGame=true;var titlePolicy=new WorkspaceLaunchPolicy();var warmingRules=GameWorkspacePolicy.Rules(new[]{warming},new[]{titleRule});titlePolicy.Observe(new WorkspaceLaunchWindow[0],warmingRules,true,Now);Check(titlePolicy.Observe(new[]{warming},warmingRules,true,Now.AddSeconds(1)).Length==0,"Fallback must not steal a game before its explicit title rule settles");warming.Title="Ready";var titleMoves=titlePolicy.Observe(new[]{warming},GameWorkspacePolicy.Rules(new[]{warming},new[]{titleRule}),true,Now.AddSeconds(5));Check(titleMoves.Length==1&&titleMoves[0].Workspace=="9","Late explicit game identity must override the default");
+  var nonGame=Window(93,"GeometryDash","Utility");Check(!WorkspaceLaunchPolicy.Matches(gameRules[0],nonGame),"Game fallback must not assign non-game windows sharing an executable name");
+  Console.WriteLine("PASS: games float, route once to 6/default or an explicit workspace, preserve later manual moves and skip animation re-registration/fullscreen/minimized changes. Synthetic windows only.");
+var rule=new WorkspaceApp{id="editor",workspace="4",processPattern="^Code$"};var rules=new[]{rule};var empty=new WorkspaceLaunchWindow[0];var policy=new WorkspaceLaunchPolicy();
   Check(policy.Observe(empty,rules,true,Now).Length==0,"Startup must only seed state");
   var first=Window(1,"Code","Editor");var moves=policy.Observe(new[]{first},rules,true,Now.AddSeconds(1));Check(moves.Length==1&&moves[0].WindowId==first.Id&&moves[0].Workspace=="4","Cold first instance not routed");
   Check(policy.Observe(new[]{first},rules,true,Now.AddSeconds(2)).Length==0,"Existing window routed twice");

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -28,14 +28,21 @@ sealed class WorkspaceLaunchRouter:IDisposable {
  }}
  async Task Sample(ClientWebSocket socket,WorkspaceLaunchPolicy policy){
   var response=await Request(socket,"query windows").ConfigureAwait(false);var data=(Dictionary<string,object>)response["data"];
-  var windows=new List<WorkspaceLaunchWindow>();foreach(Dictionary<string,object> item in (IEnumerable)data["windows"]){long handle=Convert.ToInt64(item["handle"]);if(GameWindows.IsGame(new IntPtr(handle))){Guid gameId;if(Guid.TryParse(Convert.ToString(item["id"]),out gameId)){await Request(socket,"command --id "+gameId+" ignore").ConfigureAwait(false);WallpaperSwitcher.Log("game excluded from GlazeWM: "+Convert.ToString(item["processName"]));}continue;}windows.Add(new WorkspaceLaunchWindow{Id=Convert.ToString(item["id"]),Handle=handle,Process=Convert.ToString(item["processName"]),Title=Convert.ToString(item["title"]),AppId=AppShortcuts.WindowIdentity(new IntPtr(handle)),StartedUtc=Started(new IntPtr(handle))});}
-  foreach(var move in policy.Observe(windows.ToArray(),AppCatalog.Rules(),WorkspaceConfig.RoutingEnabled(),DateTime.UtcNow)){
+  var windows=new List<WorkspaceLaunchWindow>();foreach(Dictionary<string,object> item in (IEnumerable)data["windows"]){
+   long handle=Convert.ToInt64(item["handle"]);bool game=GameWindows.IsGame(new IntPtr(handle));
+   if(game){object raw;var state=item.TryGetValue("state",out raw)?raw as Dictionary<string,object>:null;Guid gameId;
+    if(state!=null&&GameWorkspacePolicy.ShouldFloat(Convert.ToString(state["type"]))&&Guid.TryParse(Convert.ToString(item["id"]),out gameId))await Request(socket,"command --id "+gameId+" "+GameWorkspacePolicy.FloatingCommand).ConfigureAwait(false);
+   }
+   windows.Add(new WorkspaceLaunchWindow{Id=Convert.ToString(item["id"]),Handle=handle,Process=Convert.ToString(item["processName"]),Title=Convert.ToString(item["title"]),AppId=AppShortcuts.WindowIdentity(new IntPtr(handle)),StartedUtc=Started(new IntPtr(handle)),IsGame=game});
+  }
+  var routingRules=GameWorkspacePolicy.Rules(windows.ToArray(),AppCatalog.Rules());
+  foreach(var move in policy.Observe(windows.ToArray(),routingRules,WorkspaceConfig.RoutingEnabled(),DateTime.UtcNow)){
    // Revalidate immediately before moving: a second instance may have appeared
    // while the first snapshot was being read. Never act on a reused window ID.
    var latest=await Request(socket,"query windows").ConfigureAwait(false);var peers=((IEnumerable)((Dictionary<string,object>)latest["data"])["windows"]).Cast<Dictionary<string,object>>().ToArray();
    var target=peers.FirstOrDefault(w=>Convert.ToString(w["id"])==move.WindowId);if(target==null)continue;
-   var rule=AppCatalog.Rules().FirstOrDefault(r=>WorkspaceLaunchPolicy.RuleKey(r)==move.RuleStamp&&WorkspaceLaunchPolicy.Matches(r,new WorkspaceLaunchWindow{Process=Convert.ToString(target["processName"]),Title=Convert.ToString(target["title"]),AppId=AppShortcuts.WindowIdentity(new IntPtr(Convert.ToInt64(target["handle"])))}));if(rule==null)continue;
-   if(peers.Any(w=>Convert.ToString(w["id"])!=move.WindowId&&!move.LaunchPeers.Contains(Convert.ToString(w["id"]))&&WorkspaceLaunchPolicy.Matches(rule,new WorkspaceLaunchWindow{Process=Convert.ToString(w["processName"]),Title=Convert.ToString(w["title"]),AppId=AppShortcuts.WindowIdentity(new IntPtr(Convert.ToInt64(w["handle"])))})))continue;
+   var rule=GameWorkspacePolicy.Rules(windows.ToArray(),AppCatalog.Rules()).FirstOrDefault(r=>WorkspaceLaunchPolicy.RuleKey(r)==move.RuleStamp&&WorkspaceLaunchPolicy.Matches(r,new WorkspaceLaunchWindow{Process=Convert.ToString(target["processName"]),Title=Convert.ToString(target["title"]),AppId=AppShortcuts.WindowIdentity(new IntPtr(Convert.ToInt64(target["handle"]))),IsGame=GameWindows.IsGame(new IntPtr(Convert.ToInt64(target["handle"])))}));if(rule==null)continue;
+   if(peers.Any(w=>Convert.ToString(w["id"])!=move.WindowId&&!move.LaunchPeers.Contains(Convert.ToString(w["id"]))&&WorkspaceLaunchPolicy.Matches(rule,new WorkspaceLaunchWindow{Process=Convert.ToString(w["processName"]),Title=Convert.ToString(w["title"]),AppId=AppShortcuts.WindowIdentity(new IntPtr(Convert.ToInt64(w["handle"]))),IsGame=GameWindows.IsGame(new IntPtr(Convert.ToInt64(w["handle"])))})))continue;
    if(WorkspaceConfig.RoutingEnabled()){await Request(socket,"command --id "+move.WindowId+" move --workspace "+move.Workspace).ConfigureAwait(false);if(move.Follow)await Request(socket,"command focus --container-id "+move.WindowId).ConfigureAwait(false);WallpaperSwitcher.Log("workspace launch routed: "+Convert.ToString(target["processName"])+" window "+move.WindowId+" -> "+move.Workspace);}
   }
  }

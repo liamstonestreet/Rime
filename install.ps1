@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Builds and installs the rime Zebar bar and its helpers for GlazeWM, in one step.
 
@@ -311,29 +311,10 @@ if ($SkipGlazeConfig) { Step 'Skipping GlazeWM config (-SkipGlazeConfig)' } else
     foreach ($name in 'RimeSpotlight', 'RimeWorkspaceIndicator', 'RimeControlCenter') { if ($items -notmatch "taskkill /IM $name\.exe") { $extra += "'shell-exec taskkill /IM $name.exe /F'" } }
     if ($extra.Count) { $config = $config.Insert($shutdown.Groups[2].Index, (($extra -join ', ') + $(if ($items.Trim()) { ', ' } else { '' }))); $added += 'shutdown commands' }
   } else { Warn 'shutdown_commands not found as a [..] list; add the helper stop commands from the README by hand.' }
-  # Keep game exclusions independent of the optional workspace-assignment toggle.
-  if (-not $config.Contains('# BEGIN RIME GAME IGNORE RULES')) {
-    $rules = [regex]::Match($config, '(?m)^window_rules:\s*\r?\n')
-    if ($rules.Success) {
-      $nl = if ($config.Contains("`r`n")) { "`r`n" } else { "`n" }
-      $gameRules = (Get-Content (Join-Path $repo 'resources\game-window-rules.yaml') -Raw).TrimEnd().Replace("`r`n", "`n").Replace("`n", $nl) + $nl
-      $config = $config.Insert($rules.Index + $rules.Length, $gameRules); $added += 'game ignore rules'
-    }
-  }
-  # Upgrade our original game block without replacing user-added game exclusions.
-  $gameBlock=[regex]::Match($config,'(?s)# BEGIN RIME GAME IGNORE RULES.*?# END RIME GAME IGNORE RULES')
-  if ($gameBlock.Success -and $gameBlock.Value -notmatch 'Overwatch') {
-    $updatedBlock=$gameBlock.Value.Replace('^(VALORANT|VALORANT-Win64-Shipping)$','^(Overwatch|VALORANT|VALORANT-Win64-Shipping)$')
-    $config=$config.Remove($gameBlock.Index,$gameBlock.Length).Insert($gameBlock.Index,$updatedBlock)
-  }
-  # Upgrade existing installs too; preserve all other user/game rules.
-  if ($config -notmatch '# Minecraft Java \(including Prism instances\) and Bedrock\.') {
-    $minecraftSource = Get-Content (Join-Path $repo 'resources\game-window-rules.yaml') -Raw
-    $minecraft = [regex]::Match($minecraftSource, '(?s)  # Minecraft Java.*?(?=  # END RIME GAME IGNORE RULES)').Value
-    $nl = if ($config.Contains("`r`n")) { "`r`n" } else { "`n" }
-    $minecraft = $minecraft.TrimEnd().Replace("`r`n", "`n").Replace("`n", $nl) + $nl
-    $config = $config.Replace('  # END RIME GAME IGNORE RULES', $minecraft + '  # END RIME GAME IGNORE RULES')
-  }
+  # Replace only Rime's owned game block; leave user-added exceptions intact.
+  . (Join-Path $repo 'scripts\game-rules.ps1')
+  $gameConfig=Set-RimeGameWindowRules $config (Get-Content (Join-Path $repo 'resources\game-window-rules.yaml') -Raw)
+  if($gameConfig -ne $config){$config=$gameConfig;$added+='floating game workspace rules'}
   # Capture overlays position themselves and must never be tiled or styled by GlazeWM.
   if ($config -notmatch "window_process:\s*\{\s*equals:\s*'Lightshot'\s*\}") {
     $rules = [regex]::Match($config, '(?m)^window_rules:\s*\r?\n')

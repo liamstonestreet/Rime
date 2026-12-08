@@ -1,14 +1,14 @@
-  # BEGIN RIME GAME IGNORE RULES
-  # Games manage their own window/fullscreen state. Add game executables here.
-  - commands: ['ignore']
+  # BEGIN RIME GAME FLOAT RULES
+  # Games retain workspace ownership without tiling; preserve their own position.
+  - commands: ['set-floating --centered=false --shown-on-top=false']
     match:
       - window_process: { regex: '(?i)^(Overwatch|VALORANT|VALORANT-Win64-Shipping)$' }
   # Minecraft Java (including Prism instances) and Bedrock.
-  - commands: ['ignore']
+  - commands: ['set-floating --centered=false --shown-on-top=false']
     match:
       - window_process: { regex: '(?i)^javaw?$' }
         window_class: { regex: '^(GLFW30|LWJGL)$' }
       - window_process: { regex: '(?i)^javaw?$' }
         window_title: { regex: '(?i)minecraft' }
       - window_process: { equals: 'Minecraft.Windows' }
-  # END RIME GAME IGNORE RULES
+  # END RIME GAME FLOAT RULES

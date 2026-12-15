@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
   Builds and installs the rime Zebar bar and its helpers for GlazeWM, in one step.
 
@@ -135,7 +135,7 @@ Step 'Building the bar'
 Push-Location $repo
 try {
   if (-not (Test-Path 'node_modules')) { Note 'npm ci'; Invoke-Native 'npm ci failed' { npm.cmd ci --no-audit --no-fund } }
-  Invoke-Native 'Bar build failed' { npm.cmd run build:glazewm --silent }
+  Invoke-Native 'Bar build failed' { npm.cmd run build:glazewm --silent -- --configLoader runner }
 } finally { Pop-Location }
 
 Step 'Building the helpers'
@@ -221,6 +221,7 @@ $settings = @{
   'launch-apps.json' = 'spotlight\launch-apps.json'; 'focus-mode.json' = 'control-center\focus-mode.json'
   'wallpapers.json' = 'wallpapers.json'
   'indicator-keys.json' = 'indicator-keys.json'
+  'spotlight-settings.json' = 'spotlight\default-settings.json'
 }
 foreach ($entry in $settings.GetEnumerator()) {
   $dest = Join-Path $PackDir $entry.Key
@@ -271,6 +272,11 @@ $escape = { param($text) -join ([string]$text).ToCharArray().ForEach({ if ('\^$.
 $scriptArgs = '^(?i)' + (& $escape '-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File ')
 $pack = Get-Content (Join-Path $repo 'zpack.json') -Raw | ConvertFrom-Json
 $widget = $pack.widgets | Where-Object name -eq 'glazewm'
+$guiScale=100
+try{$savedAppearance=Get-Content (Join-Path $PackDir 'bar-appearance.json') -Raw|ConvertFrom-Json;if($savedAppearance.guiScale -is [ValueType]){$guiScale=[Math]::Round([Math]::Max(75,[Math]::Min(125,[int]$savedAppearance.guiScale))/5,[MidpointRounding]::AwayFromZero)*5}}catch{}
+$barHeight=[Math]::Round(50*$guiScale/100,[MidpointRounding]::AwayFromZero)
+foreach($preset in $widget.presets){if($preset.name -eq 'default'){$preset.height="$($barHeight)px"}}
+
 $widget.privileges.shellCommands = @(
   [pscustomobject]@{ program = 'ipconfig.exe'; argsRegex = '^$' },
   [pscustomobject]@{ program = 'powershell.exe'; argsRegex = $scriptArgs + (& $escape (Join-Path $PackDir 'open-player.ps1')) + ' -Player (spotify|helium)$' }
@@ -334,8 +340,12 @@ if ($SkipGlazeConfig) { Step 'Skipping GlazeWM config (-SkipGlazeConfig)' } else
       $config = $config.Insert($rules.Index + $rules.Length, $block); $added += 'ignore rule'
     } else { Warn 'window_rules: not found; add the ignore rule from the README by hand.' }
   }
+  $spotlightEnabled = $true
+  $spotlightSettings = Join-Path $PackDir 'spotlight-settings.json'
+  if(Test-Path $spotlightSettings){try{$savedSpotlight=Get-Content $spotlightSettings -Raw|ConvertFrom-Json;if($savedSpotlight.shortcutEnabled -is [bool]){$spotlightEnabled=$savedSpotlight.shortcutEnabled}}catch{}}
+  if(-not $spotlightEnabled){$config=[regex]::Replace($config,'(?im)^(?:  # (?:rime floating Spotlight \(install\.ps1\)|(?:Nord|Rime) Spotlight floating search)\r?\n)?  - commands: \[''[^\r\n]*RimeSpotlight\.exe[^\r\n]*''\]\r?\n    bindings: \[''(?:ctrl|control)\+space''\][ \t]*(?:\r?\n|$)','')}
   # Ctrl+Space opens floating Spotlight, unless that shortcut is already taken.
-  if ($config -notmatch 'RimeSpotlight\.exe"?''\]\s*\r?\n\s*bindings') {
+  if ($spotlightEnabled -and $config -notmatch 'RimeSpotlight\.exe"?''\]\s*\r?\n\s*bindings') {
     if ($config -match "(?i)'(ctrl|control)\+space'") { Warn 'Ctrl+Space is already bound; not adding the Spotlight shortcut.' }
     else {
       $keys = [regex]::Match($config, '(?m)^keybindings:\s*\r?\n')

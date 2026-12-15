@@ -70,7 +70,7 @@ sealed class WallpaperPicker : Window {
  internal WallpaperPicker(IWallpaperLibrary library){this.library=library;LoadThumbnail=Thumbnail;
   Title="Rime Wallpapers";WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;AllowsTransparency=true;Background=Brushes.Transparent;
   Topmost=true;ShowInTaskbar=false;ShowActivated=false;Focusable=false;SizeToContent=SizeToContent.WidthAndHeight;Opacity=0;
-  UseLayoutRounding=true;SnapsToDevicePixels=true;TextOptions.SetTextFormattingMode(this,TextFormattingMode.Display);TextOptions.SetTextRenderingMode(this,TextRenderingMode.Grayscale);TextOptions.SetTextHintingMode(this,TextHintingMode.Fixed);
+  UseLayoutRounding=true;SnapsToDevicePixels=true;RiceFont.SmoothText(this);
   FontFamily=RiceFont.Current;Foreground=B("Text");ControlCenterTheme.Current.Install(Resources);
   count.Foreground=B("Muted");
   var viewport=classicViewport=new Canvas{Width=ViewWidth,Height=CardHeight+8,ClipToBounds=true};

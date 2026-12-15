@@ -1,7 +1,7 @@
-﻿import fs from 'node:fs';
+import fs from 'node:fs';
 import {createRequire} from 'node:module';
 import assert from 'node:assert/strict';
-const require=createRequire(import.meta.url);let playwright;try{playwright=require('playwright');}catch{playwright=require('C:/Users/liams/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');}
+const require=createRequire(import.meta.url);let playwright;try{playwright=require('playwright');}catch{if(!process.env.RIME_PLAYWRIGHT_MODULE)throw new Error('Install playwright or set RIME_PLAYWRIGHT_MODULE for browser checks.');playwright=require(process.env.RIME_PLAYWRIGHT_MODULE);}
 const css=fs.readFileSync(new URL('../src/frost-bar.css',import.meta.url),'utf8');
 const browser=await playwright.chromium.launch({headless:true,channel:'msedge'});
 try{const page=await browser.newPage({viewport:{width:1200,height:60}});

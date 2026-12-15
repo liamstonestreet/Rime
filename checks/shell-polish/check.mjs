@@ -9,13 +9,20 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 const require=createRequire(import.meta.url);
 let playwright;
-try{playwright=require('playwright');}catch{playwright=require('C:/Users/liams/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');}
+try{playwright=require('playwright');}catch{if(!process.env.RIME_PLAYWRIGHT_MODULE)throw new Error('Install playwright or set RIME_PLAYWRIGHT_MODULE for browser checks.');playwright=require(process.env.RIME_PLAYWRIGHT_MODULE);}
 const directory=path.dirname(fileURLToPath(import.meta.url)),root=path.resolve(directory,'../..'),output=path.join(root,'dist/shell-polish-check');
 await build({configFile:false,root,base:'./',plugins:[solid()],resolve:{alias:{zebar:path.join(directory,'zebar.ts')}},css:{postcss:{plugins:[tailwind,autoprefixer]}},build:{outDir:output,target:'esnext',rollupOptions:{input:path.join(directory,'index.html')}}});
 const browser=await playwright.chromium.launch({headless:true,channel:'msedge'});
+async function checkQuickSpacing(page){
+ const geometry=await page.locator('.rime-layout-right [data-widget="quickActions"]').evaluate(el=>{
+  const next=[...el.parentElement.children].slice([...el.parentElement.children].indexOf(el)+1).find(node=>node.getBoundingClientRect().width>0);
+  return {right:el.getBoundingClientRect().right,next:next?.getBoundingClientRect().left,gap:parseFloat(getComputedStyle(el.parentElement).columnGap)};
+ });
+ assert(geometry.next!==undefined&&Math.abs(geometry.next-geometry.right-geometry.gap)<1,'Quick actions must follow the same configured row gap as other widgets');
+}
 try{
- for(const [width,scale] of (process.argv.includes('--layout-only')?[[1280,1],[1920,1],[2560,1.25],[3840,1.5]]:[[1920,1],[2560,1.25]])){
-  const page=await browser.newPage({viewport:{width,height:50},deviceScaleFactor:scale});const errors=[];
+ for(const [width,scale] of (process.argv.includes('--hover-only')?[[1920,1.25]]:process.argv.includes('--height-only')?[[800,1],[1920,1.25],[2560,2]]:process.argv.includes('--scale-only')?[[800,1],[1280,1.25],[1920,1],[2560,1.5],[3840,2]]:process.argv.includes('--layout-only')?[[1280,1],[1920,1],[2560,1.25],[3840,1.5]]:[[1920,1],[2560,1.25]])){
+  const page=await browser.newPage({viewport:{width,height:50},deviceScaleFactor:scale});const errors=[];page.setDefaultTimeout(5000);
   await page.clock.install();
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',route=>{const url=new URL(route.request().url());if(url.hostname!=='shell.local')return route.fulfill({body:'',contentType:'text/css'});const file=path.join(output,decodeURIComponent(url.pathname));return route.fulfill({body:fs.readFileSync(file),contentType:file.endsWith('.html')?'text/html':file.endsWith('.css')?'text/css':'text/javascript'});});
@@ -35,6 +42,56 @@ try{
   });
   await page.goto('http://shell.local/checks/shell-polish/index.html');await page.locator('.rime-workspace-button').first().waitFor();
   await page.waitForFunction(()=>window.centerSockets.length&&window.bridgeMessages.includes('subscribe'));
+  if(process.argv.includes('--spacing-only')){
+   await page.evaluate(()=>window.centerSockets[0].emit({quickActions:true,spotify:true,helium:true,layout:{left:['workspaces','search','tray'],right:['quickActions','spotify','helium','memory','cpu','rules','power']}}));
+   await page.clock.runFor(500);await checkQuickSpacing(page);
+   console.log(`PASS: ${width}px/${scale}: quick actions use configured row spacing, without implicit centering.`);await page.close();continue;
+  }
+  if(process.argv.includes('--hover-only')){
+   await page.mouse.move(1,49);await page.clock.runFor(3000);
+   await page.evaluate(()=>{window.centerSockets[0].readyState=0;window.bridgeMessages=[];});
+   await page.locator('.rime-clock-button').hover();
+   assert.equal(await page.evaluate(()=>window.bridgeMessages.filter(m=>m.startsWith('center-hover:')).length),0,'Offline hover must wait for connection');
+   await page.evaluate(()=>{const socket=window.centerSockets[0];socket.readyState=1;socket.onopen({});});
+   assert(await page.evaluate(()=>window.bridgeMessages.some(m=>m.startsWith('center-hover:'))),'Reconnect must replay hover without moving cursor');
+   await page.evaluate(()=>window.bridgeMessages=[]);await page.clock.runFor(2800);
+   assert((await page.evaluate(()=>window.bridgeMessages.filter(m=>m.startsWith('center-hover:')).length))>=3,'Missed entry must retry during helper startup');
+   await page.mouse.move(1,49);await page.evaluate(()=>window.bridgeMessages=[]);await page.clock.runFor(4000);
+   await page.evaluate(()=>{const socket=window.centerSockets[0];socket.onopen({});});
+   assert.equal(await page.evaluate(()=>window.bridgeMessages.filter(m=>m.startsWith('center-hover:')).length),0,'Leaving clock must cancel pending hover and retries');
+   assert.deepEqual(errors,[]);console.log('PASS: disconnected clock hover replays on connection, startup retries while stationary, leaving cancels stale requests.');await page.close();continue;
+  }
+  if(process.argv.includes('--height-only')){
+   await page.evaluate(()=>{window.heightCalls=[];window.__TAURI_INTERNALS__={invoke:async(command,args)=>{window.heightCalls.push({command,args});throw Error('Browser must not relaunch or resize native bars');}};});
+   for(const guiScale of [75,100,105,125,100]){
+    const height=Math.round(50*guiScale/100);await page.setViewportSize({width,height});
+    await page.evaluate(({height,guiScale})=>window.centerSockets[0].emit({appearance:{barHeight:96,guiScale,transparency:15,wallpaperColors:false,radius:75,frame:14,motion:100,bars:[{x:0,y:0,width:innerWidth*devicePixelRatio,height:50*devicePixelRatio}]}}),{height,guiScale});await page.clock.runFor(50);
+    const geometry=await page.evaluate(()=>({bar:document.querySelector('.rime-frost-bar').getBoundingClientRect().toJSON(),slots:[...document.querySelectorAll('.rime-layout-slot')].map(e=>e.getBoundingClientRect().toJSON()),edge:parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--edge-snap'))}));
+    assert(Math.abs(geometry.bar.height-height)<.5);for(const box of geometry.slots)assert(box.top>=-.6&&box.bottom<=height+.6,`Clipping at ${width}/${height}/${guiScale}`);assert(geometry.edge<1,'Stale native bounds must not pull the bottom edge to the original height');
+    await page.mouse.move(1,height-1);await page.locator('.rime-clock-button').hover();const anchor=await page.evaluate(()=>window.bridgeMessages.filter(m=>m.startsWith('center-hover:')).at(-1)?.slice(13).split(' '));assert(anchor&&Number(anchor[7])===Math.floor(height*scale),'CC hover must report the drawable bottom at the current scale');
+   }
+   assert.deepEqual(await page.evaluate(()=>window.heightCalls),[],'Native reservation/resize belongs to one backend owner, never WebView relaunch');assert.deepEqual(errors,[]);console.log(`PASS: ${width}px/${scale} DPI: unified GUI/height grow/shrink, fractional-DPI hover edge, no clipping, ignored legacy height, and zero browser relaunch/resize calls.`);await page.close();continue;
+  }
+  if(process.argv.includes('--scale-only')){
+   await page.evaluate(()=>window.centerSockets[0].emit({volume:true,layout:{left:['notifications','workspaces','search'],center:['clock'],right:['tasks','quickActions','volume','spotify','helium','memory','cpu','power']}}));
+   for(let gui=75;gui<=125;gui+=5){
+    await page.evaluate(gui=>window.centerSockets[0].emit({appearance:{guiScale:gui,transparency:15,wallpaperColors:false,radius:75,frame:14,motion:100}}),gui);await page.clock.runFor(150);
+    const geometry=await page.evaluate(()=>{
+     const rect=el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};};
+     return {bar:rect(document.querySelector('.rime-frost-bar')),content:rect(document.querySelector('.rime-scaled-content')),regions:[...document.querySelectorAll('.rime-row-region')].map(rect),slots:[...document.querySelectorAll('.rime-layout-slot')].map(rect),target:rect(document.querySelector('.rime-notification-bell')),clock:rect(document.querySelector('.rime-clock-button'))};
+    });
+    assert(Math.abs(geometry.bar.height-50)<.1&&Math.abs(geometry.content.width-width)<1,JSON.stringify({width,gui,geometry}));
+    assert(Math.abs(geometry.target.width-30*gui/100)<1,`Every click target must scale: ${width}/${gui}: ${geometry.target.width}`);
+    for(const r of geometry.slots)assert(r.top>=-.7&&r.bottom<=50.7,`Vertical clip at ${width}/${gui}: ${JSON.stringify(r)}`);
+    for(let i=1;i<geometry.regions.length;i++)assert(geometry.regions[i-1].right<=geometry.regions[i].left+1,`Regions overlap at ${width}/${gui}`);
+    await page.locator('.rime-notification-bell').click();assert(await page.evaluate(()=>window.bridgeMessages.some(m=>m.startsWith('notifications-open:'))),'Scaled bell click must work');
+    await page.locator('.rime-clock-button').hover();
+    const bounds=await page.evaluate(()=>window.bridgeMessages.filter(m=>m.startsWith('center-hover:')).at(-1)?.slice(13).split(' '));const clock=await page.locator('.rime-clock-button').boundingBox();
+    assert(bounds&&Math.abs(Number(bounds[4])-Math.round(clock.x*scale))<=1,'Scaled CC hover anchor must use physical screen coordinates');
+   }
+   if(width===1280)await page.screenshot({path:path.join(output,'gui-scale-125.png')});
+   assert.deepEqual(errors,[]);console.log(`PASS: ${width}px/${scale} DPI: all eleven GUI scales, fixed dock, scaled hit targets, no overlap/clipping, bell click and CC hover anchors.`);await page.close();continue;
+  }
   // Widget visibility uses notifications:boolean; badge packets use notifications:object.
   // Applying a full saved layout must not get swallowed by the badge handler.
   const beforeLayout=await page.evaluate(()=>JSON.parse(localStorage.getItem('rime-display-widgets')));
@@ -93,6 +150,7 @@ try{
   if(process.argv.includes('--layout-only')){await page.close();continue;}
   await page.evaluate(value=>window.centerSockets[0].emit(value),beforeLayout??{volume:true});
   assert(await page.evaluate(()=>Math.abs(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--edge-snap'))-(innerHeight-Math.floor(innerHeight*devicePixelRatio)/devicePixelRatio))<.001),'Bar edge must use the physical bar bounds at this scale');
+  if(process.argv.includes('--zoom-taskbar')){await page.evaluate(()=>window.centerSockets[0].emit({appearance:{guiScale:125,transparency:15,wallpaperColors:false,radius:75,frame:14,motion:100}}));await page.clock.runFor(100);}
   const appGroup=page.locator('.rime-task-icons.has-apps');await appGroup.waitFor();assert.equal(await appGroup.evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)','Taskbar must not paint an intrinsic group background');
   await appGroup.locator('button').first().click({button:'right'});
   let taskMenu=await page.evaluate(()=>JSON.parse(window.bridgeMessages.filter(m=>m.startsWith('task-context:')).at(-1).slice(13)));
@@ -102,7 +160,10 @@ try{
   taskMenu=await page.evaluate(()=>JSON.parse(window.bridgeMessages.filter(m=>m.startsWith('task-context:')).at(-1).slice(13)));
   assert.equal(taskMenu.pinId,'closed-test');assert.equal(taskMenu.workspace,'1');assert.equal(taskMenu.handle,0);
   const runningTask=appGroup.locator('[data-order-key="app:discord:0"]'),closedTask=appGroup.locator('[data-order-key="pin:closed-test"]');
+  await page.clock.runFor(350);await page.evaluate(()=>document.getAnimations().forEach(a=>{try{a.finish();}catch{}}));
+  await appGroup.scrollIntoViewIfNeeded();
   const runningBox=await runningTask.boundingBox(),closedBox=await closedTask.boundingBox();
+
   const focusBefore=await page.evaluate(()=>window.bridgeMessages.filter(m=>m.startsWith('task-toggle:')).length);
   await page.mouse.move(runningBox.x+runningBox.width/2,runningBox.y+runningBox.height/2);await page.mouse.down();await page.mouse.move(closedBox.x+2,closedBox.y+closedBox.height/2,{steps:8});await page.mouse.up();
   assert.equal(await page.evaluate(()=>window.bridgeMessages.filter(m=>m.startsWith('task-toggle:')).length),focusBefore,'Dragging must not focus the app');  const savedOrder=await page.evaluate(()=>JSON.parse(window.bridgeMessages.filter(m=>m.startsWith('task-order:')).at(-1).slice(11)));
@@ -154,7 +215,11 @@ try{
   await page.getByRole('button',{name:'Unmute',exact:true}).waitFor();assert.equal(await page.locator('.rime-volume span').textContent(),'42');
   await page.getByRole('button',{name:'Unmute',exact:true}).click();assert(await page.evaluate(()=>window.bridgeMessages.includes('audio-mute:0')));
   // Appearance changes must leave the separate font stylesheet intact.
-  const surfaceColors=()=>page.locator('.rime-search-button,.rime-task-icons.has-apps').evaluateAll(els=>els.map(el=>getComputedStyle(el).backgroundColor));
+  // Explicit surfaces belong to layout slots, not intrinsic search/task fills.
+  const surfaceSlots=page.locator('[data-widget="search"],[data-widget="tasks"]');
+  const surfaceClasses=await surfaceSlots.evaluateAll(els=>els.map(el=>el.className));
+  await surfaceSlots.evaluateAll(els=>els.forEach(el=>{el.classList.add('has-clear-background');el.classList.remove('background-on-hover');}));
+  const surfaceColors=()=>surfaceSlots.evaluateAll(els=>els.map(el=>getComputedStyle(el).backgroundColor));
   await page.mouse.move(0,0);
   const originalSurfaces=await surfaceColors();
   await page.evaluate(()=>window.centerSockets[0].emit({appearance:{transparency:15,surfaceContrast:30,wallpaperColors:false,radius:75,frame:14,motion:100,edgeStyle:'flat'}}));
@@ -168,18 +233,20 @@ try{
   let sharedHover;
   for(let i=0;i<await hoverWidgets.count();i++){
    const widget=hoverWidgets.nth(i);await widget.hover({force:true});
-   const color=await widget.evaluate(el=>getComputedStyle(el).backgroundColor);
-   sharedHover??=color;assert.equal(color,sharedHover,'Every widget must share the same contrast-aware hover fill: '+await widget.getAttribute('class'));
+   const color=await widget.evaluate(el=>{const slot=el.closest('.has-clear-background');if(slot&&!slot.classList.contains('background-on-hover'))return null;return getComputedStyle(slot??el).backgroundColor;});
+   // Transparent inner controls are intentional when the row/slot owns the fill.
+   if(color&&color!=='rgba(0, 0, 0, 0)'){sharedHover??=color;assert.equal(color,sharedHover,'Hover surfaces must share the contrast-aware fill: '+await widget.getAttribute('class'));}
   }
   await page.mouse.move(0,0);await page.clock.runFor(500);
   await page.evaluate(()=>window.centerSockets[0].emit({appearance:{transparency:30,wallpaperColors:false,radius:75,frame:14,motion:100,edgeStyle:'flat'}}));
   await page.clock.runFor(500);assert.deepEqual(await surfaceColors(),originalSurfaces,'Missing/zero contrast restores original fills');
+  await surfaceSlots.evaluateAll((els,classes)=>els.forEach((el,i)=>el.className=classes[i]),surfaceClasses);
   await hoverCheckStyle.evaluate(el=>el.remove());
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--rice-font').trim()),'"Segoe\\ UI", sans-serif');
   const search=page.getByRole('textbox',{name:'Search apps',exact:true});await search.fill('/cal');await page.clock.runFor(30);await search.press('Tab');await page.waitForFunction(()=>document.querySelector('input[aria-label="Search apps"]').value==='/calc ');
-  await page.evaluate(()=>window.searchSockets[0].emit({ok:true,id:0,action:'complete',query:'/stale '}));assert.equal(await search.inputValue(),'/calc ','Old responses must not overwrite the current query');
-  await page.evaluate(()=>window.searchSockets[0].emit({completion:true,source:'0_0',query:'/files '}));await page.waitForFunction(()=>document.querySelector('input[aria-label="Search apps"]').value==='/files ');
-  await page.evaluate(()=>window.searchSockets[0].emit({completion:true,source:'another-monitor',query:'/wrong '}));assert.equal(await search.inputValue(),'/files ','Completion should affect its originating monitor only');
+  await page.evaluate(()=>window.searchSockets.at(-1).emit({ok:true,id:0,action:'complete',query:'/stale '}));assert.equal(await search.inputValue(),'/calc ','Old responses must not overwrite the current query');
+  await page.evaluate(()=>window.searchSockets.at(-1).emit({completion:true,source:'0_0',query:'/files '}));await page.waitForFunction(()=>document.querySelector('input[aria-label="Search apps"]').value==='/files ');
+  await page.evaluate(()=>window.searchSockets.at(-1).emit({completion:true,source:'another-monitor',query:'/wrong '}));assert.equal(await search.inputValue(),'/files ','Completion should affect its originating monitor only');
   await search.fill('sqrt(144)');await search.press('Control+Enter');assert.equal(await page.evaluate(()=>window.searchMessages.at(-1).action),'web');
   await search.press('Escape');
   for(const widget of await page.locator('.rime-status').all()){
@@ -239,7 +306,7 @@ try{
   await page.clock.runFor(500);
   const quickBox=await actions.boundingBox(),clockBox=await clock.boundingBox(),powerBox=await page.getByRole('button',{name:'Open power menu',exact:true}).boundingBox(),playerBox=await page.locator('.rime-player').first().boundingBox();
   assert(quickBox.x>=clockBox.x+clockBox.width&&quickBox.x+quickBox.width<=playerBox.x,'Quick actions must use the gap between CC and media widgets');
-  assert(Math.abs((quickBox.x+quickBox.width/2)-(clockBox.x+clockBox.width+playerBox.x)/2)<1,'Quick actions must be centered precisely between CC and the first right widget');
+  await checkQuickSpacing(page);
   assert(powerBox.x+powerBox.width<=width,'The added actions must not push Power off-screen in the current layout');
   await page.screenshot({path:path.join(directory,`bar-actions-${width}-${scale}.png`)});
   console.log(`PASS: ${width}px at ${scale*100}%: initial push, live audio/mute, clock pin, separate font, reconnect, idle/full media widths, wayfinder icon, gentle Focus countdown/goal/ready state and routing, no repeated status requests or runtime errors.`);

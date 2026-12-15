@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -9,7 +9,19 @@ static class SpotlightChecks {
  static void Check(bool value,string message){if(!value)throw new Exception(message);}
  static void Number(string text,double expected){Check(Math.Abs(SpotlightCalculator.Evaluate(text)-expected)<Math.Max(1,Math.Abs(expected))*1e-10,"Calculator failed: "+text);}
  static void Invalid(string text){try{SpotlightCalculator.Evaluate(text);}catch(FormatException){return;}throw new Exception("Invalid calculation accepted: "+text);}
- public static void Run(){AppShortcutsChecks.Run();WorkspaceBatchChecks.Run();
+ static void SettingsChecks(){
+  var serializer=new System.Web.Script.Serialization.JavaScriptSerializer();Check(!serializer.Deserialize<SpotlightSettings>(serializer.Serialize(new SpotlightSettings{shortcutEnabled=false})).shortcutEnabled,"Disabled shortcut must persist through JSON round-trip");
+  foreach(var nl in new[]{"\n","\r\n"})foreach(var comment in new[]{"  # Nord Spotlight floating search"+nl,"  # Rime Spotlight floating search"+nl,""}){
+   string baseConfig="keybindings:"+nl+"  - commands: ['custom']"+nl+"    bindings: ['alt+x']"+nl;
+   string legacy=baseConfig+comment+"  - commands: ['shell-exec C:\\Users\\test\\.glzr\\zebar\\rime\\RimeSpotlight.exe']"+nl+"    bindings: ['ctrl+space']"+nl;
+   Check(SpotlightSettings.Binding(legacy,false,"unused")==baseConfig,"Disabling must remove legacy/commentless Spotlight shortcut without altering other bindings");
+   Check(SpotlightSettings.Binding(legacy,true,"unused")==legacy,"An existing legacy shortcut must not be duplicated");
+  }
+  foreach(var nl in new[]{"\n","\r\n"}){string original="keybindings:"+nl+"  - commands: ['focus --workspace 1']"+nl+"    bindings: ['alt+1']"+nl;var enabled=SpotlightSettings.Binding(original,true,@"C:\Test pack\RimeSpotlight.exe");Check(enabled.Contains("ctrl+space")&&SpotlightSettings.Binding(enabled,true,"unused")==enabled,"Shortcut enable/idempotence");Check(SpotlightSettings.Binding(enabled,false,"unused")==original,"Disabling must remove only Rime's binding");var conflict=original+"  - commands: ['custom']"+nl+"    bindings: ['ctrl+space']"+nl;bool rejected=false;try{SpotlightSettings.Binding(conflict,true,"unused");}catch(InvalidOperationException){rejected=true;}Check(rejected&&SpotlightSettings.Binding(conflict,false,"unused")==conflict,"Custom Ctrl+Space binding must survive");}
+  var old=SpotlightSettings.Current;try{SpotlightSettings.Current=new SpotlightSettings{searchApps=false,searchWindows=false,automaticFiles=false,calculator=false,webFallback=false,webEngine="duckduckgo"};var apps=new[]{new AppEntry{Name="Editor",AppID="editor"}};Check(SpotlightSearch.Quick("edit",apps,new SpotlightResult[0]).Length==0,"Disabled automatic sources still produced results");Check(SpotlightSearch.Quick("/apps edit",apps,new SpotlightResult[0]).Single().Kind=="app","Explicit app command must remain available");string term;bool folders;Check(!SpotlightSearch.FileQuery("document",out term,out folders)&&SpotlightSearch.FileQuery("/files document",out term,out folders),"Automatic file search toggle must retain explicit file commands");Check(SpotlightSearch.Web("test").Value.StartsWith("https://duckduckgo.com/"),"Configured search engine ignored");var bounded=new SpotlightSettings{width=9999,maxResults=-1};bounded.Normalize();Check(bounded.width==1000&&bounded.maxResults==5,"Spotlight dimensions/results must be bounded");}finally{SpotlightSettings.Current=old;}
+  Console.WriteLine("PASS: Spotlight shortcut enable/disable/conflict preservation, source switches with explicit commands retained, web engine and bounds. Config fixtures only.");
+ }
+ public static void Run(){SettingsChecks();AppShortcutsChecks.Run();WorkspaceBatchChecks.Run();
   Number("2+3*4",14);Number("(2+3)*4",20);Number("2^3^2",512);Number("-2^2",-4);Number("2^-2",.25);Number("20% of 150",30);Number("sqrt(144)+abs(-8)",20);Number("cos(pi)",-1);Number("2pi",2*Math.PI);Number("2(3+4)",14);Number("5!",120);Number("1e3/4",250);Number("max(2, min(5,3))",3);Number("0.1+0.2",.3);
   Invalid("1/0");Invalid("sqrt(-1)");Invalid("1e999");Invalid("9^999");Invalid("2 +");Invalid("System.Diagnostics.Process.Start(\"calc\")");Invalid("(-1)!");
   string answer;Check(SpotlightCalculator.Convert("5 km to m",out answer)&&answer=="5000 m","Length conversion");Check(SpotlightCalculator.Convert("32 f to c",out answer)&&answer=="0 c","Temperature conversion");Check(SpotlightCalculator.Convert("1 GiB to MiB",out answer)&&answer=="1024 MiB","Binary byte conversion");Check(SpotlightCalculator.Convert("2 h to min",out answer)&&answer=="120 min","Time conversion");Check(SpotlightCalculator.Format(.1+.2)=="0.3","Result formatting");

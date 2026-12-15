@@ -1,3 +1,4 @@
+import {barGuiScale} from '../../lib/gui-scale';
 import {createStore,reconcile} from 'solid-js/store';
 import {TaskWindowLedger} from '../../lib/taskbar-windows';
 import {pruneTaskIcons} from '../../lib/rice-widgets';
@@ -57,7 +58,7 @@ export default function WorkspaceTasks(){
  const beginPointer=(event:PointerEvent,key:string)=>{if(event.button!==0||!bridgeConnected())return;const workspace=glazewm()?.displayedWorkspace.name;if(!workspace)return;dragged=false;const node=event.currentTarget as HTMLButtonElement;pointer={id:event.pointerId,x:event.clientX,y:event.clientY,key,workspace,node};node.setPointerCapture(event.pointerId);};
  const inside=(x:number,y:number)=>{const box=stripElement.getBoundingClientRect();return x>=box.left&&x<=box.right&&y>=box.top-8&&y<=box.bottom+8;};
  const movePointer=(event:PointerEvent)=>{const active=pointer;if(!active||event.pointerId!==active.id)return;if(!(event.buttons&1)){endPointer(false);return;}if(!dragging()){if(Math.hypot(event.clientX-active.x,event.clientY-active.y)<5)return;dragged=true;active.node=stripElement;stripElement.setPointerCapture(active.id);setDragging(active.key);setPreview(items().map(item=>item.orderKey));}event.preventDefault();if(!inside(event.clientX,event.clientY))return;
-  const boundsForDrop=stripElement.getBoundingClientRect();const nodes=Array.from(stripElement.querySelectorAll<HTMLElement>(':scope > [data-task-key]')).map(el=>({key:el.dataset.orderKey!,center:el.offsetLeft+el.offsetWidth/2}));const keys=taskDropOrder(nodes,active.key,event.clientX-boundsForDrop.left+stripElement.scrollLeft);const current=preview();if(!current||keys.length!==current.length||keys.some((key,i)=>key!==current[i]))setPreview(keys);
+  const boundsForDrop=stripElement.getBoundingClientRect();const nodes=Array.from(stripElement.querySelectorAll<HTMLElement>(':scope > [data-task-key]')).map(el=>({key:el.dataset.orderKey!,center:el.offsetLeft+el.offsetWidth/2}));const keys=taskDropOrder(nodes,active.key,(event.clientX-boundsForDrop.left)/barGuiScale()+stripElement.scrollLeft);const current=preview();if(!current||keys.length!==current.length||keys.some((key,i)=>key!==current[i]))setPreview(keys);
   const bounds=stripElement.getBoundingClientRect();if(event.clientX>bounds.right-20)stripElement.scrollLeft+=12;else if(event.clientX<bounds.left+20)stripElement.scrollLeft-=12;
  };
  createEffect(on(()=>glazewm()?.displayedWorkspace.name,(workspace,previous)=>{if(workspace===previous)return;endPointer(false);setDragging(null);setPreview(null);}));

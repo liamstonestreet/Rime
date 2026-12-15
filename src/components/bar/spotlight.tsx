@@ -52,8 +52,8 @@ export default function Spotlight() {
   onMount(() => { connect(); window.addEventListener('rime:center-open', closeForCenter); });
   onCleanup(() => window.removeEventListener('rime:center-open', closeForCenter));
   onCleanup(() => { disposed = true; clearTimeout(timer); clearTimeout(reconnect); socket?.close(); });
-  return <div ref={pane} class="rime-search-button" onPointerDown={e=>{if(!(e.target as HTMLElement).closest("button"))focusSearch();}} title={error() || 'Search apps, files and windows · / for commands · Ctrl+Space for Spotlight'} onDblClick={event => event.stopPropagation()}>
-    <button type="button" aria-label="Open floating Spotlight" title="Floating Spotlight · Ctrl+Space"
+  return <div ref={pane} class="rime-search-button" onPointerDown={e=>{if(!(e.target as HTMLElement).closest("button"))focusSearch();}} title={error() || 'Search apps, files and windows · / for commands'} onDblClick={event => event.stopPropagation()}>
+    <button type="button" aria-label="Open floating Spotlight" title="Floating Spotlight"
       style={{ background: 'transparent', border: 'none', padding: '0', color: 'inherit', cursor: 'pointer' }} onClick={() => send('floating')}>
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="1.6" />

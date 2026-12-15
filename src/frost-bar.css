@@ -1,4 +1,13 @@
 /* Surface styling only; native window height/docking live in zpack.json. */
+.rime-frost-bar, .rime-frost-bar * {
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* Keep actual editable fields usable if a widget contains one. */
+.rime-frost-bar input, .rime-frost-bar textarea, .rime-frost-bar [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+}
 .rime-frost-bar {
   box-sizing: border-box;
   width: 100%;
@@ -340,3 +349,17 @@ html:is(.center-gap,.notification-gap) .rime-frost-bar::after {mask-image:var(--
 .rime-layout-v2 .rime-workspace-tasks {min-width:0;}
 .rime-task-empty {display:grid;place-items:center;width:30px;height:30px;flex:0 0 30px;color:var(--muted);pointer-events:auto;}
 .rime-task-empty svg {width:21px;height:21px;fill:currentColor;opacity:.7;}
+
+/* Scale the live layout, not a screenshot: text/SVGs stay sharp and hit testing
+   follows zoom. Native height follows the same GUI scale; the backdrop and frame join fill its viewport. */
+.rime-frost-bar.rime-layout-v2 {display:block;padding:0;height:100vh !important;}
+.rime-scaled-content {
+ position:absolute;left:0;top:0;box-sizing:border-box;
+ zoom:var(--gui-scale,1);width:100%;height:calc(100vh / var(--gui-scale,1));
+ display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;
+ padding:0 8px;align-items:center;
+}
+.rime-scaled-content .rime-row-region-center {max-width:calc(40vw / var(--gui-scale,1));min-width:0;}
+.rime-scaled-content .rime-row-region {overflow:hidden;}
+.rime-scaled-content .rime-row-content {white-space:nowrap;}
+.rime-scaled-content .rime-clock-button {white-space:nowrap;flex-shrink:0;}

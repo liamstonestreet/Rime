@@ -47,23 +47,38 @@ static class RiceLayout {
   case "Hidden workspaces":return "Cloak keeps windows managed but invisible; Hide uses Windows' normal hiding behavior.";
   default:return "Choose how "+text.ToLowerInvariant()+" behaves. Changes apply immediately.";
  }}
- static StackPanel LockScreenControl(){var panel=new StackPanel{Margin=new Thickness(0,14,0,0)};panel.Children.Add(new TextBlock{Text="Lock screen",FontSize=19,FontWeight=FontWeights.Medium});var toggle=Button("","RiceLockScreenSync");Action paint=()=>toggle.Content=BarAppearance.Settings.lockScreenSync?"Sync wallpaper: On":"Sync wallpaper: Off";paint();var settle=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(450)};settle.Tick+=delegate{settle.Stop();LockScreenWallpaper.Queue(WallpaperSource.Windows());};toggle.Click+=delegate{BarAppearance.Update(s=>s.lockScreenSync=!s.lockScreenSync);paint();settle.Stop();settle.Start();};panel.Children.Add(toggle);panel.Children.Add(Hint("After a wallpaper change, sets a blurred copy as your Windows lock-screen picture. Your desktop image stays sharp."));var label=new TextBlock{FontSize=12,Margin=new Thickness(0,4,0,4)};var blur=new Slider{Name="RiceLockScreenBlur",Minimum=0,Maximum=100,TickFrequency=5,IsSnapToTickEnabled=true,Value=BarAppearance.Settings.lockScreenBlur};Action show=()=>label.Text="Lock-screen blur  "+(int)blur.Value+"%";show();blur.ValueChanged+=delegate{show();BarAppearance.Update(s=>s.lockScreenBlur=(int)blur.Value);settle.Stop();settle.Start();};panel.Children.Add(label);panel.Children.Add(blur);panel.Children.Add(Hint("0% keeps the picture sharp. Higher values soften details. Changing this also updates the current lock-screen copy."));var status=Hint(LockScreenWallpaper.Status);panel.Children.Add(status);Action update=()=>status.Text=LockScreenWallpaper.Status;panel.Loaded+=delegate{LockScreenWallpaper.Changed+=update;update();};panel.Unloaded+=delegate{LockScreenWallpaper.Changed-=update;settle.Stop();};return panel;}
+ static StackPanel LockScreenControl(bool heading=true){var panel=new StackPanel{Margin=new Thickness(0,14,0,0)};if(heading)panel.Children.Add(new TextBlock{Text="Lock screen",FontSize=19,FontWeight=FontWeights.Medium});var toggle=Button("","RiceLockScreenSync");Action paint=()=>toggle.Content=BarAppearance.Settings.lockScreenSync?"Sync wallpaper: On":"Sync wallpaper: Off";paint();var settle=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(450)};settle.Tick+=delegate{settle.Stop();LockScreenWallpaper.Queue(WallpaperSource.Windows());};toggle.Click+=delegate{BarAppearance.Update(s=>s.lockScreenSync=!s.lockScreenSync);paint();settle.Stop();settle.Start();};panel.Children.Add(toggle);panel.Children.Add(Hint("After a wallpaper change, sets a blurred copy as your Windows lock-screen picture. Your desktop image stays sharp."));var label=new TextBlock{FontSize=12,Margin=new Thickness(0,4,0,4)};var blur=new Slider{Name="RiceLockScreenBlur",Minimum=0,Maximum=100,TickFrequency=5,IsSnapToTickEnabled=true,Value=BarAppearance.Settings.lockScreenBlur};Action show=()=>label.Text="Lock-screen blur  "+(int)blur.Value+"%";show();blur.ValueChanged+=delegate{show();BarAppearance.Update(s=>s.lockScreenBlur=(int)blur.Value);settle.Stop();settle.Start();};panel.Children.Add(label);panel.Children.Add(blur);panel.Children.Add(Hint("0% keeps the picture sharp. Higher values soften details. Changing this also updates the current lock-screen copy."));var status=Hint(LockScreenWallpaper.Status);panel.Children.Add(status);Action update=()=>status.Text=LockScreenWallpaper.Status;panel.Loaded+=delegate{LockScreenWallpaper.Changed+=update;update();};panel.Unloaded+=delegate{LockScreenWallpaper.Changed-=update;settle.Stop();};return panel;}
  public static Grid Pair(FrameworkElement left,FrameworkElement right){
   var rightMargin=right.Margin;left.VerticalAlignment=right.VerticalAlignment=VerticalAlignment.Top;
   var row=new Grid();row.ColumnDefinitions.Add(new ColumnDefinition());row.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(16)});row.ColumnDefinitions.Add(new ColumnDefinition());row.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});row.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});row.Children.Add(left);row.Children.Add(right);Grid.SetColumn(right,2);
   row.SizeChanged+=delegate{bool compact=row.ActualWidth<500;row.ColumnDefinitions[1].Width=new GridLength(compact?0:16);row.ColumnDefinitions[2].Width=compact?new GridLength(0):new GridLength(1,GridUnitType.Star);Grid.SetColumn(right,compact?0:2);Grid.SetRow(right,compact?1:0);right.Margin=new Thickness(rightMargin.Left,rightMargin.Top+(compact?8:0),rightMargin.Right,rightMargin.Bottom);};return row;
  }
- public static StackPanel RibbonControl(){var panel=new StackPanel{Margin=new Thickness(0,0,0,12)};var label=new TextBlock{FontSize=12,Margin=new Thickness(0,0,0,4)};var slider=new Slider{Name="AudioRibbonSensitivity",Minimum=25,Maximum=400,TickFrequency=5,IsSnapToTickEnabled=true,Value=BarAppearance.Settings.ribbonSensitivity};Action show=()=>label.Text="Ribbon sensitivity  "+(int)slider.Value+"%";show();slider.ValueChanged+=delegate{show();BarAppearance.Update(s=>s.ribbonSensitivity=(int)slider.Value);};panel.Children.Add(label);panel.Children.Add(slider);panel.Children.Add(new TextBlock{Text="Higher sensitivity makes the ribbons rise and move more with quiet audio.",FontSize=10,Foreground=B("Muted"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,0)});var heightPanel=new StackPanel();var heightLabel=new TextBlock{FontSize=12,Margin=new Thickness(0,0,0,4)};var heightSlider=new Slider{Name="AudioPlayerHeight",Minimum=75,Maximum=175,TickFrequency=5,IsSnapToTickEnabled=true,Value=BarAppearance.Settings.mediaPlayerHeight};Action showHeight=()=>heightLabel.Text="Player height  "+(int)heightSlider.Value+"%";showHeight();heightSlider.ValueChanged+=delegate{showHeight();BarAppearance.Update(s=>s.mediaPlayerHeight=(int)heightSlider.Value);};heightPanel.Children.Add(heightLabel);heightPanel.Children.Add(heightSlider);heightPanel.Children.Add(new TextBlock{Text="100% keeps the current height. Artwork and controls stay aligned.",FontSize=10,Foreground=B("Muted"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,0)});var controls=new StackPanel{Margin=new Thickness(0,0,0,12)};panel.Margin=new Thickness(0);controls.Children.Add(Pair(panel,heightPanel));return controls;}
+ public static StackPanel RibbonControl(){var panel=new StackPanel{Margin=new Thickness(0,0,0,12)};var label=new TextBlock{FontSize=12,Margin=new Thickness(0,0,0,4)};var slider=new Slider{Name="AudioRibbonSensitivity",Minimum=25,Maximum=400,TickFrequency=5,IsSnapToTickEnabled=true,Value=BarAppearance.Settings.ribbonSensitivity};Action show=()=>label.Text="Visualizer sensitivity  "+(int)slider.Value+"%";show();slider.ValueChanged+=delegate{show();BarAppearance.Update(s=>s.ribbonSensitivity=(int)slider.Value);};panel.Children.Add(label);panel.Children.Add(slider);panel.Children.Add(new TextBlock{Text="Higher sensitivity makes the ribbons rise and move more with quiet audio.",FontSize=10,Foreground=B("Muted"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,0)});var heightPanel=new StackPanel();var heightLabel=new TextBlock{FontSize=12,Margin=new Thickness(0,0,0,4)};var heightSlider=new Slider{Name="AudioPlayerHeight",Minimum=75,Maximum=175,TickFrequency=5,IsSnapToTickEnabled=true,Value=BarAppearance.Settings.mediaPlayerHeight};Action showHeight=()=>heightLabel.Text="Media player height  "+(int)heightSlider.Value+"%";showHeight();heightSlider.ValueChanged+=delegate{showHeight();BarAppearance.Update(s=>s.mediaPlayerHeight=(int)heightSlider.Value);};heightPanel.Children.Add(heightLabel);heightPanel.Children.Add(heightSlider);heightPanel.Children.Add(new TextBlock{Text="100% keeps the current height. Artwork and controls stay aligned.",FontSize=10,Foreground=B("Muted"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,0)});var controls=new StackPanel{Margin=new Thickness(0,0,0,12)};panel.Margin=new Thickness(0);controls.Children.Add(Pair(panel,heightPanel));return controls;}
  internal static bool FontPickerOpen;
+ sealed class FontPreviewConverter:System.Windows.Data.IValueConverter {
+  public object Convert(object value,Type type,object parameter,System.Globalization.CultureInfo culture){return RiceFont.PreviewFamily(value as string);}
+  public object ConvertBack(object value,Type type,object parameter,System.Globalization.CultureInfo culture){return System.Windows.Data.Binding.DoNothing;}
+ }
  static Brush B(string role){return ControlCenterTheme.Current.Brush(role);}
  // Bar appearance applies immediately (no Apply step), separately from the staged layout below.
  static StackPanel Appearance(){
-  var panel=new StackPanel();
-  panel.Children.Add(new TextBlock{Text="Appearance",FontSize=19,FontWeight=FontWeights.Medium});
-  panel.Children.Add(new TextBlock{Text="Applies to all bars right away. Lock-in keeps its own colors.",FontSize=11,Foreground=B("Muted"),Margin=new Thickness(0,4,0,7),TextWrapping=TextWrapping.Wrap});
-  panel.Children.Add(PaletteEditor.Build());
+  var root=new StackPanel();root.Children.Add(Hint("Visual style for the bar, panels and app themes. Most changes save immediately; color previews and Discord settings have their own Apply buttons. Focus mode keeps its own colors."));
+  var colorsSection=Section(root,"AppearanceColors","Theme colors","Wallpaper palette, custom colors and live preview.",true);
+  var typeSection=Section(root,"AppearanceTypography","Typography & scale","Unified bar size, power-screen scale and shared font.");
+  var surfacesSection=Section(root,"AppearanceSurfaces","Glass & texture","Transparency, contrast, blur, brightness and grain.");
+  var shapeSection=Section(root,"AppearanceShape","Corners & screen frame","Roundedness, outlines and screen-frame thickness.");
+  var motionSection=Section(root,"AppearanceMotion","Animation","Timing, easing and separate panel transitions.");
+  var panelsSection=Section(root,"AppearancePanels","Panels & indicators","Control Center size and workspace/wallpaper picker styles.");
+  var mediaSection=Section(root,"AppearanceMedia","Media player & visualizer","Player height and how strongly the ribbons respond to audio.");
+  var appsSection=Section(root,"AppearanceApps","App windows & themes","Window styling, optional wallpaper tint and Discord Material sync.");
+  var lockSection=Section(root,"AppearanceLockScreen","Lock screen","Wallpaper sync and lock-screen blur.");
+  colorsSection.Children.Add(PaletteEditor.Build());var panel=typeSection;
+  var scaleLabel=new TextBlock{FontSize=12,Margin=new Thickness(0,0,0,4)};var guiScale=new Slider{Name="RiceGuiScale",Minimum=75,Maximum=125,TickFrequency=5,IsSnapToTickEnabled=true,Value=BarAppearance.Settings.guiScale,SmallChange=5,LargeChange=10};Action showScale=()=>scaleLabel.Text="Zebar GUI scale  "+(int)guiScale.Value+"%";showScale();
+  var scaleSettle=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(250)};scaleSettle.Tick+=delegate{if(guiScale.IsMouseCaptureWithin)return;scaleSettle.Stop();BarAppearance.Update(s=>s.guiScale=(int)guiScale.Value);};guiScale.ValueChanged+=delegate{showScale();scaleSettle.Stop();scaleSettle.Start();};guiScale.Unloaded+=delegate{if(scaleSettle.IsEnabled){scaleSettle.Stop();BarAppearance.Update(s=>s.guiScale=(int)guiScale.Value);}};
+  panel.Children.Add(scaleLabel);panel.Children.Add(guiScale);panel.Children.Add(Hint("75-125%, in 5% steps. Scales the bar, its height and the custom power screen together. Applies when you release the slider; 100% restores the 50px bar. Crowded groups scroll horizontally."));
   panel.Children.Add(new TextBlock{Text="Font",FontSize=12,Margin=new Thickness(0,0,0,4)});
   var font=new ComboBox{Name="RiceFont",IsEditable=true,IsTextSearchEnabled=false,StaysOpenOnEdit=true,MaxDropDownHeight=240,ItemsSource=RiceFont.Names,Text=BarAppearance.Settings.fontFamily??"Rubik",Margin=new Thickness(0,0,0,7),ToolTip=RiceFont.Folder+" - Select a font, or type a family name and press Enter."};
+  var preview=new FrameworkElementFactory(typeof(TextBlock));preview.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding());preview.SetBinding(TextBlock.FontFamilyProperty,new System.Windows.Data.Binding{Converter=new FontPreviewConverter()});preview.SetValue(TextBlock.FontSizeProperty,15.0);preview.SetValue(TextBlock.PaddingProperty,new Thickness(3,2,3,2));font.ItemTemplate=new DataTemplate{VisualTree=preview};
   // The normal audio picker template displays FriendlyName; this one also exposes an editor.
   font.Template=(ControlTemplate)System.Windows.Markup.XamlReader.Parse(@"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='ComboBox'><Grid><Border Background='{DynamicResource ThemeRaised}' BorderBrush='{DynamicResource ThemeBorder}' BorderThickness='1' CornerRadius='8'/><ToggleButton Width='32' HorizontalAlignment='Right' Focusable='False' IsChecked='{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}'><ToggleButton.Template><ControlTemplate TargetType='ToggleButton'><Border Background='Transparent'><Path Data='M0,0 L4,4 L8,0' Stroke='{DynamicResource ThemeMuted}' StrokeThickness='1.5' HorizontalAlignment='Center' VerticalAlignment='Center'/></Border></ControlTemplate></ToggleButton.Template></ToggleButton><TextBox x:Name='PART_EditableTextBox' Margin='10,6,34,6' Background='Transparent' Foreground='{DynamicResource ThemeText}' CaretBrush='{DynamicResource ThemeText}' BorderThickness='0' VerticalContentAlignment='Center'/><Popup x:Name='PART_Popup' Placement='Bottom' IsOpen='{TemplateBinding IsDropDownOpen}' AllowsTransparency='True' Focusable='False'><Border Background='{DynamicResource ThemeRaised}' BorderBrush='{DynamicResource ThemeBorder}' BorderThickness='1' Padding='3' MinWidth='{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}'><ScrollViewer MaxHeight='240'><ItemsPresenter/></ScrollViewer></Border></Popup></Grid></ControlTemplate>");
   Action applyFont=()=>{var name=font.Text.Trim();if(name.Length==0){font.Text=BarAppearance.Settings.fontFamily??"Rubik";return;}if(name!=BarAppearance.Settings.fontFamily)BarAppearance.Update(s=>s.fontFamily=name);};
@@ -75,13 +90,13 @@ static class RiceLayout {
   refreshFonts.Click+=delegate{var text=font.Text;RiceFont.Refresh();font.ItemsSource=RiceFont.Names;font.Text=text;BarAppearance.Update(s=>s.fontRevision=(s.fontRevision+1)&Int32.MaxValue);};
   font.DropDownOpened+=delegate{FontPickerOpen=true;};font.DropDownClosed+=delegate{FontPickerOpen=false;};font.Unloaded+=delegate{FontPickerOpen=false;};
   panel.Children.Add(fontRow);
-  panel.Children.Add(Hint("Choose a font or type its family name and press Enter. Refresh rescans your Fonts folder."));
-  var dimensions=new Grid{Margin=new Thickness(0,0,0,7)};dimensions.ColumnDefinitions.Add(new ColumnDefinition());dimensions.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(12)});dimensions.ColumnDefinitions.Add(new ColumnDefinition());var widthPanel=new StackPanel();var heightPanel=new StackPanel();Grid.SetColumn(heightPanel,2);dimensions.Children.Add(widthPanel);dimensions.Children.Add(heightPanel);panel.Children.Add(dimensions);
+  panel.Children.Add(new GoogleFontsView(name=>{font.ItemsSource=RiceFont.Names;font.Text=name;BarAppearance.Update(s=>{s.fontFamily=name;s.fontRevision=(s.fontRevision+1)&Int32.MaxValue;});}));
+  panel.Children.Add(Hint("Choose a downloaded/local font or type a Windows font family and press Enter. Refresh rescans Rime and local font folders."));
+  panel=panelsSection;var dimensions=new Grid{Margin=new Thickness(0,0,0,7)};dimensions.ColumnDefinitions.Add(new ColumnDefinition());dimensions.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(12)});dimensions.ColumnDefinitions.Add(new ColumnDefinition());var widthPanel=new StackPanel();var heightPanel=new StackPanel();Grid.SetColumn(heightPanel,2);dimensions.Children.Add(widthPanel);dimensions.Children.Add(heightPanel);panel.Children.Add(dimensions);
   var widthLabel=new TextBlock{Text="Control Center width  "+BarAppearance.Settings.centerWidth+" px",FontSize=12,Margin=new Thickness(0,4,0,4)};widthPanel.Children.Add(widthLabel);
   var centerWidth=new Slider{Name="RiceCenterWidth",Minimum=480,Maximum=1200,TickFrequency=8,IsSnapToTickEnabled=true,Value=BarAppearance.Settings.centerWidth,ToolTip="Width in logical pixels; fits the monitor automatically."};
   centerWidth.ValueChanged+=delegate{int value=(int)Math.Round(centerWidth.Value);widthLabel.Text="Control Center width  "+value+" px";BarAppearance.Update(s=>s.centerWidth=value);};widthPanel.Children.Add(centerWidth);widthPanel.Children.Add(Hint("Panel width in logical pixels. Fits the monitor automatically."));
   var heightLabel=new TextBlock{Text="Max height  "+BarAppearance.Settings.centerMaxHeight+"% of monitor",FontSize=12,Margin=new Thickness(0,4,0,4)};heightPanel.Children.Add(heightLabel);var centerHeight=new Slider{Name="RiceCenterMaxHeight",Minimum=25,Maximum=90,TickFrequency=5,IsSnapToTickEnabled=true,Value=BarAppearance.Settings.centerMaxHeight};centerHeight.ValueChanged+=delegate{int value=(int)centerHeight.Value;heightLabel.Text="Max height  "+value+"% of monitor";BarAppearance.Update(s=>s.centerMaxHeight=value);};heightPanel.Children.Add(centerHeight);heightPanel.Children.Add(Hint("Maximum panel height as a percentage of the monitor it is on."));
-  var toggles=new Grid{Margin=new Thickness(0,0,0,7)};for(int i=0;i<3;i++)toggles.ColumnDefinitions.Add(new ColumnDefinition{Width=i==1?new GridLength(6):new GridLength(1,GridUnitType.Star)});panel.Children.Add(toggles);
   var source=new TextBlock{FontSize=11,Foreground=B("Muted"),Margin=new Thickness(0,8,0,0),TextTrimming=TextTrimming.CharacterEllipsis};
   Action showSource=()=>{var path=BarAppearance.Wallpaper;source.Text=BarAppearance.Settings.wallpaperColors?(path==null?"Reading wallpaper…":"Colors from "+Path.GetFileName(Path.GetDirectoryName(path))+"\\"+Path.GetFileName(path)):"";};
   Func<string,string,Func<AppearanceSettings,bool>,Action<AppearanceSettings>,Button> toggle=(text,name,get,flip)=>{
@@ -90,14 +105,15 @@ static class RiceLayout {
    button.Click+=delegate{BarAppearance.Update(flip);paint();showSource();};paint();return button;};
   var frost=toggle("Frosted glass","RiceFrost",s=>s.frost,s=>s.frost=!s.frost);
   var colors=toggle("Match wallpaper colors","RiceWallpaperColors",s=>s.wallpaperColors,s=>s.wallpaperColors=!s.wallpaperColors);
-  Grid.SetColumn(colors,2);toggles.Children.Add(frost);toggles.Children.Add(colors);
-  panel.Children.Add(Hint("Frosted glass shows a softened wallpaper behind panels. Match wallpaper colors derives the theme from your current image."));
-  panel.Children.Add(new AppWindowTintControls());
+  surfacesSection.Children.Add(frost);colorsSection.Children.Insert(0,colors);
+  surfacesSection.Children.Add(Hint("Frosted glass shows a softened wallpaper behind panels. These controls apply to the bar and native panels."));
+  var windowsSection=Section(appsSection,"AppearanceSystemWindows","Windows & supported apps","Shared window borders, gaps and optional Windhawk wallpaper tint.");windowsSection.Children.Add(GlazeTab.Build(true));windowsSection.Children.Add(new AppWindowTintControls());
+  Section(appsSection,"AppearanceDiscord","Discord","Material theme colors, corners and wallpaper-backed glass.").Children.Add(PaletteEditor.DiscordControls());
   // A row of mutually exclusive options (one highlighted), applied as they are clicked.
   StackPanel pendingChoice=null;
   Action<string,string[],Func<AppearanceSettings,string>,Action<AppearanceSettings,string>> choice=(text,values,get,set)=>{
-   bool paired=text=="Edge"||text=="Motion"||text=="CC animation"||text=="Notification animation";var cell=new StackPanel();
-   if(paired)cell.Children.Add(new TextBlock{Text=text,FontSize=12,Margin=new Thickness(0,0,0,4)});else panel.Children.Add(new TextBlock{Text=text,FontSize=12,Margin=new Thickness(0,0,0,4)});
+   bool paired=text=="CC animation"||text=="Notification animation";var cell=new StackPanel();
+   if(paired)cell.Children.Add(new TextBlock{Text=ChoiceLabel(text),FontSize=12,Margin=new Thickness(0,0,0,4)});else panel.Children.Add(new TextBlock{Text=ChoiceLabel(text),FontSize=12,Margin=new Thickness(0,0,0,4)});
    var row=new Grid{Margin=new Thickness(0,0,0,7)};if(paired)cell.Children.Add(row);else panel.Children.Add(row);var buttons=new List<Button>();
    Action paint=()=>{foreach(var b in buttons){bool on=(string)b.Tag==get(BarAppearance.Settings);b.Background=B(on?"Selected":"Raised");b.Foreground=B(on?"Text":"Muted");}};
    foreach(var option in values){
@@ -107,14 +123,14 @@ static class RiceLayout {
    }
    paint();if(paired){cell.Children.Add(Hint(text=="CC animation"?"Fade in place or slide from the bar.":text=="Notification animation"?"Independent motion for the notification panel.":Explain(text)));if(pendingChoice==null){pendingChoice=cell;panel.Children.Add(cell);}else{panel.Children.Remove(pendingChoice);panel.Children.Add(Pair(pendingChoice,cell));pendingChoice=null;}}};
   // The bar's bottom line (and the control center's outline), and how everything moves.
-  choice("Edge",AppearanceSettings.EdgeStyles,s=>s.edgeStyle,(s,v)=>s.edgeStyle=v);
-  choice("Motion",AppearanceSettings.MotionStyles,s=>s.motionStyle,(s,v)=>s.motionStyle=v);
+  panel=shapeSection;choice("Edge",AppearanceSettings.EdgeStyles,s=>s.edgeStyle,(s,v)=>s.edgeStyle=v);
+  panel=motionSection;choice("Motion",AppearanceSettings.MotionStyles,s=>s.motionStyle,(s,v)=>s.motionStyle=v);
   choice("CC animation",AppearanceSettings.PanelAnimations,s=>s.centerAnimation??"slide",(s,v)=>s.centerAnimation=v);
 
   choice("Notification animation",AppearanceSettings.PanelAnimations,s=>s.notificationAnimation??"slide",(s,v)=>s.notificationAnimation=v);
 
-  choice("Workspace indicator",AppearanceSettings.IndicatorStyles,s=>s.indicatorStyle,(s,v)=>s.indicatorStyle=v);
-  panel.Children.Add(new TextBlock{Text="Classic: all workspaces. Gallery: large neighboring cards. Ribbon: a quiet number and sliding rail. Applies on the next indicator open.",FontSize=10,Foreground=B("Muted"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,-2,0,7)});
+  panel=panelsSection;choice("Workspace indicator",AppearanceSettings.IndicatorStyles,s=>s.indicatorStyle,(s,v)=>s.indicatorStyle=v);
+  panel.Children.Add(new TextBlock{Text="Classic: all workspaces. Gallery: neighboring cards. Ribbon: rolling number and rail. Zebar: an outline around the bar workspace numbers. Changes apply on the next open.",FontSize=10,Foreground=B("Muted"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,-2,0,7)});
   choice("Wallpaper indicator",AppearanceSettings.WallpaperIndicatorStyles,s=>s.wallpaperIndicatorStyle,(s,v)=>s.wallpaperIndicatorStyle=v);
   panel.Children.Add(new TextBlock{Text="Classic: thumbnail strip. Showcase: a large cover carousel. Filmstrip: a compact numbered contact strip. Applies on the next indicator open.",FontSize=10,Foreground=B("Muted"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,-2,0,7)});
   // 0-100% sliders that apply as they move.
@@ -125,17 +141,17 @@ static class RiceLayout {
    Action showLabel=()=>label.Text=text+"  "+(int)slider.Value+"%";showLabel();
    slider.ValueChanged+=delegate{showLabel();int next=(int)slider.Value;BarAppearance.Update(s=>set(s,next));};
    cell.Children.Add(slider);cell.Children.Add(Hint(Explain(text)));if(pendingSlider==null){panel.Children.Add(cell);pendingSlider=cell;}else{panel.Children.Remove(pendingSlider);panel.Children.Add(Pair(pendingSlider,cell));pendingSlider=null;}};
-  percent("Transparency","RiceTransparency",BarAppearance.Settings.transparency,(s,v)=>s.transparency=v,100);
+  panel=surfacesSection;percent("Transparency","RiceTransparency",BarAppearance.Settings.transparency,(s,v)=>s.transparency=v,100);
   percent("Surface contrast","RiceSurfaceContrast",BarAppearance.Settings.surfaceContrast,(s,v)=>s.surfaceContrast=v,100);
 
   percent("Frost blur","RiceBlur",BarAppearance.Settings.blur,(s,v)=>s.blur=v,100);
   percent("Frost brightness","RiceBrightness",BarAppearance.Settings.brightness,(s,v)=>s.brightness=v,100);
   percent("Grain","RiceGrain",BarAppearance.Settings.grain,(s,v)=>s.grain=v,100);
-  percent("Corner radius","RiceRadius",BarAppearance.Settings.radius,(s,v)=>s.radius=v,200);
-  percent("Animation speed","RiceMotion",BarAppearance.Settings.motion,(s,v)=>s.motion=v,200);
+  pendingSlider=null;panel=shapeSection;percent("Corner radius","RiceRadius",BarAppearance.Settings.radius,(s,v)=>s.radius=v,200);
+  pendingSlider=null;panel=motionSection;percent("Animation speed","RiceMotion",BarAppearance.Settings.motion,(s,v)=>s.motion=v,200);
   // Screen frame thickness: − and + step one pixel, Off removes the frame (0). Its inner corners follow the
   // corner radius above, and GlazeWM's edge gaps follow the thickness (ScreenFrame).
-  var frameLabel=new TextBlock{FontSize=12,Margin=new Thickness(0,4,0,4)};panel.Children.Add(frameLabel);
+  panel=shapeSection;var frameLabel=new TextBlock{FontSize=12,Margin=new Thickness(0,4,0,4)};panel.Children.Add(frameLabel);
   var frameRow=new Grid{Margin=new Thickness(0,0,0,7)};panel.Children.Add(frameRow);
   foreach(var width in new[]{GridLength.Auto,new GridLength(1,GridUnitType.Star),GridLength.Auto,GridLength.Auto})frameRow.ColumnDefinitions.Add(new ColumnDefinition{Width=width});
   var minus=Button("\u2212","RiceFrameMinus");var plus=Button("+","RiceFramePlus");var off=Button("Off","RiceFrameOff");
@@ -150,16 +166,16 @@ static class RiceLayout {
   off.Click+=delegate{frameSlider.Value=0;};
   showFrame();
   panel.Children.Add(Hint("Sets the screen-edge frame thickness. Off removes the frame; tiled-window gaps follow its size."));
-  panel.Children.Add(WallpaperFolderControl());panel.Children.Add(LockScreenControl());
-  panel.Children.Add(source);showSource();
+  mediaSection.Children.Add(RibbonControl());lockSection.Children.Add(LockScreenControl(false));
+  colorsSection.Children.Add(source);showSource();
   // The wallpaper is read in the background; refresh the caption once it is known.
   var refresh=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromSeconds(2)};refresh.Tick+=delegate{showSource();};
-  panel.Loaded+=delegate{refresh.Start();};panel.Unloaded+=delegate{refresh.Stop();};
-  return panel;
+  source.Loaded+=delegate{refresh.Start();};source.Unloaded+=delegate{refresh.Stop();};
+  return root;
  }
  internal static Button Button(string text,string name){return new Button{Content=text,Name=name,FontSize=12,Padding=new Thickness(8,7,8,7),BorderThickness=new Thickness(1),BorderBrush=B("Border"),Background=B("Raised"),Margin=new Thickness(0,0,5,0)};}
- static FrameworkElement WallpaperFolderControl(){
-  var panel=new StackPanel{Margin=new Thickness(0,12,0,12)};panel.Children.Add(new TextBlock{Text="Wallpaper library",FontSize=15});
+ static FrameworkElement WallpaperFolderControl(bool heading=true){
+  var panel=new StackPanel{Margin=new Thickness(0,12,0,12)};if(heading)panel.Children.Add(new TextBlock{Text="Wallpaper library",FontSize=15});
   var path=new TextBlock{Text=WallpaperSettings.Load().ImageFolder(),FontSize=11,Foreground=B("Muted"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,8)};panel.Children.Add(path);
   var row=new StackPanel{Orientation=Orientation.Horizontal};panel.Children.Add(row);
   var choose=Button("Choose folder","WallpaperChooseFolder");var open=Button("Open folder","WallpaperOpenFolder");var presets=Button("Use presets","WallpaperUsePresets");row.Children.Add(choose);row.Children.Add(open);row.Children.Add(presets);
@@ -171,7 +187,23 @@ static class RiceLayout {
  }
  /// <summary>Visual customization lives on its own tab.</summary>
  public static StackPanel BuildAppearance(){var panel=new StackPanel{Margin=new Thickness(0,14,0,0)};panel.Children.Add(Appearance());return panel;}
- public static StackPanel BuildConfigure(){var panel=new StackPanel{Margin=new Thickness(0,14,0,0)};panel.Children.Add(BuildLayout());panel.Children.Add(BatchAppsView.Build());panel.Children.Add(AppWindowTintControls.BuildExclusions());panel.Children.Add(GlazeTab.Build());panel.Children.Add(IndicatorKeyControl.Build());return panel;}
+ public static StackPanel BuildConfigure(){
+  var panel=new StackPanel{Margin=new Thickness(0,14,0,0)};panel.Children.Add(Hint("Choose what the desktop does. Appearance controls how it looks; these sections control layout, files, app behavior and shortcuts."));
+  Section(panel,"ConfigureLayout","Bar widgets & layout","Choose visible widgets, arrange groups and save with Apply layout.",true).Children.Add(BarLayoutEditor.Build(false));
+  Section(panel,"ConfigureWindows","Workspace & window behavior","How windows are hidden when their workspace is inactive.").Children.Add(GlazeTab.Build(false));
+  Section(panel,"ConfigureWallpapers","Wallpaper library","Choose the image folder; its subfolders become picker categories.").Children.Add(WallpaperFolderControl(false));
+  Section(panel,"ConfigureApps","App integration exclusions","Choose which apps stay outside the optional wallpaper-tint integration.").Children.Add(AppWindowTintControls.BuildExclusions(false));
+  panel.Children.Add(BatchAppsView.Build());
+  Section(panel,"ConfigureShortcuts","Keyboard shortcuts","Indicator hold keys and the notification-center shortcut.").Children.Add(IndicatorKeyControl.Build(false));return panel;
+ }
+ public static StackPanel Section(StackPanel root,string name,string title,string description,bool expanded=false){
+  var body=new StackPanel{Name=name+"Content",Margin=new Thickness(0,6,0,8)};
+  root.Children.Add(new SectionExpander{Name=name,Header=SectionHeader(title,description),Content=body,IsExpanded=expanded,Margin=new Thickness(0,2,0,4),HorizontalContentAlignment=HorizontalAlignment.Stretch});return body;
+ }
+ public static StackPanel SectionHeader(string title,string description){var header=new StackPanel();header.Children.Add(new TextBlock{Text=title,FontSize=15,FontWeight=FontWeights.Medium,Foreground=B("Text")});header.Children.Add(new TextBlock{Text=description,FontSize=10,TextWrapping=TextWrapping.Wrap,Foreground=B("Muted"),Margin=new Thickness(0,3,12,0)});return header;}
+
+ static string ChoiceLabel(string text){switch(text){case "Edge":return "Panel outline";case "Motion":return "Animation easing";case "CC animation":return "Control Center transition";case "Notification animation":return "Notifications transition";case "Workspace indicator":return "Workspace switcher style";case "Wallpaper indicator":return "Wallpaper picker style";default:return text;}}
+
 
  /// <summary>The Layout tab: which bar widgets show, and where.</summary>
  public static StackPanel BuildLayout(){return BarLayoutEditor.Build();}

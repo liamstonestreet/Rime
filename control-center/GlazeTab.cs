@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -20,14 +20,15 @@ static class GlazeConfig {
  public static string Get(string path){string value=null;Walk(File.ReadAllText(Config),(p,v,set)=>{if(p==path)value=v;});return value;}
 
  /// <summary>Sets each path to its value (YAML text, e.g. "true" or "'20px'") and reloads GlazeWM if anything changed.</summary>
- public static void Set(IDictionary<string,string> changes){
+ public static void Set(IDictionary<string,string> changes){Transform(text=>Walk(text,(p,v,set)=>{string want;if(changes.TryGetValue(p,out want)&&want!=v)set(want);}));}
+ internal static void Transform(Func<string,string> change){
   using(var mutex=new Mutex(false,"Local\\LiamRimeWorkspaceRules")){
    bool held=false;
    try{
     try{held=mutex.WaitOne(5000);}catch(AbandonedMutexException){held=true;}
     if(!held)throw new Exception("GlazeWM's config is busy");
     var text=File.ReadAllText(Config);
-    var next=Walk(text,(p,v,set)=>{string want;if(changes.TryGetValue(p,out want)&&want!=v)set(want);});
+    var next=change(text);
     if(next==text)return;
     File.WriteAllText(Config,next);
     try{GlazeCommand.ReloadConfig();}catch{File.WriteAllText(Config,text);throw;}
@@ -54,23 +55,24 @@ static class GlazeConfig {
 static class GlazeTab {
  static readonly string[] Windows={"window_effects/focused_window","window_effects/other_windows"};
 
- public static StackPanel Build(){
-  var panel=new StackPanel{Name="ConfigureGlazeSection",Margin=new Thickness(0,18,0,0)};
-  panel.Children.Add(new TextBlock{Text="GlazeWM",FontSize=19,FontWeight=FontWeights.Medium});
-  var note=new TextBlock{Text="Window effects and gaps, written to GlazeWM's config and applied right away.",FontSize=11,Foreground=B("Muted"),Margin=new Thickness(0,6,0,10),TextWrapping=TextWrapping.Wrap};
+ public static StackPanel Build(bool appearance=false){
+  var panel=new StackPanel{Name="ConfigureGlazeSection",Margin=new Thickness(0,appearance?8:0,0,0)};
+  if(appearance)panel.Children.Add(new TextBlock{Text="Window styling",FontSize=15,FontWeight=FontWeights.Medium});
+  var note=new TextBlock{Text="Changes save to GlazeWM immediately.",FontSize=11,Foreground=B("Muted"),Margin=new Thickness(0,6,0,10),TextWrapping=TextWrapping.Wrap};
   panel.Children.Add(note);
-  Action<Dictionary<string,string>> apply=changes=>{try{GlazeConfig.Set(changes);FocusBorder.Refresh();note.Foreground=B("Muted");note.Text="Window effects and gaps, written to GlazeWM's config and applied right away.";}catch(Exception e){note.Foreground=B("Error");note.Text=e.Message;}};
+  Action<Dictionary<string,string>> apply=changes=>{try{GlazeConfig.Set(changes);FocusBorder.Refresh();note.Foreground=B("Muted");note.Text="Changes save to GlazeWM immediately.";}catch(Exception e){note.Foreground=B("Error");note.Text=e.Message;}};
   Func<string,string> get=path=>{try{return GlazeConfig.Get(path)??"";}catch{return "";}};
 
   // Both window states get the same title bar, corner and border settings.
   Func<Func<string,Dictionary<string,string>>,Dictionary<string,string>> both=part=>{var all=new Dictionary<string,string>();foreach(var w in Windows)foreach(var kv in part(w))all[kv.Key]=kv.Value;return all;};
+  if(appearance){
   Choice(panel,"Title bars",new[]{"Show","Hide"},get(Windows[0]+"/hide_title_bar/enabled")=="true"?"Hide":"Show",
    v=>apply(both(w=>new Dictionary<string,string>{{w+"/hide_title_bar/enabled",v=="Hide"?"true":"false"}})));
   // Windows 11 offers three corner styles for app windows (no free radius): square, small (~4 px), rounded (~8 px).
   var corner=get(Windows[0]+"/corner_style/enabled")!="true"?"Default":new Dictionary<string,string>{{"'square'","Square"},{"'small_rounded'","Small"},{"'rounded'","Rounded"}}.Where(kv=>kv.Key==get(Windows[0]+"/corner_style/style")).Select(kv=>kv.Value).FirstOrDefault()??"Default";
   Action<string> showCorner;
   var corners=Choice(panel,"Window corners",new[]{"Default","Square","Small","Rounded"},corner,v=>apply(GlazeCorners.Changes(v)),out showCorner);
-  var match=RiceLayout.Button("Match the rice's corner radius","GlazeSyncCorners");match.Margin=new Thickness(0,-4,0,10);panel.Children.Add(match);panel.Children.Add(RiceLayout.Hint("Automatically matches app-window corners to the Configure corner-radius setting instead of a manual style."));
+  var match=RiceLayout.Button("Match the rice's corner radius","GlazeSyncCorners");match.Margin=new Thickness(0,-4,0,10);panel.Children.Add(match);panel.Children.Add(RiceLayout.Hint("Automatically matches app-window corners to Appearance > Corners & screen frame instead of a manual style."));
   Action paintMatch=()=>{bool on=BarAppearance.Settings.syncCorners;match.Background=B(on?"Selected":"Raised");match.Foreground=B(on?"Text":"Muted");corners.IsEnabled=!on;if(on)showCorner(GlazeCorners.Style(BarAppearance.Settings.radius));};
   match.Click+=delegate{BarAppearance.Update(s=>s.syncCorners=!s.syncCorners);paintMatch();GlazeCorners.Sync();};
   Action appearanceChanged=()=>{paintMatch();};panel.Loaded+=delegate{BarAppearance.Changed-=appearanceChanged;BarAppearance.Changed+=appearanceChanged;paintMatch();};panel.Unloaded+=delegate{BarAppearance.Changed-=appearanceChanged;};
@@ -80,11 +82,13 @@ static class GlazeTab {
   // Thicker than Windows' 1 px line: drawn by the control center around the focused window (FocusBorder).
   panel.Children.Add(new TextBlock{Text="Custom thick borders are temporarily disabled. Windows borders remain available above.",TextWrapping=TextWrapping.Wrap,Foreground=B("Muted"),FontSize=11,Margin=new Thickness(0,4,0,10)});
 
+  }
   // Cloaking keeps hidden workspaces' windows "open" to Windows; some apps (often Electron ones) misbehave
   // while cloaked, and GlazeWM's alternative hides them outright.
-  Choice(panel,"Hidden workspaces",new[]{"Cloak","Hide"},get("general/hide_method")=="'hide'"?"Hide":"Cloak",
+  if(!appearance)Choice(panel,"Hidden workspaces",new[]{"Cloak","Hide"},get("general/hide_method")=="'hide'"?"Hide":"Cloak",
    v=>apply(new Dictionary<string,string>{{"general/hide_method",v=="Hide"?"'hide'":"'cloak'"}}));
   // Unfocused windows fade by this much (opacity 100% minus the value); 0 turns the effect off.
+  if(appearance){
   int fade=get("window_effects/other_windows/transparency/enabled")=="true"?100-Number(get("window_effects/other_windows/transparency/opacity"),100):0;
   Slider(panel,"Fade unfocused windows",fade,60,v=>apply(new Dictionary<string,string>{{"window_effects/other_windows/transparency/enabled",v>0?"true":"false"},{"window_effects/other_windows/transparency/opacity","'"+(100-v)+"%'"}}));
   Slider(panel,"Gap between windows",Number(get("gaps/inner_gap"),20),40,v=>apply(new Dictionary<string,string>{{"gaps/inner_gap","'"+v+"px'"}}),"px");
@@ -92,7 +96,7 @@ static class GlazeTab {
   int frame=BarAppearance.Settings.frame;
   Slider(panel,"Gap at screen edges",Math.Max(0,Number(get("gaps/outer_gap/left"),20)-frame),40,v=>{var g="'"+(v+BarAppearance.Settings.frame)+"px'";apply(new Dictionary<string,string>{{"gaps/outer_gap/left",g},{"gaps/outer_gap/right",g},{"gaps/outer_gap/bottom",g}});},"px");
   Slider(panel,"Gap below the bar",Number(get("gaps/outer_gap/top"),12),40,v=>apply(new Dictionary<string,string>{{"gaps/outer_gap/top","'"+v+"px'"}}),"px");
-  return panel;
+  }return panel;
  }
 
  static void Choice(StackPanel panel,string text,string[] values,string current,Action<string> pick){Action<string> ignore;Choice(panel,text,values,current,pick,out ignore);}

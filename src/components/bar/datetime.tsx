@@ -1,8 +1,9 @@
+import {currentWidget} from 'zebar';
 import { packCommand } from '../../lib/pack';
 import { cn } from "../../lib/utils";
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { useProviders } from '../../lib/providers-context';
-import { centerHover, sendCenter, focusMode } from '../../lib/rice-widgets';
+import { centerHover, endCenterHover, sendCenter, focusMode } from '../../lib/rice-widgets';
 import { barKey, refreshBarOrigin, toScreen } from '../../lib/screen';
 
 function Datetime(props: { noIcon?: boolean }) {
@@ -23,27 +24,38 @@ function Datetime(props: { noIcon?: boolean }) {
   async function openCenter(button: HTMLButtonElement) {
     await refreshBarOrigin();
     const r=button.getBoundingClientRect(), d=window.devicePixelRatio;
-    const a=toScreen(r.left,r.top), b=toScreen(r.right,window.innerHeight);
+    const a=toScreen(r.left,r.top), b=toScreen(r.right,Math.floor(window.innerHeight*window.devicePixelRatio)/window.devicePixelRatio);
     anchor=barKey();
     void glazewm()?.runCommand(`shell-exec ${packCommand('RimeControlCenter.exe')} --register ${anchor} ${Math.round((a.x+b.x)/2)} ${b.y} ${d} ${a.x} ${a.y} ${b.x} ${b.y}`);
   }
 
   async function hoverCenter(){
-    if(!buttonRef)return;
+    if(!buttonRef?.matches(':hover'))return;
     await refreshBarOrigin();
-    const r=buttonRef.getBoundingClientRect(),a=toScreen(r.left,r.top),b=toScreen(r.right,window.innerHeight);
+    if(!buttonRef?.matches(':hover'))return;
+    const r=buttonRef.getBoundingClientRect(),a=toScreen(r.left,r.top),b=toScreen(r.right,Math.floor(window.innerHeight*window.devicePixelRatio)/window.devicePixelRatio);
     anchor=barKey();
     centerHover([anchor,Math.round((a.x+b.x)/2),b.y,window.devicePixelRatio,a.x,a.y,b.x,b.y].join(' '));
   }
   let buttonRef: HTMLButtonElement | undefined, anchor = '';
+  let hoverRetries: ReturnType<typeof setTimeout>[] = [];
+  function stopHover(){hoverRetries.forEach(clearTimeout);hoverRetries=[];endCenterHover();}
+  function startHover(){
+    stopHover();
+    window.dispatchEvent(new Event('rime:center-open'));
+    void hoverCenter();
+    // Retry a missed entry while the helper starts/reconnects; no permanent polling.
+    hoverRetries=[300,1000,2500].map(delay=>setTimeout(()=>void hoverCenter(),delay));
+  }
   onMount(() => {
-    const register = () => { if (buttonRef) void openCenter(buttonRef); };
+    const register = () => { if (buttonRef) { void openCenter(buttonRef); if(buttonRef.matches(':hover'))void hoverCenter(); } };
     const warmup = setInterval(() => { if (glazewm()) { register(); clearInterval(warmup); } }, 250);
     // Zebar may still be sizing/docking the window at first registration; register again once settled.
     const settle = setTimeout(register, 2000);
     window.addEventListener('resize', register);
+    let disposed=false,unlisten:(()=>void)|undefined;const native=currentWidget().tauriWindow;if(typeof native.onMoved==='function')void native.onMoved(register).then(stop=>{if(disposed)stop();else unlisten=stop;}).catch(()=>{});
     const sizeObserver=new ResizeObserver(register);if(buttonRef)sizeObserver.observe(buttonRef);
-    onCleanup(() => { clearInterval(warmup); clearTimeout(settle); window.removeEventListener('resize', register); sizeObserver.disconnect(); });
+    onCleanup(() => { disposed=true;stopHover();unlisten?.(); clearInterval(warmup); clearTimeout(settle); window.removeEventListener('resize', register); sizeObserver.disconnect(); });
   });
   function formattedDateTime() {
     const date = now();
@@ -54,7 +66,8 @@ function Datetime(props: { noIcon?: boolean }) {
 
   return (
     <button ref={buttonRef} type="button" aria-label="Control center"
-      onPointerEnter={() => { window.dispatchEvent(new Event('rime:center-open')); void hoverCenter(); }}
+      onPointerEnter={startHover}
+      onPointerLeave={stopHover}
       title={now().toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) + ' \u00b7 Click to pin Control Center'}
       onClick={async e => { e.stopPropagation(); if (!anchor && buttonRef) await openCenter(buttonRef); if (anchor) sendCenter((focusMode().session?'focus-open:':'center-pin:') + anchor); }}
       onDblClick={e=>e.stopPropagation()}

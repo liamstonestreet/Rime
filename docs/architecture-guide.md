@@ -113,7 +113,11 @@ These files live in `control-center/`. A C# file may contain several related cla
 | `RiceLayout.cs` | Builds appearance, dimensions, responsive slider pairs, lock-screen settings, widget layout and keybind sections. Contains the persisted `RiceSettings` layout model. |
 | `BatchAppsView.cs` | Configurable `/openall` installed-app picker and save action. |
 | `IndicatorKeyControl.cs` | Indicator hold-key selection, validation feedback and Apply/Defaults UI. |
-| `GlazeTab.cs` | GlazeWM effects/gap controls; also contains config editing and corner synchronization helpers. |
+| `DiscordGlassMaterial.cs` | Bounded, cached wallpaper frost and grain for the optional Discord material; atomic private descriptor for the sync script. |
+| `shared/SpotlightSettings.cs` | Portable Spotlight settings, bounded values, file roots and owned Ctrl+Space binding transformations. |
+| `BarDocking.cs` | One native owner for scale-derived bar sizing, Windows AppBar reservations, startup preset persistence and fresh/stale WebView edge measurements; no WebView relaunch. |
+| `SectionExpander.cs` | Settings section template state, interruptible height/chevron animation, cleanup, and CC resize coordination. |
+| `GlazeTab.cs` | GlazeWM styling/gaps in Appearance and workspace visibility behavior in Configure; also contains config editing and corner synchronization helpers. |
 | `DisplayCadence.cs` | Reads monitor refresh settings and assigns animation targets for the owning display. |
 | `MediaBridge.cs` | Compatibility facade for bridge callers and metadata/heartbeat access; also retains native task-icon resolution. The CC owns its transport lifetime. |
 | `BarBridgeServer.cs` | Loopback listener, authenticated upgrade, bounded client count, frame reads and connection shutdown. |
@@ -314,3 +318,13 @@ Static facades retained for compatibility delegate to the extracted owners. Geom
 `NotificationInbox.cs` owns deduplication, local state, bounded history and debounced persistence behind `INotificationStore`. `NotificationCenter.cs` connects that instance to application lifetime, Focus events, the badge and authenticated bridge commands. `NotificationsView.cs` is the lazy, virtualized WPF inbox. `shared/NotificationItem.cs` is the shared transport model; `NotificationActivation.cs` launches the companion through its package identity. `notifications/RimeNotificationListener.cs` owns Windows listener permission/events, native-dismiss validation and its reconnecting bridge client. `notifications/install.ps1` packages/signs/registers the optional companion only when the installer receives `-Notifications`.
 
 See [notification setup and implementation status](notification-center.md) for the supported features and live-verification boundary.
+
+### Unified bar geometry
+
+GUI scale is the only bar-size setting: height is `round(50 * scale / 100)` logical pixels, rounded away from zero at half steps. The retired `barHeight` JSON field is ignored and removed on the next settings save. Installer startup height uses the same formula.
+
+`ScreenFrame` discovers only this pack's `glazewm` bar HWNDs. `BarDockingController` updates an existing bar through registration, query, reservation and non-activating native placement; it never removes the AppBar or invokes Zebar's widget-relaunch API for scaling. Failed placement restores the previous reservation. A stable layout skips resize calls; a missing work-area reservation is repaired even when the visible bar has not moved. A coalesced, serialized GlazeWM redraw follows geometry changes. Startup preset persistence changes only the default Rime widget height and retains all other widget/preset/privilege fields.
+
+The native frame, open CC and notification panel receive geometry-change notifications. CC no longer applies a default 50px clamp. Clock registration/hover reports the current drawable pixel boundary, rounded down at fractional DPI. Fresh measurements refine native placement; stale anchors from the old height are rejected. Anchors refresh when the bar resizes, including while the CC is open.
+
+This follows Microsoft's [AppBar query/reserve/position sequence](https://learn.microsoft.com/en-us/windows/win32/shell/application-desktop-toolbars). Isolated checks exercise grow/shrink transitions, six DPI scales, negative monitor origins, stale measurements, reservation loss, rollback and preservation of unrelated presets. Browser fixtures check hover geometry and verify that scale updates perform no WebView-side native resize/relaunch calls. A live desktop smoke check after installing remains necessary; fixture checks do not simulate Explorer or display drivers.

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -27,20 +27,26 @@ static class ScreenFrame {
  static IntPtr Backdrop(System.Drawing.Rectangle area){foreach(var cover in wallpaperCovers){RECT r;if(IsWindowVisible(cover)&&GetWindowRect(cover,out r)&&new System.Drawing.Rectangle(r.left,r.top,r.right-r.left,r.bottom-r.top).IntersectsWith(area))return cover;}return DesktopSurface();}
  static volatile System.Drawing.Rectangle[] barBounds=new System.Drawing.Rectangle[0];
  internal static System.Drawing.Rectangle[] BarBounds {get{return barBounds;}}
- internal static int BarBottom(System.Drawing.Rectangle monitor,double scale){var bars=barBounds.Where(b=>b.Left<monitor.Right&&b.Right>monitor.Left&&b.Top>=monitor.Top&&b.Top<monitor.Bottom).ToArray();return bars.Length>0?bars.Max(b=>b.Bottom):StartupBarBounds(monitor,scale).Bottom;}
+ internal static int BarBottom(System.Drawing.Rectangle monitor,double scale){var bars=barBounds.Where(b=>b.Left<monitor.Right&&b.Right>monitor.Left&&b.Top>=monitor.Top&&b.Top<monitor.Bottom).ToArray();return bars.Length>0?bars.Max(b=>b.Bottom):StartupBarBounds(monitor,scale,BarAppearance.Settings.BarHeight).Bottom;}
  internal static System.Drawing.Rectangle? GameMonitor;static System.Drawing.Rectangle? notificationGap;
  internal static void SetNotificationGap(System.Drawing.Rectangle? gap){if(notificationGap==gap)return;notificationGap=gap;foreach(var pane in panes)pane.UpdateGap();}
 
  static readonly HashSet<string> observedMonitors=new HashSet<string>();
  static int appliedThickness=-1;static string layoutKey,lookKey;
+ public static event Action GeometryChanged;
+ public static void Refresh(){Rebuild(false);}
+ static bool rebuilding;static DispatcherTimer redraw;static int generation;
+ static readonly System.Threading.SemaphoreSlim redrawGate=new System.Threading.SemaphoreSlim(1,1);
+ static void PersistBarHeight(){try{BarDocking.PersistHeight(BarAppearance.Settings.BarHeight);}catch(Exception e){WallpaperSwitcher.Log("bar preset: "+e.Message);}}
+ static void QueueRedraw(){if(redraw==null){redraw=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(250)};redraw.Tick+=delegate{if(!started){redraw.Stop();return;}if(!redrawGate.Wait(0))return;redraw.Stop();int ticket=generation;System.Threading.ThreadPool.QueueUserWorkItem(delegate{try{if(started&&ticket==generation)GlazeCommand.Command("wm-redraw");}catch(Exception e){WallpaperSwitcher.Log("bar layout redraw: "+e.Message);}finally{redrawGate.Release();}});};}redraw.Stop();redraw.Start();}
  static DispatcherTimer poll,gaps;static bool started;static Action repaint;
 
  public static void Start(){
   StartBarIndicator();
-  if(started)return;started=true;observedMonitors.Clear();appliedThickness=BarAppearance.Settings.frame; // the gaps already include it
-  BarAppearance.Changed+=Changed;
+  if(started)return;started=true;++generation;PersistBarHeight();observedMonitors.Clear();appliedThickness=BarAppearance.Settings.frame; // the gaps already include it
+  BarAppearance.Changed+=Changed;BarDocking.Changed+=QueueRedraw;
   repaint=()=>Rebuild(false);ControlCenterTheme.Current.Changed+=repaint;FrostMaterial.Rendered+=repaint; // repaint with everything else
-  poll=new DispatcherTimer{Interval=TimeSpan.FromSeconds(2)};poll.Tick+=delegate{Rebuild(false);};poll.Start();
+  poll=new DispatcherTimer{Interval=TimeSpan.FromSeconds(2)};poll.Tick+=delegate{PersistBarHeight();Rebuild(false);};poll.Start();
   gaps=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(500)};gaps.Tick+=delegate{gaps.Stop();SyncGaps();};
   Rebuild(true);
  }
@@ -51,8 +57,8 @@ static class ScreenFrame {
   indicatorWatcher.Changed+=update;indicatorWatcher.EnableRaisingEvents=true;
  }
 
- public static void Stop(){if(indicatorWatcher!=null){indicatorWatcher.Dispose();indicatorWatcher=null;}started=false;BarAppearance.Changed-=Changed;if(repaint!=null){ControlCenterTheme.Current.Changed-=repaint;FrostMaterial.Rendered-=repaint;repaint=null;}if(poll!=null){poll.Stop();poll=null;}if(gaps!=null){gaps.Stop();gaps=null;}foreach(var pane in panes)pane.Close();panes.Clear();barBounds=new System.Drawing.Rectangle[0];layoutKey=lookKey=null;observedMonitors.Clear();}
- static void Changed(){if(!started)return;Rebuild(false);gaps.Stop();gaps.Start();} // GlazeWM reloads once the slider settles
+ public static void Stop(){if(indicatorWatcher!=null){indicatorWatcher.Dispose();indicatorWatcher=null;}started=false;++generation;BarAppearance.Changed-=Changed;BarDocking.Changed-=QueueRedraw;BarDocking.Clear();if(redraw!=null){redraw.Stop();redraw=null;}GeometryChanged=null;if(repaint!=null){ControlCenterTheme.Current.Changed-=repaint;FrostMaterial.Rendered-=repaint;repaint=null;}if(poll!=null){poll.Stop();poll=null;}if(gaps!=null){gaps.Stop();gaps=null;}foreach(var pane in panes)pane.Close();panes.Clear();barBounds=new System.Drawing.Rectangle[0];layoutKey=lookKey=null;observedMonitors.Clear();}
+ static void Changed(){if(!started)return;PersistBarHeight();Rebuild(false);gaps.Stop();gaps.Start();} // GlazeWM reloads once the slider settles
 
  /// <summary>Grows (or shrinks) GlazeWM's left, right and bottom outer gaps by the change in frame thickness.</summary>
  static void SyncGaps(){
@@ -66,44 +72,49 @@ static class ScreenFrame {
 
  /// <summary>Rebuilds when the settings, theme, monitors, bars or frost changed (or when forced).</summary>
  static void Rebuild(bool force){
-  if(!started)return;
+  if(!started||rebuilding)return;rebuilding=true;try{
   var s=BarAppearance.Settings;var bars=Bars();
   // Windows follow the layout (thickness, monitors, bars); everything else repaints the existing windows.
   var layout=s.frame+"|"+String.Join(";",bars.Select(b=>b.ToString()));
-  if(force||layout!=layoutKey){
+  bool geometryChanged=layout!=layoutKey;
+  if(force||geometryChanged){
    layoutKey=layout;lookKey=null;
    foreach(var pane in panes)pane.Close();panes.Clear();
    if(s.frame>0)foreach(var bar in bars)panes.Add(new Pane(bar,s.frame));
   }
   var look=s.radius+"|"+s.edgeStyle+"|"+s.grain+"|"+ControlCenterTheme.Current.Revision+"|"+FrostStamp();
   foreach(var pane in panes)pane.EnsurePlacement();
-  if(look==lookKey)return;lookKey=look;
-  foreach(var pane in panes)pane.Draw(Radius*s.radius/100.0,s.edgeStyle);
+  if(look!=lookKey){lookKey=look;foreach(var pane in panes)pane.Draw(Radius*s.radius/100.0,s.edgeStyle);}
+  if(geometryChanged){var changed=GeometryChanged;if(changed!=null)changed();}
+  }finally{rebuilding=false;}
  }
 
  /// <summary>Each monitor with a bar: the area below the bar, in physical pixels.</summary>
  static List<System.Drawing.Rectangle> Bars(){
   var result=new List<System.Drawing.Rectangle>();
-  var bounds=new List<System.Drawing.Rectangle>();
+  var bounds=new List<System.Drawing.Rectangle>();var liveBars=new HashSet<IntPtr>();
   var ids=new HashSet<uint>();
   foreach(var process in Process.GetProcessesByName("zebar"))using(process)ids.Add((uint)process.Id);
   EnumWindows((h,l)=>{uint pid;GetWindowThreadProcessId(h,out pid);RECT r;
-   if(ids.Contains(pid)&&IsWindowVisible(h)&&GetWindowRect(h,out r)&&r.bottom-r.top>30&&r.bottom-r.top<200){
-    var screen=System.Windows.Forms.Screen.FromRectangle(new System.Drawing.Rectangle(r.left,r.top,r.right-r.left,r.bottom-r.top));var monitor=screen.Bounds;observedMonitors.Add(screen.DeviceName);
-    var drawable=DrawableBarBounds(new System.Drawing.Rectangle(r.left,r.top,r.right-r.left,r.bottom-r.top),GetDpiForWindow(h)/96.0);
+   if(ids.Contains(pid)&&BarDocking.IsOurBar(h)&&IsWindowVisible(h)&&GetWindowRect(h,out r)&&r.bottom-r.top>30&&r.bottom-r.top<Math.Ceiling(100*GetDpiForWindow(h)/96.0)+4){
+    liveBars.Add(h);var screen=System.Windows.Forms.Screen.FromRectangle(new System.Drawing.Rectangle(r.left,r.top,r.right-r.left,r.bottom-r.top));var monitor=screen.Bounds;observedMonitors.Add(screen.DeviceName);
+    var host=new System.Drawing.Rectangle(r.left,r.top,r.right-r.left,r.bottom-r.top);double dpi=GetDpiForWindow(h)/96.0;
+    try{host=BarDocking.Ensure(h,host,monitor,dpi,BarAppearance.Settings.BarHeight);}catch(Exception e){WallpaperSwitcher.Log("bar docking: "+e.Message);}
+    var drawable=BarDocking.Drawable(host,dpi,BarAppearance.Settings.BarHeight,BarDocking.MeasuredBottom(host));
     result.Add(new System.Drawing.Rectangle(monitor.Left,drawable.Bottom,monitor.Width,monitor.Bottom-drawable.Bottom));
     bounds.Add(drawable);
    }return true;},IntPtr.Zero);
-  // All-monitor Zebar preset has a known 50-DIP host. Do not wait on WebView2 discovery at logon.
+  BarDocking.Retain(liveBars);
+  // All-monitor Zebar preset has a scale-derived DIP height. Do not wait on WebView2 discovery at logon.
   // Once a monitor's real bar has appeared, normal visibility detection owns it (including games).
   foreach(var screen in System.Windows.Forms.Screen.AllScreens)if(!observedMonitors.Contains(screen.DeviceName)){
-   var drawable=StartupBarBounds(screen.Bounds,NotificationShortcut.ScaleAt(screen.Bounds));bounds.Add(drawable);result.Add(new System.Drawing.Rectangle(screen.Bounds.Left,drawable.Bottom,screen.Bounds.Width,screen.Bounds.Bottom-drawable.Bottom));
+   var drawable=StartupBarBounds(screen.Bounds,NotificationShortcut.ScaleAt(screen.Bounds),BarAppearance.Settings.BarHeight);bounds.Add(drawable);result.Add(new System.Drawing.Rectangle(screen.Bounds.Left,drawable.Bottom,screen.Bounds.Width,screen.Bounds.Bottom-drawable.Bottom));
   }
   barBounds=bounds.OrderBy(r=>r.Left).ThenBy(r=>r.Top).ToArray();return result.OrderBy(r=>r.Left).ToList();
  }
- internal static System.Drawing.Rectangle StartupBarBounds(System.Drawing.Rectangle monitor,double scale){return new System.Drawing.Rectangle(monitor.Left,monitor.Top,monitor.Width,(int)Math.Floor(50*scale+1e-6));}
- internal static System.Drawing.Rectangle DrawableBarBounds(System.Drawing.Rectangle host,double scale){
-  return new System.Drawing.Rectangle(host.X,host.Y,host.Width,Math.Min(host.Height,(int)Math.Floor(50*scale+1e-6)));
+ internal static System.Drawing.Rectangle StartupBarBounds(System.Drawing.Rectangle monitor,double scale,int height=50){return new System.Drawing.Rectangle(monitor.Left,monitor.Top,monitor.Width,(int)Math.Floor(height*scale+1e-6));}
+ internal static System.Drawing.Rectangle DrawableBarBounds(System.Drawing.Rectangle host,double scale,int height=50){
+  return BarDocking.Drawable(host,scale,height);
  }
  static string FrostStamp(){return FrostMaterial.Revision.ToString();}
  // WPF first lays out the hidden 1x1 staging HWND. Its height can be less

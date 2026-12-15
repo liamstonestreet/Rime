@@ -57,8 +57,9 @@ sealed class WindowsDesktopWallpaperRenderer:IWallpaperPlatform {
 // Coalesced, short-lived integration work after the native wallpaper transition.
 static class DiscordMaterialSync {
  static readonly object gate=new object();static bool running,pending,stopped;static string lastKey;
- public static string Status {get {if(!BarAppearance.Settings.discordColorSync)return "Discord theme sync is off. No Discord theme is required to use Rime.";return File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),@"Equicord\themes\MaterialDiscord.theme.css"))?"Material theme found. Sync matches the selected accent and Rime corner radius after Apply or appearance changes.":"Material theme not found. Sync will safely skip it; your Discord client is unchanged.";}}
- internal static string SyncKey(System.Collections.Generic.Dictionary<string,string> palette,AppearanceSettings settings){return new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(palette)+settings.discordAccent+settings.discordCustomColor+"|radius="+settings.radius;}
+ public static string Status {get {if(!BarAppearance.Settings.discordColorSync)return "Discord theme sync is off. No Discord theme is required to use Rime.";return File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),@"Equicord\themes\MaterialDiscord.theme.css"))?"Material theme found. Colors, corners and the selected background sync after Apply or wallpaper changes. Choose Material to restore the normal background.":"Material theme not found. Sync will safely skip it; your Discord client is unchanged.";}}
+ internal static string SyncKey(System.Collections.Generic.Dictionary<string,string> palette,AppearanceSettings settings){return new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(palette)+settings.discordAccent+settings.discordCustomColor+"|radius="+settings.radius+"|material="+settings.discordMaterial+"|tint="+settings.discordGlassTint+"|blur="+settings.discordGlassBlur+"|grain="+settings.discordGlassGrain+"|wallpaper="+WallpaperKey();}
+ static string WallpaperKey(){var path=BarAppearance.Wallpaper??WallpaperSource.Current();try{return path+"|"+(path==null?0:File.GetLastWriteTimeUtc(path).Ticks);}catch{return path??"";}}
  public static void Queue(bool force=false){var settings=BarAppearance.Settings;if(!settings.discordColorSync||PaletteOptions.Previewing)return;var palette=BarAppearance.Palette;string key=SyncKey(palette,settings);lock(gate){if(stopped||(!force&&key==lastKey))return;lastKey=key;pending=true;if(running)return;running=true;}Task.Run((Action)Run);}
  public static void Stop(){lock(gate){stopped=true;pending=false;}}
  static void Run(){while(true){lock(gate){if(stopped||!pending){running=false;return;}pending=false;}
@@ -68,7 +69,8 @@ static class DiscordMaterialSync {
    if(!File.Exists(script)||!File.Exists(theme))continue;
    var settings=BarAppearance.Settings;if(!settings.discordColorSync)continue;
    string palette=Path.Combine(AppCatalog.Folder,"wallpaper-theme.json");
-   string rounding=" -Roundedness "+settings.radius.ToString(System.Globalization.CultureInfo.InvariantCulture);
+   string material=DiscordGlassMaterial.Prepare(settings,BarAppearance.Wallpaper??WallpaperSource.Current(),BarAppearance.Palette);
+   string rounding=" -Roundedness "+settings.radius.ToString(System.Globalization.CultureInfo.InvariantCulture)+" -GlassFile \""+material+"\" -AppearanceFile \""+Path.Combine(AppCatalog.Folder,"bar-appearance.json")+"\"";
    string accent=settings.discordAccent=="secondary"?"--nord-7":"--nord-8";string extra=settings.discordAccent=="custom"&&PaletteOptions.Valid(settings.discordCustomColor)?" -AccentHex \""+settings.discordCustomColor+"\"":" -AccentKey \""+accent+"\"";
    if(BarAppearance.Palette==null&&settings.discordAccent!="custom")extra=" -SkipAccent";
    var info=new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),@"WindowsPowerShell\v1.0\powershell.exe"),"-NoProfile -ExecutionPolicy Bypass -File \""+script+"\" -Once -PaletteFile \""+palette+"\""+extra+rounding){UseShellExecute=false,CreateNoWindow=true,WindowStyle=System.Diagnostics.ProcessWindowStyle.Hidden};

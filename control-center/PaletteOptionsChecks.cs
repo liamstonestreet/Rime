@@ -5,6 +5,16 @@ static class PaletteOptionsChecks {
  public static void Run(){
   var raw=WallpaperPalette.Defaults();var settings=new AppearanceSettings{paletteMode="wallpaper",wallpaperColors=true};
   settings.Normalize();Check(settings.discordColorSync==false,"Discord integration must be opt-in");
+  Check(settings.discordMaterial=="material"&&settings.discordGlassBlur==55,"Glass must be opt-in and old settings must retain Material");
+  var glassSettings=settings.Copy();glassSettings.discordMaterial="liquid";glassSettings.discordGlassTint=999;glassSettings.discordGlassBlur=-10;glassSettings.discordGlassGrain=150;glassSettings.Normalize();Check(glassSettings.discordGlassTint==90&&glassSettings.discordGlassBlur==0&&glassSettings.discordGlassGrain==100,"Glass fields must be bounded");
+  Check(DiscordMaterialSync.SyncKey(null,settings)!=DiscordMaterialSync.SyncKey(null,glassSettings),"Changing the material must trigger sync without an accent change");
+  var imagePath=System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"discord-glass-fixture.png");var materialPath=System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"discord-material.json");
+  try{using(var picture=new System.Drawing.Bitmap(64,64)){using(var graphics=System.Drawing.Graphics.FromImage(picture)){graphics.Clear(System.Drawing.Color.Green);graphics.FillRectangle(System.Drawing.Brushes.Red,0,0,32,64);}picture.Save(imagePath,System.Drawing.Imaging.ImageFormat.Png);}
+   glassSettings.discordGlassBlur=55;DiscordGlassMaterial.Prepare(glassSettings,imagePath,raw);var glassJson=System.IO.File.ReadAllText(materialPath);var material=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<System.Collections.Generic.Dictionary<string,object>>(glassJson);Check((string)material["style"]=="liquid"&&((string)material["image"]).StartsWith("data:image/jpeg;base64,"),"Glass descriptor did not include bounded wallpaper");
+   using(var memory=new System.IO.MemoryStream(Convert.FromBase64String(((string)material["image"]).Split(',')[1])))using(var picture=System.Drawing.Image.FromStream(memory))Check(picture.Width<=960&&picture.Height<=960,"Discord must not receive full-resolution wallpaper");
+   using(var memory=new System.IO.MemoryStream(Convert.FromBase64String(((string)material["noise"]).Split(',')[1])))using(var texture=new System.Drawing.Bitmap(memory))Check(texture.GetPixel(0,0).A<=20,"Grain must be a subtle alpha layer, not an opaque image");
+   var stamp=System.IO.File.GetLastWriteTimeUtc(materialPath);DiscordGlassMaterial.Prepare(glassSettings,imagePath,raw);Check(stamp==System.IO.File.GetLastWriteTimeUtc(materialPath),"Unchanged glass material must not rewrite disk");
+  }finally{System.IO.File.Delete(imagePath);System.IO.File.Delete(materialPath);}
   var original=raw["--nord-8"];var edits=PaletteOptions.Edit(settings,"one.jpg");PaletteOptions.Set(edits,raw,"--nord-8","#22aa44",true);
   var adjusted=PaletteOptions.Resolve(raw,settings,"one.jpg");Check(adjusted["--nord-8"]=="#22aa44"&&adjusted["--nord-9"]!=raw["--nord-9"],"Accent variants did not derive");
   Check(PaletteOptions.Resolve(raw,settings,"two.jpg")["--nord-8"]==original,"Per-wallpaper edits leaked");Check(raw["--nord-8"]==original,"Raw palette mutated");

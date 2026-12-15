@@ -1,16 +1,22 @@
-using System;
+﻿using System;
 
 sealed class AppearanceSettings {
  public string paletteMode {get;set;}
  public System.Collections.Generic.Dictionary<string,string> customPalette {get;set;}
  public System.Collections.Generic.Dictionary<string,System.Collections.Generic.Dictionary<string,string>> wallpaperPalettes {get;set;}
  public bool discordColorSync {get;set;}
+ public string discordMaterial {get;set;}
+ public int discordGlassTint {get;set;}
+ public int discordGlassBlur {get;set;}
+ public int discordGlassGrain {get;set;}
  public string discordAccent {get;set;}
  public string discordCustomColor {get;set;}
  public string centerAnimation {get;set;}
  public string notificationAnimation {get;set;}
  public static readonly string[] PanelAnimations={"slide","fade"};
  public string fontFamily {get;set;}
+ [System.Web.Script.Serialization.ScriptIgnore] public int BarHeight {get{return BarHeightForScale(guiScale);}}
+ public int guiScale {get;set;}          // 75-125%, in 5% steps; bar content only, docking stays fixed
  public int fontRevision {get;set;}
  public bool frost {get;set;}           // frosted glass: the blurred wallpaper behind every surface
  public int blur {get;set;}             // 0-100, frost blur radius
@@ -39,13 +45,15 @@ sealed class AppearanceSettings {
  public int centerMaxHeight {get;set;}
  public int frame {get;set;}            // 0-24 px screen frame around each monitor (0 = off)
  public bool syncCorners {get;set;}     // GlazeWM window corners follow the corner radius
- public AppearanceSettings(){notificationShortcut="win+shift+n";fontFamily="Rubik";blur=50;brightness=50;radius=100;edgeStyle="flat";motion=100;motionStyle="smooth";indicatorStyle="classic";wallpaperIndicatorStyle="classic";borderWidth=1;centerWidth=759;centerMaxHeight=50;ribbonSensitivity=200;mediaPlayerHeight=100;lockScreenSync=true;lockScreenBlur=45;}
+ public AppearanceSettings(){discordMaterial="material";discordGlassTint=55;discordGlassBlur=55;discordGlassGrain=15;guiScale=100;notificationShortcut="win+shift+n";fontFamily="Rubik";blur=50;brightness=50;radius=100;edgeStyle="flat";motion=100;motionStyle="smooth";indicatorStyle="classic";wallpaperIndicatorStyle="classic";borderWidth=1;centerWidth=759;centerMaxHeight=50;ribbonSensitivity=200;mediaPlayerHeight=100;lockScreenSync=true;lockScreenBlur=45;}
  public static readonly string[] WallpaperIndicatorStyles={"classic","showcase","filmstrip"};
  public static readonly string[] IndicatorStyles={"classic","gallery","ribbon","zebar"};
  public static readonly string[] EdgeStyles={"flat","gradient","glow","none"},MotionStyles={"smooth","springy"};
  internal AppearanceSettings Copy(){return new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<AppearanceSettings>(new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(this));}
  internal void Normalize(){
   if(paletteMode!="adjusted"&&paletteMode!="custom")paletteMode="wallpaper";
+  if(discordMaterial!="frost"&&discordMaterial!="liquid")discordMaterial="material";
+  discordGlassTint=Math.Max(10,Math.Min(90,discordGlassTint));discordGlassBlur=Math.Max(0,Math.Min(100,discordGlassBlur));discordGlassGrain=Math.Max(0,Math.Min(100,discordGlassGrain));
   if(discordAccent!="secondary"&&discordAccent!="custom")discordAccent="primary";
   if(Array.IndexOf(PanelAnimations,centerAnimation)<0)centerAnimation="slide";
   if(Array.IndexOf(PanelAnimations,notificationAnimation)<0)notificationAnimation="slide";
@@ -53,10 +61,13 @@ sealed class AppearanceSettings {
   fontFamily=String.IsNullOrWhiteSpace(fontFamily)?"Rubik":fontFamily.Trim();
   if(Array.IndexOf(IndicatorStyles,indicatorStyle)<0)indicatorStyle="classic";
   if(Array.IndexOf(WallpaperIndicatorStyles,wallpaperIndicatorStyle)<0)wallpaperIndicatorStyle="classic";
+  guiScale=NormalizeGuiScale(guiScale);
   Func<int,int> pct=v=>Math.Max(0,Math.Min(100,v));
   surfaceContrast=pct(surfaceContrast);lockScreenBlur=pct(lockScreenBlur);mediaPlayerHeight=Math.Max(75,Math.Min(175,mediaPlayerHeight));ribbonSensitivity=Math.Max(25,Math.Min(400,ribbonSensitivity));centerMaxHeight=Math.Max(25,Math.Min(90,centerMaxHeight));centerWidth=Math.Max(480,Math.Min(1200,centerWidth));
   transparency=pct(transparency);grain=pct(grain);blur=pct(blur);brightness=pct(brightness);radius=Math.Max(0,Math.Min(200,radius));if(Array.IndexOf(EdgeStyles,edgeStyle)<0)edgeStyle="flat";motion=Math.Max(0,Math.Min(200,motion));borderWidth=Math.Max(1,Math.Min(8,borderWidth));frame=Math.Max(0,Math.Min(24,frame));if(Array.IndexOf(MotionStyles,motionStyle)<0)motionStyle="smooth";
  }
+ internal static int BarHeightForScale(int scale){return (int)Math.Round(50*NormalizeGuiScale(scale)/100.0,MidpointRounding.AwayFromZero);}
+ internal static int NormalizeGuiScale(int value){return (int)(Math.Round(Math.Max(75,Math.Min(125,value))/5.0,MidpointRounding.AwayFromZero)*5);}
  public static AppearanceSettings Load(){return new AppearanceSettingsStore(System.IO.Path.Combine(AppCatalog.Folder,"bar-appearance.json")).Load();}
  public void Save(){new AppearanceSettingsStore(System.IO.Path.Combine(AppCatalog.Folder,"bar-appearance.json")).Save(this);}
 }

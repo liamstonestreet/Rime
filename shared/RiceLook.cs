@@ -74,6 +74,9 @@ static class Roundness {
 
 /// <summary>Portable archive fonts, shared by all native rice helpers.</summary>
 static class RiceFont {
+ // Transparent windows need grayscale glyphs; Ideal metrics retain custom-font overhangs.
+ public static void SmoothText(DependencyObject target){TextOptions.SetTextFormattingMode(target,TextFormattingMode.Ideal);TextOptions.SetTextRenderingMode(target,TextRenderingMode.Grayscale);TextOptions.SetTextHintingMode(target,TextHintingMode.Fixed);}
+
  public static readonly string Folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),"99 - Archive","Fonts");
  static System.Collections.Generic.Dictionary<string,FontFamily> families=new System.Collections.Generic.Dictionary<string,FontFamily>(StringComparer.OrdinalIgnoreCase);
  static readonly System.Windows.Threading.DispatcherTimer timer=new System.Windows.Threading.DispatcherTimer();
@@ -82,13 +85,15 @@ static class RiceFont {
   Refresh();
   timer.Interval=TimeSpan.FromMilliseconds(500);timer.Tick+=delegate{var font=Current;var app=Application.Current;if(app!=null)foreach(Window window in app.Windows)if(window.FontFamily!=font)window.FontFamily=font;};timer.Start();
  }
+ public static readonly string DownloadFolder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Rime","Fonts");
  public static void Refresh(){
   var found=new System.Collections.Generic.Dictionary<string,FontFamily>(StringComparer.OrdinalIgnoreCase);
   try{var bundled=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Fonts");if(Directory.Exists(bundled))foreach(var family in Fonts.GetFontFamilies(new Uri(bundled+Path.DirectorySeparatorChar)))foreach(var name in family.FamilyNames.Values)found[name]=family;}catch{}
-  try{if(Directory.Exists(Folder))foreach(var dir in new[]{Folder}.Concat(Directory.GetDirectories(Folder,"*",SearchOption.AllDirectories)))try{foreach(var f in Fonts.GetFontFamilies(new Uri(dir+Path.DirectorySeparatorChar)))foreach(var name in f.FamilyNames.Values)if(!found.ContainsKey(name))found[name]=f;}catch{}}catch{}
+  try{foreach(var root in new[]{DownloadFolder,Folder}.Where(Directory.Exists))foreach(var dir in new[]{root}.Concat(Directory.GetDirectories(root,"*",SearchOption.AllDirectories)))try{foreach(var f in Fonts.GetFontFamilies(new Uri(dir+Path.DirectorySeparatorChar)))foreach(var name in f.FamilyNames.Values)if(!found.ContainsKey(name))found[name]=f;}catch{}}catch{}
   revision=AppearanceFile.Get("fontRevision",0);families=found;lastName=null;current=null;webName=null;webData=null;
  }
- public static string[] Names {get{return families.Keys.OrderBy(x=>x,StringComparer.OrdinalIgnoreCase).Take(7).ToArray();}}
+ public static string[] Names {get{return families.Keys.OrderBy(x=>x,StringComparer.OrdinalIgnoreCase).ToArray();}}
+ public static FontFamily PreviewFamily(string name){FontFamily family;if(!String.IsNullOrEmpty(name)&&families.TryGetValue(name,out family))return family;try{return new FontFamily(name??"Segoe UI");}catch{return new FontFamily("Segoe UI");}}
  public static string Name {get{return AppearanceFile.StringValue("fontFamily","Rubik");}}
  public static FontFamily Current {get{if(revision!=AppearanceFile.Get("fontRevision",0))Refresh();var name=Name;if(current==null||name!=lastName){lastName=name;if(!families.TryGetValue(name,out current))try{current=name=="Rubik"?new FontFamily(new Uri(AppDomain.CurrentDomain.BaseDirectory),"./Fonts/#Rubik"):new FontFamily(name);}catch{current=new FontFamily("Segoe UI");}}return current;}}
  static string webName,webData;

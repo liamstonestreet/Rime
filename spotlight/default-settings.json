@@ -1,0 +1,12 @@
+{
+  "shortcutEnabled": true,
+  "searchApps": true,
+  "searchWindows": true,
+  "automaticFiles": true,
+  "webFallback": true,
+  "calculator": true,
+  "maxResults": 12,
+  "width": 720,
+  "webEngine": "google",
+  "fileRoots": ["Desktop", "Documents", "Downloads"]
+}

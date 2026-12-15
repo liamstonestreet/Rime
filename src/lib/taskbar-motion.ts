@@ -1,3 +1,4 @@
+import {barGuiScale} from './gui-scale';
 // Animate layout changes, never a permanent render loop. Slots move independently
 // of button hover/press effects, and departing buttons cannot receive input.
 export function taskbarMotion(root: () => HTMLElement) {
@@ -35,7 +36,7 @@ export function taskbarMotion(root: () => HTMLElement) {
       const ghost = node.cloneNode(true) as HTMLElement;
       ghost.removeAttribute('data-task-key'); ghost.classList.add('is-task-ghost');
       ghost.setAttribute('aria-hidden', 'true'); ghost.inert = true;
-      Object.assign(ghost.style, {position:'fixed', left:rect.left+'px', top:rect.top+'px', width:rect.width+'px', height:rect.height+'px'});
+      Object.assign(ghost.style, {position:'fixed', left:rect.left/barGuiScale()+'px', top:rect.top/barGuiScale()+'px', width:rect.width/barGuiScale()+'px', height:rect.height/barGuiScale()+'px'});
       element.parentElement!.appendChild(ghost); ghosts.add(ghost);
       animate(ghost, [{opacity:1, transform:'scale(1)'}, {opacity:0, transform:'translateY(5px) scale(.72)'}], options.duration * .8, options.easing, () => { ghost.remove(); ghosts.delete(ghost); });
     }
@@ -54,7 +55,7 @@ export function taskbarMotion(root: () => HTMLElement) {
       for (const {node, rect, old} of moves) {
         if (!old) animate(node, [{opacity:0, transform:'translateY(6px) scale(.7)'}, {opacity:1, transform:'translateY(0) scale(1)'}], options.duration, options.easing);
         else {
-          const x = old.left - rect.left, y = old.top - rect.top;
+          const x = (old.left - rect.left)/barGuiScale(), y = (old.top - rect.top)/barGuiScale();
           if (Math.abs(x) > .5 || Math.abs(y) > .5) animate(node, [{transform:`translate(${x}px,${y}px)`}, {transform:'translate(0,0)'}], options.duration, options.easing);
           if (old.state !== node.dataset.taskState) {
             const button = node.querySelector<HTMLElement>('button');

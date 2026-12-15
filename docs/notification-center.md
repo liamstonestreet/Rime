@@ -2,7 +2,7 @@
 
 Notifications remains separate from Control Center. Click the Notifications bell widget (initially before the workspaces), to toggle a full-height panel on that monitor. The panel fills the height below Zebar down to the bottom of the display, keeping the bar accessible. Only the notification list scrolls; the header, search, filters, controls and footer remain fixed.
 
-**Win+Shift+N** toggles the panel on the active window's monitor. Change it in **Configure > Keybinds > Notification center**. Press Enter or leave the field to apply; blank disables it. Conflicting shortcuts report an error and retain the previous working binding. Shortcut registration uses its own message-only window and does not change GlazeWM workspace bindings. Games suppress panel activation.
+**Win+Shift+N** toggles the panel on the active window's monitor. Change it in **Configure > Keyboard shortcuts > Notification center**. Press Enter or leave the field to apply; blank disables it. Conflicting shortcuts report an error and retain the previous working binding. Shortcut registration uses its own message-only window and does not change GlazeWM workspace bindings. Games suppress panel activation.
 
 Escape, Close, clicking outside, or activating the bell/shortcut again dismisses the panel. It retains themed tint/frost, matching corners and edge styling, slide-in/out animation, unread counts, filters and notification-card animations. Hover alone no longer opens it. There is no edge gesture or frame-off handle, and the old edge sampler is not built into the runtime. Old edge settings are ignored and removed when appearance settings are next saved.
 

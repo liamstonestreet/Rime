@@ -53,9 +53,10 @@ Re-run the bootstrap to update, or run `install.ps1` from an existing local sour
 Fresh installs start with Sora, wallpaper-matched frost, blur 45, brightness 30, transparency 40, grain 10, contrast 70, roundedness 135%, and Fade for CC and Notifications. Existing installs keep their saved appearance settings.
 
 1. **Open Control Center:** hover the bar's clock to preview it, or click to pin it open.
-2. **Configure the bar:** in **Configure → Widgets & layout**, choose what appears and where, then Apply.
+2. **Configure the bar:** in **Configure → Bar widgets & layout**, choose what appears and where, then Apply.
 3. **Choose a look:** adjust fonts, wallpaper colors, transparency, blur, contrast, grain, rounded corners, and the screen frame. CC width and maximum height are editable.
-4. **Browse wallpapers:** hold **Right Ctrl**, browse, then release to apply. Appearance → Wallpaper library selects your own folder or returns to the presets.
+   Under **Appearance > Typography & scale**, **Browse Google Fonts** searches Google's public font repository. Select a family for a regular-style preview with editable sample text, then **Download & use**. Fonts and their licenses are saved privately in `%LOCALAPPDATA%\Rime\Fonts`, remain available after rebuilds, and do not require administrator access or a Windows font installation. Internet access is needed for new previews/downloads; an unavailable or unsupported font leaves your current font unchanged.
+4. **Browse wallpapers:** hold **Right Ctrl**, browse, then release to apply. Configure → Wallpaper library selects your own folder or returns to the presets.
 5. **Set up workspaces:** pin apps from their taskbar context menu and configure assignment rules for your workflow.
 
 GlazeWM owns the workspaces and launches the recovery runtime. Start GlazeWM to start the rice; configure GlazeWM to launch at sign-in if you want Rime available after every login.
@@ -73,20 +74,24 @@ GlazeWM owns the workspaces and launches the recovery runtime. Start GlazeWM to 
 
 ### Control Center
 
-**Appearance → Colors** shows extracted wallpaper swatches and editable theme colors, with HEX/RGB fields, HSL sliders, per-wallpaper adjustments, and a persistent Custom palette. Preview edits before Apply; Cancel restores the saved palette. Optional Discord Material sync is off by default and safely skips missing themes. [Color controls](docs/colors.md).
+**Appearance → Theme colors** shows extracted wallpaper swatches and editable theme colors, with HEX/RGB fields, HSL sliders, per-wallpaper adjustments, and a persistent Custom palette. Preview edits before Apply; Cancel restores the saved palette. Optional Discord Material sync is off by default and safely skips missing themes. Under **Appearance > App windows & themes > Discord**, try Frosted glass or Liquid glass with separate tint, blur and grain controls. These use a local blurred wallpaper, keep text opaque, and can be reverted with Material. [Color controls](docs/colors.md).
 
 | Tab | Controls |
 | --- | --- |
 | **Menu** | Sunday-first month calendar, selectable dates, daily event/task timeline, and a compact calendar/timeline layout. |
-| **Audio** | Media playback, expandable Spotify lyrics, flowing audio ribbons, player height/sensitivity, master volume, stereo balance, input/output devices, microphone mute, and per-app volumes. |
-| **Appearance** | Colors, fonts, wallpaper library, blur, grain, contrast, corners, screen frame, indicator styles, and panel animations. |
-| **Configure** | Widgets/layout, GlazeWM window-management settings, and keybinds. |
+| **Audio** | Media playback, expandable Spotify lyrics, master volume, stereo balance, input/output devices, microphone mute, and per-app volumes. |
+| **Appearance** | Theme colors, typography, glass/texture, corners/screen frame, animations, panel/indicator styles, media-player/visualizer styling, app-window themes, and lock-screen styling. |
+| **Configure** | Bar widgets/layout, workspace visibility behavior, wallpaper library, app tint exclusions, Spotlight search settings and launch group, and keyboard shortcuts. |
 | **Focus** | Optional goal, custom work/break durations, pause/resume, extra time, session counts, and reversible distraction hiding. |
+
+Appearance and Configure use animated expandable sections with highlighted open headers and outlined content. **Appearance → Typography & scale** includes **Zebar GUI scale** (75-125%, in 5% steps). It scales bar widgets, spacing, text, click targets and the custom power screen. Bar height follows that same scale (50 px at 100%, 53 px at 105%). Changes apply on release, resizing the existing bar and updating its Windows reserved area together. CC connectors, Notifications and the frame follow its measured edge. There is no separate height setting. Crowded groups remain horizontally scrollable. Visual changes generally save immediately; palette edits use **Apply colors**, layout edits use **Apply**, and Discord has its own **Apply Discord settings** button.
 
 CC and Notifications each have independent **Slide** or **Fade** opening/closing styles. Panel height follows the selected monitor and configured limit; longer pages scroll.
 
 
 ### Spotlight
+
+**Configure > Spotlight** controls the Ctrl+Space shortcut, automatic search sources, file-search folders, web engine, maximum result count, floating width and `/openall` launch group. Use **Apply Spotlight settings** to save; search changes update the running helper. Disabling the shortcut removes Rime's owned GlazeWM binding and survives reinstalling. Bar visibility remains in Widgets & layout.
 
 Search installed apps, running windows, local files/folders, websites, and Windows Settings. Calculate expressions, convert units, and copy results without opening a browser.
 
@@ -110,7 +115,7 @@ Hold **Left Alt** for the workspace indicator. Choose **Classic**, **Gallery**, 
 
 Hold **Right Ctrl** for wallpapers. Choose **Classic**, **Showcase**, or **Filmstrip**; browse categories with Up/Down and images with Left/Right or `[` / `]`. Release to apply, or Escape to cancel.
 
-The bundled **44 wallpapers** are organized into **Elden Ring, Ghibli, Nature, and Space**. **All** combines every category. Add JPG/JPEG, PNG, or BMP images to your library; top-level subfolders become categories. Appearance → Wallpaper library provides **Choose folder**, **Open folder**, and **Use presets**. Existing users keep their selected folder on updates.
+The bundled **44 wallpapers** are organized into **Elden Ring, Ghibli, Nature, and Space**. **All** combines every category. Add JPG/JPEG, PNG, or BMP images to your library; top-level subfolders become categories. Configure → Wallpaper library provides **Choose folder**, **Open folder**, and **Use presets**. Existing users keep their selected folder on updates.
 
 Wallpaper changes coordinate the desktop fade and theme colors. Optional lock-screen sync creates a blurred copy with configurable blur. [Wallpaper categories](docs/wallpaper-categories.md) · [Lock-screen sync](docs/lock-screen-sync.md).
 
@@ -137,7 +142,7 @@ Focus sessions support custom work/break timers and an optional goal. Distractio
 | Apply/cancel wallpaper | Release the hold key / Escape |
 | Toggle Notifications | Win+Shift+N or click the bell |
 
-Indicator hold keys and the notification shortcut are editable at the bottom of **Configure**. These are separate from GlazeWM's workspace bindings.
+Indicator hold keys and the notification shortcut are editable in **Configure > Keyboard shortcuts**. These are separate from GlazeWM's workspace bindings.
 
 ## Optional integrations
 
@@ -153,13 +158,17 @@ Rime runs without Spotify, Discord, Obsidian, Google services, or Windhawk.
 ## Troubleshooting and development
 
 - **An optional feature is empty:** check its connection/setup guide above; enabling a widget does not install or authenticate its app.
-- **Wallpapers missing:** check Appearance → Wallpaper library, then reopen the picker after changing folders.
+- **Wallpapers missing:** check Configure → Wallpaper library, then reopen the picker after changing folders.
 - **Startup/recovery issues:** inspect `runtime.log` and `wallpaper.log` in the installed pack. [Runtime recovery](docs/runtime-recovery.md).
 - **Changes not visible:** rebuild/reinstall from the source folder. `-Rebuild` recompiles all helpers; `-NoRestart` installs without restarting them.
 
 Rime uses a Solid/TypeScript bar, .NET Framework/WPF helpers, and local authenticated WebSocket bridges. Internal executable/pack names remain `Rime*` and `rime` for existing-install compatibility. [Architecture and source map](docs/architecture-guide.md).
 
 Build the bar with `npm.cmd ci` followed by `npm.cmd run build -- --configLoader runner`. Each native helper has a `build.ps1`. Tests and preview renderers live beside their source and under `checks/` and `scripts/`; generated output is ignored by Git. Helper builds need the dependencies provisioned by the installer. See the [performance notes](docs/performance.md) for measurement guidance; smoothness and resource use depend on hardware and workload.
+
+Browser checks require Playwright and Chromium or Edge. Install Playwright locally, or set `RIME_PLAYWRIGHT_MODULE` to an existing Playwright module directory. Tests do not depend on a developer-specific installation path.
+
+The installer does not modify Windows taskbar styling or flyout placement. The withdrawn experimental flyout patches are not distributed. For machines that applied those local experiments, `scripts/restore-windows-taskbar.ps1` uses the original backups to restore taskbar styling and the original flyout library, disable the patched mod, retain icon/clock alignment, and restart Explorer. Run it explicitly in Administrator PowerShell; pass `-BackupRoot` if your backups are elsewhere. It is not needed on fresh installations.
 
 ## Upgrading from the old folder name
 

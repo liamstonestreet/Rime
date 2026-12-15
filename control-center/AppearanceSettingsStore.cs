@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Web.Script.Serialization;
@@ -13,6 +13,7 @@ sealed class AppearanceSettingsStore:IAppearanceSettingsStore {
  public void Save(AppearanceSettings settings){lock(gate){var serializer=new JavaScriptSerializer();var copy=settings.Copy();copy.Normalize();Dictionary<string,object> document=null;
   if(File.Exists(path))try{document=serializer.Deserialize<Dictionary<string,object>>(File.ReadAllText(path));}catch{}
   if(document==null)document=new Dictionary<string,object>();
+  document.Remove("barHeight"); // Retired independent height; GUI scale is authoritative.
   foreach(var pair in serializer.Deserialize<Dictionary<string,object>>(serializer.Serialize(copy)))document[pair.Key]=pair.Value;
   string folder=Path.GetDirectoryName(path);if(!String.IsNullOrEmpty(folder))Directory.CreateDirectory(folder);
   string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";

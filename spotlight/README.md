@@ -1,32 +1,23 @@
 # Rime Spotlight
 
-Type in Search beside CPU in LiamTesting. Matching apps appear below the field;
-Up/Down selects, Enter opens, Escape or leaving the field dismisses it.
-Click the magnifying glass or press Ctrl+Space for floating Spotlight.
+Type in the bar's search field, click its magnifier for floating search, or use Ctrl+Space when enabled. Up/Down selects, Enter opens, Escape dismisses; Tab completes a command and Ctrl+C copies a result.
 
-The bar keeps one authenticated loopback WebSocket connection to the resident
-helper. Typing is coalesced for 20ms; arrow navigation sends one selection action.
-No process starts, request files, catalog reads, or window repositioning occur on
-the typing/navigation hot path. The catalog is loaded once at startup. Reinstall
-or restart the helper after refreshing the app catalog.
+## Configuration
 
-Both modes use native acrylic with a translucent neutral tint. Background blur
-is composed by Windows rather than captured screenshots or a CPU blur loop.
-The desktop's transparency settings still determine whether Windows shows blur.
+Open **Configure > Spotlight** in Control Center. Changes use **Apply Spotlight settings**:
 
-`../rebuild.sh` builds and installs the bar and helper. `install.ps1` refreshes the
-Start-app catalog. Build both pieces together: `BridgeKey.cs` and
-`../src/lib/spotlight-bridge.ts` contain matching local connection credentials.
-The server binds only to 127.0.0.1:6137, accepts token-authenticated WebSockets,
-limits message sizes/connections, and launches only catalog app identifiers.
-The shortcut's occasional helper invocation still uses its named-event handoff.
+- Enable/disable the default Ctrl+Space shortcut. Rime edits only its owned GlazeWM binding, preserves other bindings, rejects conflicts, and retains this choice during installation. Explicit launches and the bar search remain available when the shortcut is off.
+- Choose automatic apps, running windows, files/folders, web fallback and calculator suggestions. Explicit slash commands remain available even when their automatic source is off.
+- Set file-search folders, one per line. Desktop, Documents and Downloads are portable tokens; environment variables and full paths are accepted. Blank searches no folders. Existing dependency/system/reparse-point exclusions and scan limits still apply.
+- Choose Google, DuckDuckGo or Bing, maximum results (5-20), and floating width (480-1000 logical pixels, constrained to the monitor). Width applies when opening the floating window.
+- Select `/openall` apps using the separate **Save app list** button. `/closeall` immediately terminates workspace apps and can lose unsaved changes.
 
-Appearance and matching: `RimeSpotlight.cs`. Transport: `SearchBridge.cs`.
-Bar input: `../src/components/bar/spotlight.tsx`; styling: `../src/frost-bar.css`.
-`Filter` is the future slash-command routing point. Slash commands aren't implemented.
+The local `spotlight-settings.json` is ignored by Git. A debounced watcher updates the running helper, cancels obsolete queries and invalidates the file cache without restarting. Apply runs configuration writes and the GlazeWM reload off the CC UI thread. The bar field's visibility/position remain in **Bar widgets & layout**; shared font, corners and motion are in Appearance.
 
-`node spotlight/benchmark.cjs` exercises live search/navigation and dismisses its
-panel afterward; it launches no apps. It reports handler/round-trip timing,
-process identity, catalog reads, and arrow-triggered filter passes.
+## Search behavior
 
-Motion: 300ms downward reveal and 360ms upward close, with three subtle fading wisps at the top. The actual native window height animates so the acrylic bottom edge moves with the reveal; the contents keep their full layout height and are cropped without reflow. Animation timers run only during transitions; reduced-motion preferences disable the effect. Rapid reopening cancels the close.
+Search apps, running windows, local files/folders, URLs, calculations and Windows Settings. Type `/help` for commands, including `/apps`, `/files`, `/folders`, `/windows`, `/calc`, `/web`, `/settings`, `/copy`, `/openall`, `/closeall` and `/refresh`. `/refresh` refreshes app/window discovery and the file cache.
+
+The bar uses an authenticated loopback WebSocket to the resident helper. The native floating/dropdown windows use acrylic where Windows supports it. Search performance still needs separate profiling; these configuration controls do not claim to fix its existing lag.
+
+Build with `powershell -NoProfile -ExecutionPolicy Bypass -File spotlight/build.ps1`. For isolated checks, add `-Checks`, then run `spotlight/checks/SpotlightChecks.exe --check`. They cover shortcut patching/conflicts, settings bounds, source switches, commands, file fixtures and layout without changing live bindings or opening apps.

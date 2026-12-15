@@ -1,6 +1,6 @@
 # Colors
 
-Open **Appearance → Colors**. Rime requests up to eight representative wallpaper swatches and generates seventeen wallpaper-theme colors. The swatch count can be smaller for simple images. Fixed status/fallback colors are separate.
+Open **Appearance → Theme colors**. Rime requests up to eight representative wallpaper swatches and generates seventeen wallpaper-theme colors. The swatch count can be smaller for simple images. Fixed status/fallback colors are separate.
 
 The top swatches show the extracted image colors and sampled coverage in their tooltips. Click one to make it the primary accent. The theme-color strip shows the generated roles; click any chip to edit it. Basic mode names Background, Surface, Primary accent, Secondary accent, Text, and Border. Enable Advanced to select every generated variable individually.
 
@@ -18,9 +18,9 @@ Palette extraction is cached separately from overrides. Slider previews are debo
 
 ## Discord (optional)
 
-Enable **Sync Discord Material accent** inside Colors, select **Primary**, **Secondary**, or **Custom / wallpaper swatch**, and press **Apply Discord settings**. The custom field accepts a swatch's HEX value; selecting a wallpaper swatch as the primary also lets Discord follow that selection.
+Open **Appearance > App windows & themes > Discord** and check **Enable Discord Material integration (optional)**, select **Primary**, **Secondary**, or **Custom / wallpaper swatch**, and press **Apply Discord settings**. The custom field accepts a swatch's HEX value; selecting a wallpaper swatch as the primary also lets Discord follow that selection.
 
-Sync defaults to off. It only targets an existing `%APPDATA%\Equicord\themes\MaterialDiscord.theme.css`. It does not install Equicord, download Material, enable a theme, or alter other Discord clients/themes. Missing themes are skipped. The status explains whether sync is off or the target exists. This integration changes Material's accent HSL variables, not every Discord background color. [Script details and diagnostics](../integrations/discord/README.md).
+Sync defaults to off. It only targets an existing `%APPDATA%\Equicord\themes\MaterialDiscord.theme.css`. It does not install Equicord, download Material, enable a theme, or alter other Discord clients/themes. Missing themes are skipped. The status explains whether sync is off or the target exists. Accent sync changes Material's HSL variables. In the same Discord section, **Background material** also offers Frosted glass and Liquid glass, with staged tint, blur and grain controls. Choose Material to restore its normal background. [Script details and diagnostics](../integrations/discord/README.md).
 
 The automatic primary may differ from the wallpaper's largest region because vividness contributes to its score. Choosing Secondary or an extracted swatch gives explicit control rather than assuming every green wallpaper should generate the same green accent.
 
@@ -30,4 +30,4 @@ The native suite covers draft deep copies, override isolation, family derivation
 
 The color wheel beside HEX/RGB edits hue and saturation for the selected role. Click or drag, or focus it and use Left/Right for hue and Up/Down for saturation. The Lightness slider controls brightness independently. The marker follows changes from HEX, RGB, sliders, and role selection. Edits use the existing preview / Apply / Cancel flow.
 
-App tint exclusions live in Configure, above GlazeWM. They only exclude named executables from the optional Windhawk wallpaper-tint effect; they do not alter tiling or workspace placement. Spotlight's /openall app list is also in Configure, following Widgets & layout.
+App tint exclusions live in **Configure → App integration exclusions**. They only exclude named executables from the optional Windhawk wallpaper-tint effect; they do not alter tiling or workspace placement. Spotlight's /openall app list lives in **Configure > Spotlight > Launch group (/openall)**.

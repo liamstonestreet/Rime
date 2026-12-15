@@ -81,13 +81,22 @@ test('taskbar retains transient provider gaps, updates workspace moves, and imme
  const ledger=new TaskWindowLedger(3000),app={id:'a',handle:123,processName:'Example',hasFocus:true};
  const initial=ledger.update(new Map([['1',[app]]]),0);assert.equal(initial.get('1')[0],app);
  const gap=ledger.update(new Map(),100);assert.equal(gap.get('1')[0].id,'a');assert.equal(gap.get('1')[0].hasFocus,false);
- assert.equal(ledger.probes().length,1);assert.equal(ledger.probes().length,0,'Missing windows should be probed once, without idle polling');
+ assert.equal(ledger.probes(100).length,1);assert.equal(ledger.probes(100).length,0,'Duplicate refreshes must not repeat a probe immediately');assert.equal(ledger.deadline(),200);assert.equal(ledger.probes(199).length,0);assert.equal(ledger.probes(200).length,1,'A missing window must be rechecked after its close animation starts');
  assert.equal(ledger.update(new Map(),1000).get('1').length,1);
  const returned={...app,id:'re-registered'};const back=ledger.update(new Map([['2',[returned]]]),1100);
  assert.equal(back.has('1'),false);assert.equal(back.get('2')[0].id,'re-registered');assert.equal(ledger.deadline(),Infinity);
  assert.equal(ledger.confirm('a',123,false),false,'A stale close reply must not remove a returned/reused HWND');
  ledger.update(new Map(),1200);assert.equal(ledger.confirm('re-registered',123,false),true);assert.equal(ledger.update(new Map(),1201).size,0);
  ledger.update(new Map([['1',[app]]]),2000);ledger.update(new Map(),2100);assert.equal(ledger.update(new Map(),5100).size,0,'Prolonged hide/tray-close must eventually leave the taskbar');
+});
+
+test('close during native animation is removed on the next short probe without shortening minimize protection',async()=>{
+ const {TaskWindowLedger}=await import('../src/lib/taskbar-windows.ts');
+ const app={id:'closing',handle:91,processName:'Example',hasFocus:false};const ledger=new TaskWindowLedger();
+ ledger.update(new Map([['1',[app]]]),0);assert.equal(ledger.probes(0).length,0);assert.equal(ledger.deadline(),Infinity,'Known windows need no polling');
+ ledger.update(new Map(),10);assert.equal(ledger.probes(10).length,1);assert.equal(ledger.confirm(app.id,app.handle,true),false,'Still-live close animation keeps its icon');
+ assert.equal(ledger.deadline(),110);ledger.update(new Map(),110);assert.equal(ledger.probes(110).length,1);assert.equal(ledger.confirm(app.id,app.handle,false),true);assert.equal(ledger.update(new Map(),110).size,0);assert.equal(ledger.deadline(),Infinity,'Confirmed close cancels further polling');
+ ledger.update(new Map([['1',[app]]]),200);ledger.update(new Map(),210);ledger.probes(210);ledger.confirm(app.id,app.handle,true);assert.equal(ledger.update(new Map(),1000).get('1').length,1,'A live minimized window must not disappear early');ledger.update(new Map([['1',[app]]]),1100);assert.equal(ledger.deadline(),Infinity,'Returning window stops polling');
 });
 
 test('re-registration after native animation preserves unpinned and pinned icon nodes',()=>{

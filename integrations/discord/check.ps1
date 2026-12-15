@@ -4,6 +4,7 @@ New-Item -ItemType Directory $fixture | Out-Null
 $palette=Join-Path $fixture 'palette.json';$theme=Join-Path $fixture 'theme.css';$log=Join-Path $fixture 'sync.log'
 $appearance=Join-Path $fixture 'appearance.json'
 [IO.File]::WriteAllText($appearance,'{}')
+$glassFile=Join-Path $fixture 'glass.json'
 $culture=[Threading.Thread]::CurrentThread.CurrentCulture
 try {
  [Threading.Thread]::CurrentThread.CurrentCulture=[Globalization.CultureInfo]'fr-FR'
@@ -45,11 +46,41 @@ try {
  [IO.File]::WriteAllText($palette,'{"--nord-8":"#00ff00"}')
  & "$PSScriptRoot/sync-material.ps1" -Once -SkipAccent -Roundedness 0 -PaletteFile $palette -ThemeFile $theme -AppearanceFile $appearance -LogFile $log
  if([IO.File]::ReadAllText($theme) -notmatch '--accent-hue: 0;'){throw 'Disabled wallpaper colors applied a stale palette during radius-only sync'}
+
+ # Glass is independent of radius/accent, uses validated data images, and is reversible.
+ Add-Type -AssemblyName System.Drawing
+ $bitmap=New-Object Drawing.Bitmap 8,8
+ $buffer=New-Object IO.MemoryStream
+ try{$bitmap.SetPixel(0,0,[Drawing.Color]::Lime);$bitmap.Save($buffer,[Drawing.Imaging.ImageFormat]::Jpeg);$jpeg='data:image/jpeg;base64,'+[Convert]::ToBase64String($buffer.ToArray())}finally{$bitmap.Dispose();$buffer.Dispose()}
+ $noise='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg=='
+ foreach($style in @('frost','liquid','frost')){
+  @{style=$style;tint=55;image=$jpeg;noise=$noise;tone='#20322a'}|ConvertTo-Json -Compress|Set-Content -LiteralPath $glassFile -Encoding UTF8
+  & "$PSScriptRoot/sync-material.ps1" -Once -SkipAccent -Roundedness 100 -GlassFile $glassFile -PaletteFile $palette -ThemeFile $theme -AppearanceFile $appearance -LogFile $log
+  $result=[IO.File]::ReadAllText($theme)
+  if(([regex]::Matches($result,'/\* Rime glass: start \*/')).Count -ne 1 -or $result -notmatch '--rime-glass-base: color-mix' -or $result -notmatch 'data:image/jpeg;base64,' -or $result -notmatch '/\* user rule \*/'){throw 'Glass scope, image or custom CSS preservation failed'}
+  if($result -match 'backdrop-filter|filter: blur|opacity: 0\.'){throw 'Glass must not add per-message GPU filters or whole-window opacity'}
+  if($style -eq 'liquid' -and $result -notmatch 'inset 0 1px'){throw 'Liquid glass rim missing'}
+  $stamp=[IO.File]::GetLastWriteTimeUtc($theme)
+  & "$PSScriptRoot/sync-material.ps1" -Once -SkipAccent -Roundedness 100 -GlassFile $glassFile -PaletteFile $palette -ThemeFile $theme -AppearanceFile $appearance -LogFile $log
+  if([IO.File]::GetLastWriteTimeUtc($theme) -ne $stamp){throw 'Unchanged glass rewrites theme'}
+ }
+ $before=[IO.File]::ReadAllText($theme)
+ @{style='liquid';tint=55;image='data:image/jpeg;base64,invalid); bad css';noise=$noise}|ConvertTo-Json -Compress|Set-Content -LiteralPath $glassFile -Encoding UTF8
+ $rejected=$false;try{& "$PSScriptRoot/sync-material.ps1" -Once -SkipAccent -Roundedness 100 -GlassFile $glassFile -ThemeFile $theme -AppearanceFile $appearance -LogFile $log}catch{$rejected=$true}
+ if(-not $rejected -or [IO.File]::ReadAllText($theme) -ne $before){throw 'Invalid image must leave theme intact'}
+ @{style='liquid';image=$null}|ConvertTo-Json -Compress|Set-Content -LiteralPath $glassFile -Encoding UTF8
+ & "$PSScriptRoot/sync-material.ps1" -Once -SkipAccent -Roundedness 100 -GlassFile $glassFile -ThemeFile $theme -AppearanceFile $appearance -LogFile $log
+ if([IO.File]::ReadAllText($theme) -ne $before){throw 'Unavailable wallpaper must retain previous glass'}
+ [IO.File]::WriteAllText($glassFile,'{"style":"material"}')
+ & "$PSScriptRoot/sync-material.ps1" -Once -SkipAccent -Roundedness 100 -GlassFile $glassFile -ThemeFile $theme -AppearanceFile $appearance -LogFile $log
+ $restored=[IO.File]::ReadAllText($theme)
+ if($restored -match 'Rime glass:' -or $restored -notmatch 'Rime roundedness:' -or $restored -notmatch '/\* user rule \*/'){throw 'Material must remove only owned glass, keeping other settings'}
+ Write-Output 'PASS: frost/liquid glass, bounded/validated images, idempotence, missing wallpaper retention, invalid-data preservation and Material rollback. Fixture files only.'
  Write-Output 'PASS: accent HSL/fallback, French locale, radius 0/55/100/135/200%, non-compounding/idempotent overrides, independent corners without a palette, CSS preservation and optional/missing theme. Fixture files only.'
 
 }finally{
  [Threading.Thread]::CurrentThread.CurrentCulture=$culture
  # Delete only the exact files this test created, within its unique fixture directory.
- foreach($file in @($palette,$theme,$log,$appearance)){if(Test-Path -LiteralPath $file){Remove-Item -LiteralPath $file}}
+ foreach($file in @($palette,$theme,$log,$appearance,$glassFile)){if(Test-Path -LiteralPath $file){Remove-Item -LiteralPath $file}}
  Remove-Item -LiteralPath $fixture
 }

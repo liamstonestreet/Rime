@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -80,14 +80,14 @@ sealed class NotificationPopupWindow:Window,IDisposable {
  Brush material;bool backingAvailable;readonly FrameworkElement glow;readonly Button close=RiceLayout.Button("Close","NotificationsClose");readonly DispatcherTimer hover=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(50)};
  NotificationAnchor anchor;System.Drawing.Rectangle monitor;bool pinned,disposed,placing,closing,tracking,entered,refitQueued,mouseDown;DateTime outside,opened;int revision;double contentWidth,drawerHeight,drawnDepth=-1;int hostX,hostY;
  public NotificationPopupWindow():this(NotificationCenter.Current){}
- internal NotificationPopupWindow(NotificationInbox inbox){this.inbox=inbox;view=new NotificationsView(inbox);Title="Rime Notifications";WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;AllowsTransparency=true;Background=Brushes.Transparent;ShowInTaskbar=false;ShowActivated=false;Topmost=true;Width=600;Height=500;Left=Top=-32000;FontFamily=RiceFont.Current;
+ internal NotificationPopupWindow(NotificationInbox inbox){this.inbox=inbox;view=new NotificationsView(inbox);Title="Rime Notifications";WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;AllowsTransparency=true;Background=Brushes.Transparent;ShowInTaskbar=false;ShowActivated=false;Topmost=true;Width=600;Height=500;Left=Top=-32000;FontFamily=RiceFont.Current;RiceFont.SmoothText(this);UseLayoutRounding=true;
   Resources=(ResourceDictionary)System.Windows.Markup.XamlReader.Load(System.Xml.XmlReader.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"control-center-styles.xaml")));ScrollChrome.Install(Resources);ControlCenterTheme.Current.Install(Resources);Foreground=B("Text");
   var content=new StackPanel();var tools=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};close.Margin=new Thickness(0);tools.Children.Add(close);content.Children.Add(tools);view.Margin=new Thickness(0,4,0,0);content.Children.Add(view);
   surface.Child=content;surface.Padding=new Thickness(20,14,20,16);surface.HorizontalAlignment=HorizontalAlignment.Left;surface.VerticalAlignment=VerticalAlignment.Top;surface.Margin=new Thickness(0);surface.RenderTransform=slide;
   glow=EdgeGlow.Inside(Geometry.Empty,B("Edge"),3,Geometry.Empty);root.Children.Add(frost);root.Children.Add(shell);root.Children.Add(grain);root.Children.Add(glow);contentClip.Children.Add(surface);root.Children.Add(contentClip);Content=root;
   close.Click+=delegate{Dismiss();};PreviewKeyDown+=(sender,e)=>{if(e.Key==Key.Escape){Dismiss();e.Handled=true;}};
   SourceInitialized+=delegate{var h=new WindowInteropHelper(this).Handle;SetWindowLong(h,-20,GetWindowLong(h,-20)|0x80);HwndSource.FromHwnd(h).AddHook((IntPtr hw,int msg,IntPtr w,IntPtr l,ref bool handled)=>{if(msg==0x02E0)QueuePlace();return IntPtr.Zero;});};
-  Loaded+=delegate{QueuePlace();};hover.Tick+=delegate{CheckHover();};BarAppearance.Changed+=Appearance;ControlCenterTheme.Current.Changed+=Appearance;FrostMaterial.Rendered+=Appearance;inbox.Changed+=InboxChanged;
+  Loaded+=delegate{QueuePlace();};hover.Tick+=delegate{CheckHover();};BarAppearance.Changed+=Appearance;ScreenFrame.GeometryChanged+=Appearance;ControlCenterTheme.Current.Changed+=Appearance;FrostMaterial.Rendered+=Appearance;inbox.Changed+=InboxChanged;
  }
  Brush B(string role){return ControlCenterTheme.Current.Brush(role);}
  public void OpenAt(NotificationAnchor value){if(disposed)return;bool hidden=!IsVisible;anchor=value;monitor=System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point((anchor.Left+anchor.Right)/2,anchor.Bottom)).Bounds;pinned=value.Pin||pinned&&!hidden;outside=DateTime.MinValue;closing=false;entered=false;opened=DateTime.UtcNow;view.Render();mouseDown=(GetAsyncKeyState(0x01)&0x8000)!=0;
@@ -144,7 +144,7 @@ sealed class NotificationPopupWindow:Window,IDisposable {
    fade.Completed+=delegate{Finish(version,hide);};BeginAnimation(OpacityProperty,fade);return;
   }
   if(duration<=0){slide.X=x;Finish(version,hide);return;}
-  lastSlideFrame=TimeSpan.MinValue;surface.CacheMode=new BitmapCache{RenderAtScale=anchor.Scale,EnableClearType=true};
+  lastSlideFrame=TimeSpan.MinValue;surface.CacheMode=new BitmapCache{RenderAtScale=anchor.Scale,EnableClearType=false};
   tracking=true;CompositionTarget.Rendering+=Frame;var animation=DisplayCadence.At(this,new DoubleAnimation(from,x,TimeSpan.FromMilliseconds(duration)){EasingFunction=hide?(IEasingFunction)new CubicEase{EasingMode=EasingMode.EaseIn}:Motion.Arrive()});
   animation.Completed+=delegate{Finish(version,hide);};slide.BeginAnimation(TranslateTransform.XProperty,animation);surface.BeginAnimation(OpacityProperty,DisplayCadence.At(this,new DoubleAnimation(surface.Opacity,hide?.65:1,TimeSpan.FromMilliseconds(duration))));
  }
@@ -156,7 +156,7 @@ if(inDrawer)entered=true;
   if(anchor.Over(p.X,p.Y)||inDrawer||!anchor.FromEdge&&!entered&&DateTime.UtcNow-opened<TimeSpan.FromMilliseconds(1800))outside=DateTime.MinValue;else if(outside==DateTime.MinValue)outside=DateTime.UtcNow;else if(DateTime.UtcNow-outside>TimeSpan.FromMilliseconds(300))Dismiss();
  }
  internal void Dismiss(){if(disposed||closing||!IsVisible)return;closing=true;pinned=false;hover.Stop();AnimateTo(-contentWidth,210,true);}
- public void Dispose(){if(disposed)return;disposed=true;++revision;StopTracking();NotificationPopup.ClearJoin();hover.Stop();BarAppearance.Changed-=Appearance;ControlCenterTheme.Current.Changed-=Appearance;FrostMaterial.Rendered-=Appearance;inbox.Changed-=InboxChanged;view.Dispose();slide.BeginAnimation(TranslateTransform.XProperty,null);surface.BeginAnimation(OpacityProperty,null);}
+ public void Dispose(){if(disposed)return;disposed=true;++revision;StopTracking();NotificationPopup.ClearJoin();hover.Stop();BarAppearance.Changed-=Appearance;ScreenFrame.GeometryChanged-=Appearance;ControlCenterTheme.Current.Changed-=Appearance;FrostMaterial.Rendered-=Appearance;inbox.Changed-=InboxChanged;view.Dispose();slide.BeginAnimation(TranslateTransform.XProperty,null);surface.BeginAnimation(OpacityProperty,null);}
  [StructLayout(LayoutKind.Sequential)]struct POINT{public int X,Y;}[StructLayout(LayoutKind.Sequential)]struct RECT{public int Left,Top,Right,Bottom;}
  [DllImport("user32.dll")]static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int w,int height,uint flags);
  [DllImport("user32.dll")]static extern bool GetWindowRect(IntPtr h,out RECT rect);

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Diagnostics;
@@ -154,9 +154,9 @@ class RimeSpotlight : Window {
         if (name.IndexOf(text,StringComparison.OrdinalIgnoreCase) >= 0) return 60;
         return text.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries).All(t => name.IndexOf(t,StringComparison.OrdinalIgnoreCase)>=0) ? 40 : 0;
     }
-    internal static AppEntry[] RankApps(AppEntry[] catalog,string text){return catalog.Select(a=>new{App=a,Rank=Score(a.Name,text)}).Where(a=>a.Rank>0).OrderByDescending(a=>AppUsage.Last(a.App.Key)).ThenByDescending(a=>a.Rank).ThenBy(a=>a.App.Name).Take(7).Select(a=>a.App).ToArray();}
+    internal static AppEntry[] RankApps(AppEntry[] catalog,string text){return catalog.Select(a=>new{App=a,Rank=Score(a.Name,text)}).Where(a=>a.Rank>0).OrderByDescending(a=>AppUsage.Last(a.App.Key)).ThenByDescending(a=>a.Rank).ThenBy(a=>a.App.Name).Take(SpotlightSettings.Current.maxResults).Select(a=>a.App).ToArray();}
     void ShowResults(SpotlightResult[] matches,bool preserve=false){
-        var selected=preserve?results.SelectedItem as SpotlightResult:null;results.ItemsSource=matches;
+        var selected=preserve?results.SelectedItem as SpotlightResult:null;matches=matches.Take(SpotlightSettings.Current.maxResults).ToArray();results.ItemsSource=matches;
         int index=selected==null?-1:Array.FindIndex(matches,m=>m.Key==selected.Key);results.SelectedIndex=index>=0?index:matches.Length>0?0:-1;
         status.Text=matches.Length==0?"No matching results":matches[0].Kind=="copy"?"Enter copies result    Ctrl+C copy    Esc close":"Up / Down choose    Enter open    Tab complete    Ctrl+C copy";
     }
@@ -166,7 +166,7 @@ class RimeSpotlight : Window {
         string term;bool folders;
         if(quick.Length==1&&(quick[0].Kind=="copy"||quick[0].Kind=="hint")||!SpotlightSearch.FileQuery(text,out term,out folders))return;
         try{
-            if(quick.Length==0)status.Text="Searching Desktop, Documents and Downloads...";
+            if(quick.Length==0)status.Text="Searching configured folders...";
             await Task.Delay(160,token);var files=await SpotlightFiles.Search(term,folders,token);
             if(version==queryVersion&&!closing&&!token.IsCancellationRequested)ShowResults(SpotlightSearch.MergeFiles(quick,files),true);
         }catch(OperationCanceledException){}catch{if(version==queryVersion)status.Text="File search is unavailable; apps and commands still work.";}
@@ -265,7 +265,7 @@ class RimeSpotlight : Window {
         var screen = dropdown && barWindow != IntPtr.Zero ? System.Windows.Forms.Screen.FromHandle(barWindow) : System.Windows.Forms.Screen.FromHandle(foreground);
         var area = screen.WorkingArea;
         header.Visibility = dropdown ? Visibility.Collapsed : Visibility.Visible;
-        Width = dropdown ? Math.Min(520,area.Width/scale-24) : Math.Min(720,area.Width/scale-24);
+        Width = dropdown ? Math.Min(520,area.Width/scale-24) : Math.Min(SpotlightSettings.Current.width,area.Width/scale-24);
         if (dropdown) {
             RECT bounds; GetWindowRect(barWindow,out bounds);
             double webScale = Math.Max(1,Math.Min(4,request.scale));
@@ -433,6 +433,9 @@ class RimeSpotlight : Window {
             }
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             var window = new RimeSpotlight();
+            SpotlightSettings.Current=SpotlightSettings.Load();
+            var settingsTimer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(180)};settingsTimer.Tick+=delegate{settingsTimer.Stop();SpotlightSettings.Current=SpotlightSettings.Load();SpotlightFiles.Invalidate();window.queryVersion++;if(window.filtering!=null)window.filtering.Cancel();if(window.IsVisible)window.Filter(true);};
+            var settingsWatcher=new FileSystemWatcher(AppDomain.CurrentDomain.BaseDirectory,"spotlight-settings.json"){NotifyFilter=NotifyFilters.LastWrite|NotifyFilters.FileName|NotifyFilters.Size};FileSystemEventHandler changed=delegate{if(!window.Dispatcher.HasShutdownStarted)window.Dispatcher.BeginInvoke(new Action(()=>{settingsTimer.Stop();settingsTimer.Start();}));};settingsWatcher.Changed+=changed;settingsWatcher.Created+=changed;settingsWatcher.Deleted+=changed;settingsWatcher.Renamed+=delegate(object sender,RenamedEventArgs e){changed(sender,e);};settingsWatcher.EnableRaisingEvents=true;app.Exit+=delegate{settingsWatcher.Dispose();settingsTimer.Stop();};
             window.Dispatcher.BeginInvoke(new Action(window.ReadCatalog),System.Windows.Threading.DispatcherPriority.Background);
             window.usageTracker=new AppUsageTracker(()=>window.apps,window.Dispatcher);
             app.Exit+=delegate{window.usageTracker.Dispose();};

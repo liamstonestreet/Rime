@@ -19,4 +19,4 @@ export function createProvider(config: {type:string}) {
  return {output,onOutput:(listener:(value:unknown)=>void)=>{if(config.type==='media')mediaListeners.add(listener);if(config.type==='glazewm')glazeListeners.add(listener);return()=>{mediaListeners.delete(listener);glazeListeners.delete(listener);};},stop:async()=>{}};
 }
 export const shellExec=command;
-export function currentWidget(){return {configPath:'C:/fixture/zpack.json',htmlPath:'C:/fixture/dist/glazewm/glazewm.html',tauriWindow:{outerPosition:async()=>({x:0,y:0}),setFocus:async()=>{}}};}
+export function currentWidget(){return {id:'fixture-0',packId:'rime',name:'glazewm',isPreview:false,configPath:'C:/fixture/zpack.json',htmlPath:'C:/fixture/dist/glazewm/glazewm.html',tauriWindow:{outerPosition:async()=>({x:0,y:0}),setFocus:async()=>{}}};}

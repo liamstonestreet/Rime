@@ -10,9 +10,9 @@ using System.Windows.Media.Animation;
 static class BarLayoutEditor {
  const string Format="RimeLayoutItem";
  static SolidColorBrush Brush(string role){return ControlCenterTheme.Current.Brush(role);}
- public static StackPanel Build(){
+ public static StackPanel Build(bool heading=true){
   var saved=RiceSettings.Load().Clone();var draft=saved.Clone();string entering=null;bool deleting=false;
-  var panel=new StackPanel{Margin=new Thickness(0,14,0,0)};panel.Children.Add(new TextBlock{Text="Widgets & layout",FontSize=19,FontWeight=FontWeights.Medium});
+  var panel=new StackPanel{Margin=new Thickness(0,14,0,0)};if(heading)panel.Children.Add(new TextBlock{Text="Widgets & layout",FontSize=19,FontWeight=FontWeights.Medium});
   panel.Children.Add(RiceLayout.Hint("Drag widgets between rows or between their neighbors. Drop on the left or right half of a chip to place it before or after. Click a name to show/hide. Right-click a widget for background, centering and visibility options."));
   var options=new StackPanel{Orientation=Orientation.Horizontal};panel.Children.Add(options);
   options.Children.Add(new TextBlock{Text="Check fit at",Margin=new Thickness(0,6,8,0)});var width=new ComboBox{ItemsSource=new[]{1280,1920,2560,3840},SelectedIndex=1,Width=85,Margin=new Thickness(0,0,10,6)};UseCombo(width);options.Children.Add(width);

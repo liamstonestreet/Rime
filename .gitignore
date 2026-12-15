@@ -98,3 +98,10 @@ power-error.txt
 /docs/stability-investigation-20261102.md
 /docs/theme-cleanup-baseline.md
 /docs/personalization-survey.md
+
+# Private generated wallpaper material for the Discord integration
+discord-material.json
+integrations/discord/glass-preview.png
+
+# Local Spotlight preferences and search folder paths
+spotlight-settings.json

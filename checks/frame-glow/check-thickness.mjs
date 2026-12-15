@@ -1,5 +1,5 @@
 import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';import {createRequire} from 'node:module';import {build} from 'vite';import assert from 'node:assert/strict';
-const require=createRequire(import.meta.url);let playwright;try{playwright=require('playwright');}catch{playwright=require('C:/Users/liams/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');}
+const require=createRequire(import.meta.url);let playwright;try{playwright=require('playwright');}catch{if(!process.env.RIME_PLAYWRIGHT_MODULE)throw new Error('Install playwright or set RIME_PLAYWRIGHT_MODULE for browser checks.');playwright=require(process.env.RIME_PLAYWRIGHT_MODULE);}
 const directory=path.dirname(fileURLToPath(import.meta.url)),root=path.resolve(directory,'../..'),out=path.join(root,'dist/edge-thickness-check'),images=path.join(root,'control-center/checks/frame-glow');
 await build({configFile:false,root,base:'./',build:{outDir:out,rollupOptions:{input:path.join(directory,'thickness.html')}}});fs.mkdirSync(images,{recursive:true});
 const browser=await playwright.chromium.launch({headless:true,channel:'msedge'});

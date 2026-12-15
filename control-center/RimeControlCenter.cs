@@ -15,7 +15,7 @@ using System.Windows.Automation;
 class RimeControlCenter : Window,IDisposable {
  static readonly string Request=ControlCenterRequests.Position;
  EventWaitHandle signal;bool interacting,disposed,hasClosed;
- internal bool HasClosed {get{return hasClosed;}}Action appearanceChanged,frostRendered;Action<string> hoverAction,pinAction,focusAction;
+ internal bool HasClosed {get{return hasClosed;}}Action appearanceChanged,frostRendered,barGeometryChanged;Action<string> hoverAction,pinAction,focusAction;
 
 
  readonly List<string[]> anchors=new List<string[]>();
@@ -23,12 +23,14 @@ class RimeControlCenter : Window,IDisposable {
  // re-registering bar overwrites its own file. Entries are the 7 file values plus that key.
  // Older files keyed by the clock position (some with wrong second-monitor coordinates) are removed.
  static readonly System.Text.RegularExpressions.Regex AnchorKey=new System.Text.RegularExpressions.Regex(@"^-?\d{1,6}_-?\d{1,6}$");
- void LoadAnchors(){RemoveBarBorder();anchors.Clear();foreach(var f in Directory.GetFiles(AppDomain.CurrentDomain.BaseDirectory,"center-anchor-*.txt")){try{var key=Path.GetFileNameWithoutExtension(f).Substring(14);if(!AnchorKey.IsMatch(key)){File.Delete(f);continue;}var v=File.ReadAllText(f).Split(' ');if(v.Length==7)anchors.Add(v.Concat(new[]{key}).ToArray());}catch{}}}
+ void LoadAnchors(){RemoveBarBorder();anchors.Clear();foreach(var f in Directory.GetFiles(AppDomain.CurrentDomain.BaseDirectory,"center-anchor-*.txt")){try{var key=Path.GetFileNameWithoutExtension(f).Substring(14);if(!AnchorKey.IsMatch(key)){File.Delete(f);continue;}var v=File.ReadAllText(f).Split(' ');if(v.Length==7)anchors.Add(v.Concat(new[]{key}).ToArray());}catch{}}ScreenFrame.Refresh();RefreshBarAnchor();}
  // The clock/outer HWND can round up (63 for 62 drawable pixels at 125%). Use the drawable edge so the
  // control center's outline lands on the same pixel rows as the bar's bottom line. Measured at each
  // open (not at registration, when a restarting bar's window may still be mid-resize). Returns a copy.
  string[] SnapToBar(string[] v){RemoveBarBorder();v=(string[])v.Clone();var c=System.Globalization.CultureInfo.InvariantCulture;double cx=(double.Parse(v[3],c)+double.Parse(v[5],c))/2,top=double.Parse(v[4],c),bottom=double.Parse(v[6],c);
-  foreach(var r in bars)if(cx>=r.left&&cx<r.right&&top>=r.top&&top<r.bottom){var drawable=ScreenFrame.DrawableBarBounds(new System.Drawing.Rectangle(r.left,r.top,r.right-r.left,r.bottom-r.top),double.Parse(v[2],c));v[1]=v[6]=drawable.Bottom.ToString(c);break;}return v;}
+  var r=bars.Where(bar=>cx>=bar.left&&cx<bar.right).OrderBy(bar=>Math.Abs(top-bar.top)).FirstOrDefault();
+  if(r.right>r.left){var drawable=BarDocking.Drawable(new System.Drawing.Rectangle(r.left,r.top,r.right-r.left,r.bottom-r.top),double.Parse(v[2],c),BarAppearance.Settings.BarHeight,(int)Math.Round(bottom));v[1]=v[6]=drawable.Bottom.ToString(c);if(v.Length>7)v[7]=r.left+"_"+r.top;}return v;}
+
  // Bar-edge outline: Edge is the band above the panel (1 transparent + 3 line). 4 DIPs is a whole
  // number of physical pixels at 100/125/150/175%, so the window top never lands between pixels.
  public const double Edge=4,Wing=24;
@@ -125,7 +127,7 @@ class RimeControlCenter : Window,IDisposable {
  delegate bool WindowVisitor(IntPtr hwnd,IntPtr data);
  [DllImport("user32.dll")] static extern bool EnumWindows(WindowVisitor visitor,IntPtr data);
  [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd,int attribute,ref uint value,int size);
- void RemoveBarBorder(){bars.Clear();var ids=new HashSet<int>(System.Diagnostics.Process.GetProcessesByName("zebar").Select(p=>p.Id));EnumWindows(delegate(IntPtr h,IntPtr d){uint pid;GetWindowThreadProcessId(h,out pid);if(ids.Contains((int)pid)){uint none=0xfffffffe;DwmSetWindowAttribute(h,34,ref none,4);WindowRect r;if(IsWindowVisible(h)&&GetWindowRect(h,out r)&&r.bottom-r.top>30)bars.Add(r);}return true;},IntPtr.Zero);}
+ void RemoveBarBorder(){bars.Clear();var ids=new HashSet<int>(System.Diagnostics.Process.GetProcessesByName("zebar").Select(p=>p.Id));EnumWindows(delegate(IntPtr h,IntPtr d){uint pid;GetWindowThreadProcessId(h,out pid);if(ids.Contains((int)pid)&&BarDocking.IsOurBar(h)){uint none=0xfffffffe;DwmSetWindowAttribute(h,34,ref none,4);WindowRect r;if(IsWindowVisible(h)&&GetWindowRect(h,out r)&&r.bottom-r.top>30)bars.Add(r);}return true;},IntPtr.Zero);}
  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
  void ReadPosition(string[] position=null){try{
   var values=position??File.ReadAllText(Request).Split(' ');var c=System.Globalization.CultureInfo.InvariantCulture;
@@ -137,6 +139,7 @@ class RimeControlCenter : Window,IDisposable {
  double placeScale {get{return placement.Scale;}}bool placed {get{return placement.IsPlaced;}}
  internal static double CenterWidth(int requested,int monitorWidth,double scale){return PanelPlacementController.ConstrainWidth(requested,monitorWidth,scale);}
  void Place(double centerX,double bottom,double scale){placement.Place(centerX,bottom,scale,BarAppearance.Settings.centerWidth);}
+ void RefreshBarAnchor(){if(disposed||!IsVisible||closing||String.IsNullOrEmpty(currentAnchor))return;var anchor=anchors.FirstOrDefault(v=>v[7]==currentAnchor);if(anchor==null)return;var snapped=SnapToBar(anchor);if(snapped.Length>7){currentAnchor=snapped[7];var fresh=anchors.FirstOrDefault(v=>v[7]==currentAnchor);if(fresh!=null)snapped=SnapToBar(fresh);}ReadPosition(snapped);UpdateShape(true);PaintBackdrop();ShowGap(true);}
  void ApplyCenterWidth(){if(!placement.ApplyWidth(BarAppearance.Settings.centerWidth))return;if(IsVisible){FitPanel(false);UpdateShape(true);PaintBackdrop();ShowGap(true);}}
  void KeepPlace(){placement.KeepPosition();}
  [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h,uint flags);
@@ -167,13 +170,13 @@ class RimeControlCenter : Window,IDisposable {
  internal RimeControlCenter(IPanelMonitorSource monitors,IPanelPositionTarget target) {
   placement=new PanelPlacementController(monitors,target??new WindowsPanelPositionTarget(this),Edge);
   LoadTabLayout();Title="Rime Control Center"; Width=BarAppearance.Settings.centerWidth; Height=400+Edge; LocationChanged+=delegate{KeepPlace();}; SizeChanged+=delegate{KeepPlace();}; WindowStyle=WindowStyle.None; ResizeMode=ResizeMode.NoResize;
-  AllowsTransparency=true; Background=Brushes.Transparent; Topmost=true; ShowInTaskbar=false; ShowActivated=false; FontFamily=RiceFont.Current; FontSize=14; Foreground=B("Text");
+  AllowsTransparency=true; Background=Brushes.Transparent; Topmost=true; ShowInTaskbar=false; ShowActivated=false; FontFamily=RiceFont.Current;RiceFont.SmoothText(this); FontSize=14; Foreground=B("Text");
   var panel=new Border { Background=Brushes.Transparent,CornerRadius=new CornerRadius(0,0,24,24),Padding=new Thickness(24,8,8,24), BorderBrush=B("SoftEdge"),BorderThickness=new Thickness(0),ClipToBounds=true };
-  panel.VerticalAlignment=VerticalAlignment.Top;panel.Height=400;surface=panel;panel.RenderTransform=slide;panel.CacheMode=new BitmapCache();animations=new PanelAnimationController(this,panel,slide,force=>UpdateShape(force));
+  panel.VerticalAlignment=VerticalAlignment.Top;panel.Height=400;surface=panel;panel.RenderTransform=slide;animations=new PanelAnimationController(this,panel,slide,force=>UpdateShape(force));
   // The shell (fill + outline, replaces the old fixed wings) sits behind; the panel content slides in a
   // host clipped below the line band so it never paints over the bar edge.
   var root=new Grid {ClipToBounds=true};var shellShape=BuildShell();backdrop=new CenterBackdrop(shell.Data);root.Children.Add(backdrop.Layer);root.Children.Add(shellShape);glow=EdgeGlow.Inside(shell.Data,null,Line,shell.Data);glow.Visibility=Visibility.Collapsed;root.Children.Add(glow);grain=new System.Windows.Shapes.Rectangle{IsHitTestVisible=false,Clip=shell.Data};root.Children.Add(grain);var host=new Grid {Margin=new Thickness(Wing,Edge,Wing,0),VerticalAlignment=VerticalAlignment.Top,ClipToBounds=true};host.Children.Add(panel);root.Children.Add(host);Content=root;
-  Resources=(ResourceDictionary)System.Windows.Markup.XamlReader.Load(System.Xml.XmlReader.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"control-center-styles.xaml")));ScrollChrome.Install(Resources);ControlCenterTheme.Current.Install(Resources);appearanceChanged=()=>{ApplyCenterWidth();if(IsVisible){FitPanel(false);ApplyRoundness();}};
+  Resources=(ResourceDictionary)System.Windows.Markup.XamlReader.Load(System.Xml.XmlReader.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"control-center-styles.xaml")));ScrollChrome.Install(Resources);ControlCenterTheme.Current.Install(Resources);appearanceChanged=()=>{ApplyCenterWidth();if(IsVisible){RefreshBarAnchor();FitPanel(false);ApplyRoundness();}};barGeometryChanged=RefreshBarAnchor;
   frostRendered=()=>{if(IsVisible)PaintBackdrop();};
    var content=new StackPanel();panel.Child=content;
   // Tabs: the panel fits the selected page (Fit), up to maxHeight, beyond which the page scrolls. Pages
@@ -188,7 +191,7 @@ class RimeControlCenter : Window,IDisposable {
    // A fixed 6px scrollbar gutter plus 10px padding keeps page width stable and aligned with tabs.
    pages[i]=new ScrollViewer{Content=contents[i],Style=(Style)FindResource("RiceScrollViewer"),Padding=new Thickness(0,0,10,0),VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Focusable=false,VerticalAlignment=VerticalAlignment.Top,RenderTransform=new TranslateTransform()};
    if(i>0)pages[i].Visibility=Visibility.Collapsed;pager.Children.Add(pages[i]);
-   contents[i].SizeChanged+=(sender,e)=>{if(index==selectedTab&&IsVisible&&!closing&&Math.Abs(e.NewSize.Height-e.PreviousSize.Height)>.5&&!refitQueued){refitQueued=true;Dispatcher.BeginInvoke(new Action(()=>{refitQueued=false;if(!disposed)FitPanel(true);}));}};
+   contents[i].SizeChanged+=(sender,e)=>{if(index==selectedTab&&IsVisible&&!closing&&Math.Abs(e.NewSize.Height-e.PreviousSize.Height)>.5&&!refitQueued){refitQueued=true;Dispatcher.BeginInvoke(new Action(()=>{refitQueued=false;if(!disposed)FitPanel(!SectionExpander.Animating(this));}));}};
   }
   underline=new Border{Height=2,Background=B("Accent"),HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Bottom,RenderTransform=new TranslateTransform(),IsHitTestVisible=false};
   Grid.SetColumnSpan(underline,pages.Length);tabs.Children.Add(underline);
@@ -208,7 +211,7 @@ class RimeControlCenter : Window,IDisposable {
  DispatcherTimer hoverTimer; static readonly TimeSpan Fast=TimeSpan.FromMilliseconds(16);
  void Pace(){var want=IsVisible?Fast:TimeSpan.FromMilliseconds(1000);if(hoverTimer.Interval!=want)hoverTimer.Interval=want;}
  internal static string[] HoverBounds(string message){var parts=(message??"").Split(' ');if(parts.Length!=8||!AnchorKey.IsMatch(parts[0]))return null;var numbers=new double[7];for(int i=0;i<7;i++)if(!double.TryParse(parts[i+1],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out numbers[i])||double.IsNaN(numbers[i])||double.IsInfinity(numbers[i])||Math.Abs(numbers[i])>1000000)return null;if(numbers[2]<=0||numbers[2]>8||numbers[5]<=numbers[3]||numbers[6]<=numbers[4])return null;return parts.Skip(1).Concat(new[]{parts[0]}).ToArray();}
- void HoverAnchor(string key){Point p;if(PowerMenu.IsOpen||(IsVisible&&!closing)||!GetCursorPos(out p)||!OverBar(p))return;var fresh=HoverBounds(key);if(fresh==null)return;{var c=System.Globalization.CultureInfo.InvariantCulture;if(p.x<double.Parse(fresh[3],c)||p.x>double.Parse(fresh[5],c)||p.y<double.Parse(fresh[4],c)||p.y>double.Parse(fresh[6],c))return;key=fresh[7];anchors.RemoveAll(v=>v[7]==key);anchors.Add(fresh);}foreach(var v in anchors)if(v[7]==key){currentAnchor=v[7];ReadPosition(SnapToBar(v));Reveal();return;}}
+ void HoverAnchor(string key){Point p;if(PowerMenu.IsOpen||!GetCursorPos(out p)||!OverBar(p))return;var fresh=HoverBounds(key);if(fresh==null||IsVisible&&!closing&&currentAnchor!=fresh[7])return;{var c=System.Globalization.CultureInfo.InvariantCulture;if(p.x<double.Parse(fresh[3],c)||p.x>double.Parse(fresh[5],c)||p.y<double.Parse(fresh[4],c)||p.y>double.Parse(fresh[6],c))return;key=fresh[7];anchors.RemoveAll(v=>v[7]==key);anchors.Add(fresh);}foreach(var v in anchors)if(v[7]==key){currentAnchor=v[7];ReadPosition(SnapToBar(v));if(IsVisible&&!closing){UpdateShape(true);PaintBackdrop();ShowGap(true);}else Reveal();return;}}
  void FitPanel(bool animate){if(disposed)return;animations.ResizeHeight(Fit(selectedTab),maxHeight,animate,TabMs,Edge);}
  void ResizeUnderline(){if(disposed)return;animations.ResizeUnderline(underline,selectedTab,pages.Length,tabsRow.ActualWidth);}
  FrameworkElement[] pages,contents;Grid tabsRow;Border underline;bool refitQueued;
@@ -237,9 +240,9 @@ class RimeControlCenter : Window,IDisposable {
  void PinAnchor(string key){foreach(var anchor in anchors)if(anchor[7]==key){if(IsVisible&&!closing&&currentAnchor==key){SetPinned(!pinned);return;}currentAnchor=key;ReadPosition(SnapToBar(anchor));SetPinned(true);Reveal();return;}}
  void UpdateClock(){ControlCenterTheme.Current.Apply(FocusMode.State);if(backdrop!=null&&IsVisible)PaintBackdrop();if(grain!=null)grain.Opacity=FocusMode.State.ThemeActive?0:BarAppearance.GrainOpacity;var now=DateTime.Now;clock.Text=now.ToString("h:mm tt  \u00b7  MMM d");calendar.RefreshToday();}
 
- void Reveal(){if(GameWindows.ForegroundGame!=IntPtr.Zero)return;closing=false;outsideSince=DateTime.MinValue;UpdateClock();FitPanel(false);double start=IsVisible?slide.Y:-surface.Height;slide.BeginAnimation(TranslateTransform.YProperty,null);slide.Y=start;UpdateShape(true);if(grainScale!=placeScale){grain.Fill=Grain.Brush(placeScale);grain.CacheMode=new BitmapCache(placeScale);grainScale=placeScale;}if(!IsVisible)ApplyRoundness();if(!IsVisible)PaintBackdrop();Show();KeepPlace();ShowGap(true);Pace();
+ void Reveal(){if(GameWindows.ForegroundGame!=IntPtr.Zero)return;closing=false;outsideSince=DateTime.MinValue;UpdateClock();FitPanel(false);double start=IsVisible?slide.Y:-surface.Height;slide.BeginAnimation(TranslateTransform.YProperty,null);slide.Y=start;UpdateShape(true);if(grainScale!=placeScale){grain.Fill=Grain.Brush(placeScale);grain.CacheMode=new BitmapCache(placeScale);grainScale=placeScale;}if(!IsVisible)ApplyRoundness();if(!IsVisible)PaintBackdrop();surface.CacheMode=new BitmapCache{RenderAtScale=placeScale,EnableClearType=false};Show();KeepPlace();ShowGap(true);Pace();
  // Refresh audio after opening has settled; all vertical clocks have one owner.
- animations.AnimateVertical(0,180,EasingMode.EaseOut,()=>{if(!closing&&IsVisible&&selected==ControlCenterTab.Audio){audio.RefreshMedia();audio.RefreshIfDue(2);}});}
+ animations.AnimateVertical(0,180,EasingMode.EaseOut,()=>{surface.CacheMode=null;if(!closing&&IsVisible&&selected==ControlCenterTab.Audio){audio.RefreshMedia();audio.RefreshIfDue(2);}});}
  void Conceal(){if(closing||!IsVisible)return;SetPinned(false);closing=true;FreezeTabHeight();dismissed=DateTime.UtcNow;
  // Restore the bar line before hiding the panel to keep the join covered.
  animations.AnimateVertical(-surface.Height,150,EasingMode.EaseIn,()=>{if(!closing)return;ShowGap(false);animations.DelayHide(()=>{if(!closing)return;Hide();backdrop.Hide();slide.BeginAnimation(TranslateTransform.YProperty,null);closing=false;});});}
@@ -258,8 +261,8 @@ class RimeControlCenter : Window,IDisposable {
  }
  static void Tray(){var task=AutomationElement.RootElement.FindFirst(TreeScope.Children,new PropertyCondition(AutomationElement.ClassNameProperty,"Shell_TrayWnd"));if(task==null)return;foreach(AutomationElement item in task.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button))){var name=item.Current.Name; if(name.IndexOf("hidden icon",StringComparison.OrdinalIgnoreCase)>=0 || name.IndexOf("Show hidden",StringComparison.OrdinalIgnoreCase)>=0){object pattern;if(item.TryGetCurrentPattern(InvokePattern.Pattern,out pattern))((InvokePattern)pattern).Invoke();return;}}}
  internal void Open(){Reveal();}
- internal void StartInteraction(EventWaitHandle requestSignal){if(disposed||interacting)return;interacting=true;signal=requestSignal;BarAppearance.Changed+=appearanceChanged;FrostMaterial.Rendered+=frostRendered;MediaBridge.Hover=hoverAction;MediaBridge.Pin=pinAction;MediaBridge.OpenFocus=focusAction;LoadAnchors();hoverTimer.Start();Dispatcher.BeginInvoke(new Action(()=>{if(!disposed)audio.RefreshIfDue(0);}));}
- internal void StopInteraction(){audio.Dispose();calendar.Dispose();animations.Dispose();foreach(var child in focusPage.Children){var owner=child as IDisposable;if(owner!=null)owner.Dispose();}if(!interacting)return;interacting=false;hoverTimer.Stop();signal=null;BarAppearance.Changed-=appearanceChanged;FrostMaterial.Rendered-=frostRendered;if(MediaBridge.Hover==hoverAction)MediaBridge.Hover=null;if(MediaBridge.Pin==pinAction)MediaBridge.Pin=null;if(MediaBridge.OpenFocus==focusAction)MediaBridge.OpenFocus=null;ShowGap(false);}
+ internal void StartInteraction(EventWaitHandle requestSignal){if(disposed||interacting)return;interacting=true;signal=requestSignal;BarAppearance.Changed+=appearanceChanged;ScreenFrame.GeometryChanged+=barGeometryChanged;FrostMaterial.Rendered+=frostRendered;MediaBridge.Hover=hoverAction;MediaBridge.Pin=pinAction;MediaBridge.OpenFocus=focusAction;LoadAnchors();hoverTimer.Start();Dispatcher.BeginInvoke(new Action(()=>{if(!disposed)audio.RefreshIfDue(0);}));}
+ internal void StopInteraction(){audio.Dispose();calendar.Dispose();animations.Dispose();foreach(var child in focusPage.Children){var owner=child as IDisposable;if(owner!=null)owner.Dispose();}if(!interacting)return;interacting=false;hoverTimer.Stop();signal=null;BarAppearance.Changed-=appearanceChanged;ScreenFrame.GeometryChanged-=barGeometryChanged;FrostMaterial.Rendered-=frostRendered;if(MediaBridge.Hover==hoverAction)MediaBridge.Hover=null;if(MediaBridge.Pin==pinAction)MediaBridge.Pin=null;if(MediaBridge.OpenFocus==focusAction)MediaBridge.OpenFocus=null;ShowGap(false);}
  public void Dispose(){if(disposed)return;disposed=true;StopInteraction();hoverTimer.Stop();audio.Dispose();calendar.Dispose();animations.Dispose();backdrop.Hide();}
 
 }

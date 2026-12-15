@@ -4,6 +4,7 @@
 // top strip arrives as a data URL, and the bar shows the one under it beneath its tint.
 import { toScreen } from './screen';
 import {applyTheme, applyFrost, type ThemeTransition} from './theme-transition';
+import {normalizeGuiScale} from './gui-scale';
 import {edgeMetrics} from './edge-metrics';
 
 export interface Appearance {
@@ -16,6 +17,8 @@ export interface Appearance {
   wallpaperColors: boolean;
   grainOpacity?: number;
   radius?: number;
+  guiScale?: number;
+  barHeight?: number;
   edgeStyle?: string;
   frame?: number;
   motion?: number;
@@ -67,6 +70,7 @@ export function applyAppearance(appearance: Appearance) {
   const frostVars = strip && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(strip.image)
     ? `;--frost-image:url(${strip.image});--frost-height:${strip.height / d}px` : '';
   applyFrost(frostVars?strip!.image:'',strip?strip.height/d:0,appearance.transition);
+  const guiScale = normalizeGuiScale(appearance.guiScale) / 100;
   const round = Math.min(200, Math.max(0, appearance.radius ?? 100)) / 100;
   const speed = Math.min(200, Math.max(0, appearance.motion ?? 100)) / 100;
   document.documentElement.dataset.motion = speed > 0 ? 'on' : 'off';
@@ -74,14 +78,12 @@ export function applyAppearance(appearance: Appearance) {
   // Screen frame: the edge line stops at the frame and curves down into the frame's own line, which
   // continues the same circle below the bar (control-center/ScreenFrame.cs: 16px inner corner at 100%).
   const frame = Math.min(24, Math.max(0, appearance.frame ?? 0));
-  const bar = appearance.bars?.find(b => origin.x >= b.x && origin.x < b.x + b.width && Math.abs(origin.y - b.y) < 4);
-  // At fractional DPI the outer HWND can round UP (63 px at 125%) while
-  // Chromium's drawable strip rounds DOWN (62 px). Never move our edge into
-  // that extra host pixel: it gets clipped and makes the bar thinner than CC.
+  // The WebView's current drawable viewport is authoritative during resizes.
+  // A previous native snapshot must not pull this edge back to the old height.
   const frameRadius=frame>0?16*round:0;
-  const edge = edgeMetrics(window.innerHeight,d,bar?.height,frameRadius);
+  const edge = edgeMetrics(window.innerHeight,d,undefined,frameRadius);
   const frameVars = `;--frame:${frame}px;--frame-radius:${frameRadius}px;--edge-line:${edge.line}px;--edge-dpr:${d};--edge-snap:${edge.offset}px;--edge-source-height:${edge.sourceHeight}px;--edge-source-bottom:${edge.bottom}px`;
-  style.textContent = `:root{--bar-opacity:${opacity};--round:${round}${contrastVars}${motionVars}${grainVars}${frostVars}${frameVars}}`;
+  style.textContent = `:root{--bar-opacity:${opacity};--gui-scale:${guiScale};--round:${round}${contrastVars}${motionVars}${grainVars}${frostVars}${frameVars}}`;
   // While matching is enabled, an incomplete reconnect snapshot must retain the last good theme.
   if(!appearance.wallpaperColors)applyTheme(null,null);
   else if(appearance.palette&&Object.keys(appearance.palette).length)

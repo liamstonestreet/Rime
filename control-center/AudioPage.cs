@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -19,7 +19,7 @@ sealed class AudioPage:StackPanel,IDisposable {
  public bool DevicePickerOpen {get{return outputs.IsDropDownOpen||inputs.IsDropDownOpen;}}
  public AudioPage(IAudioEndpointService endpoints):this(new AudioController(endpoints)){}
  internal AudioPage(AudioController controller){audioController=controller;var audio=this;
-  audio.Margin=new Thickness(0,10,0,0);media.Margin=new Thickness(0,0,0,12);audio.Children.Add(media);lyrics=new LyricsView(seconds=>{var pending=media.SeekLyrics(seconds);});media.LyricsChanged+=lyrics.Update;audio.Children.Add(lyrics);audio.Children.Add(RiceLayout.RibbonControl());var volumeSection=new StackPanel();var balanceSection=new StackPanel();audio.Children.Add(RiceLayout.Pair(volumeSection,balanceSection));
+  audio.Margin=new Thickness(0,10,0,0);media.Margin=new Thickness(0,0,0,12);audio.Children.Add(media);lyrics=new LyricsView(seconds=>{var pending=media.SeekLyrics(seconds);});media.LyricsChanged+=lyrics.Update;audio.Children.Add(lyrics);audio.Children.Add(RiceLayout.Hint("Style the player and ribbons in Appearance > Media player & visualizer."));var volumeSection=new StackPanel();var balanceSection=new StackPanel();audio.Children.Add(RiceLayout.Pair(volumeSection,balanceSection));
   var volumeHeading=new Grid{Margin=new Thickness(0,2,0,2)};volumeHeading.ColumnDefinitions.Add(new ColumnDefinition());volumeHeading.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});volumeHeading.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
   volumeHeading.Children.Add(new TextBlock{Text="Master volume",FontSize=12,VerticalAlignment=VerticalAlignment.Center});masterValue.FontSize=11;masterValue.Foreground=B("Muted");masterValue.VerticalAlignment=VerticalAlignment.Center;masterValue.Margin=new Thickness(0,0,8,0);Grid.SetColumn(masterValue,1);volumeHeading.Children.Add(masterValue);
   masterMute.FontSize=11;masterMute.Content="Mute";masterMute.Padding=new Thickness(8,4,8,4);masterMute.BorderThickness=new Thickness(0);masterMute.Click+=delegate{Attempt(()=>{if(audioController.HasOutput){audioController.ToggleMute();PaintMaster();}});};Grid.SetColumn(masterMute,2);volumeHeading.Children.Add(masterMute);volumeSection.Children.Add(volumeHeading);

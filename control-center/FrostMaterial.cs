@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -14,7 +14,7 @@ using System.Runtime.InteropServices;
 /// </summary>
 static class FrostMaterial {
  const int Downscale=4;        // the blur hides detail, so a quarter-size image is plenty
- const int StripHeight=128;    // physical pixels of each monitor's top sent to the bars
+ const int StripHeight=512;    // covers 96-DIP bars through 500% DPI without a second render
  static readonly object gate=new object();
  static string rendered;static volatile int revision;static volatile bool stopped;
  public static int Revision {get{return revision;}}
@@ -73,7 +73,7 @@ static class FrostMaterial {
  }
 
  /// <summary>Three box-blur passes each way (close to a Gaussian), then saturation and brightness.</summary>
- static void Frost(Bitmap bitmap,double radius,int brightness){
+ internal static void Frost(Bitmap bitmap,double radius,int brightness){
   var data=bitmap.LockBits(new Rectangle(0,0,bitmap.Width,bitmap.Height),ImageLockMode.ReadWrite,PixelFormat.Format32bppArgb);
   try{
    int w=bitmap.Width,h=bitmap.Height,stride=data.Stride;var px=new byte[stride*h];Marshal.Copy(data.Scan0,px,0,px.Length);

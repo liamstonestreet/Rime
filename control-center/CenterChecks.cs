@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Collections.Generic;
 using System.Linq;
@@ -6,7 +6,7 @@ using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 class CenterChecks {
- [STAThread] static void Main(string[] args){try{if(args.Length==1&&args[0]=="--fonts"){BarAppearance.AutoSync=false;new Application();GoogleFontsChecks.Run();return;}if(args.Length==1&&args[0]=="--lyrics"){DisplayCadence.Initialize();BarAppearance.AutoSync=false;new Application();LyricsChecks.Run();return;}Run();}catch(Exception e){Console.Error.WriteLine("FAIL: "+e);Environment.ExitCode=1;}}
+ [STAThread] static void Main(string[] args){try{if(args.Length==1&&args[0]=="--media"){DisplayCadence.Initialize();BarAppearance.AutoSync=false;new Application();MediaVisualChecks.Run();return;}if(args.Length==1&&args[0]=="--fonts"){BarAppearance.AutoSync=false;new Application();GoogleFontsChecks.Run();return;}if(args.Length==1&&args[0]=="--lyrics"){DisplayCadence.Initialize();BarAppearance.AutoSync=false;new Application();LyricsChecks.Run();return;}Run();}catch(Exception e){Console.Error.WriteLine("FAIL: "+e);Environment.ExitCode=1;}}
  static void RenderSettings(FrameworkElement content,RimeControlCenter win,string name,int width){var border=new Border{Child=content,Width=width,Padding=new Thickness(16),Background=ControlCenterTheme.Current.Brush("Surface"),Resources=win.Resources};System.Windows.Documents.TextElement.SetForeground(border,ControlCenterTheme.Current.Brush("Text"));System.Windows.Documents.TextElement.SetFontFamily(border,win.FontFamily);border.Measure(new Size(width,Double.PositiveInfinity));border.Arrange(new Rect(border.DesiredSize));border.UpdateLayout();var bitmap=new System.Windows.Media.Imaging.RenderTargetBitmap(width*2,(int)Math.Ceiling(border.ActualHeight)*2,192,192,System.Windows.Media.PixelFormats.Pbgra32);bitmap.Render(border);var png=new System.Windows.Media.Imaging.PngBitmapEncoder();png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));using(var file=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,name)))png.Save(file);border.Child=null;}
  static void CheckSections(RimeControlCenter win){
   if(new AppearanceSettings().guiScale!=100||new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<AppearanceSettings>("{}").guiScale!=100)throw new Exception("Old appearance files must default to 100% GUI scale");
@@ -70,7 +70,7 @@ class CenterChecks {
   var rice=(StackPanel)typeof(RimeControlCenter).GetMethod("BuildRice",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(win,null);
   var appearance=(StackPanel)((StackPanel)menuContents[RimeControlCenter.AppearanceTab]).Children[0];var fontRow=Nodes(appearance).OfType<Grid>().First(g=>g.Children.OfType<ComboBox>().Any(c=>c.Name=="RiceFont"));var fontPicker=fontRow.Children.OfType<ComboBox>().Single();
   var appearanceSections=appearance.Children.OfType<Expander>().ToArray();var configureSections=rice.Children.OfType<Expander>().ToArray();
-  if(appearanceSections.Length!=9||configureSections.Length!=6||!appearanceSections.Single(e=>e.Name=="AppearanceColors").IsExpanded||!configureSections.Single(e=>e.Name=="ConfigureLayout").IsExpanded)throw new Exception("Settings sections/default expansion are missing");
+  if(appearanceSections.Length!=9||configureSections.Length!=6||appearanceSections.Concat(configureSections).Any(section=>section.IsExpanded))throw new Exception("Settings sections/default expansion are missing");
   var mediaSection=appearanceSections.Single(e=>e.Name=="AppearanceMedia");
   if(Nodes(appearance).OfType<Slider>().Any(slider=>slider.Name=="RiceBarHeight"))throw new Exception("Independent bar height control must be removed");
   foreach(var name in new[]{"AudioRibbonSensitivity","AudioPlayerHeight"})if(Nodes(mediaSection).OfType<Slider>().Count(s=>s.Name==name)!=1||Nodes(audioPanel).OfType<Slider>().Any(s=>s.Name==name)||Nodes(rice).OfType<Slider>().Any(s=>s.Name==name))throw new Exception("Media styling must live once in Appearance, outside Audio and Configure: "+name);

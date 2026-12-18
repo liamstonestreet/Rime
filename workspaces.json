@@ -5,7 +5,6 @@
       "label": "Work",
       "monitor": 1,
       "apps": [
-        { "id": "helium", "catalogPattern": "^Helium$", "processPattern": "^chrome$", "titlePattern": " - Helium$" },
         { "id": "word", "catalogPattern": "^(Microsoft )?Word$", "processPattern": "^WINWORD$" }
       ]
     },

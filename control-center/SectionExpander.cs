@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -6,7 +6,7 @@ using System.Windows.Media.Animation;
 
 // One short-lived height clock per interaction, with no rendering subscription.
 // Auto height after opening lets responsive controls reflow naturally.
-sealed class SectionExpander:Expander {
+class SectionExpander:Expander {
  static readonly DependencyProperty ActiveCountProperty=DependencyProperty.RegisterAttached("ActiveCount",typeof(int),typeof(SectionExpander),new PropertyMetadata(0));
  internal static bool Animating(Window window){return (int)window.GetValue(ActiveCountProperty)>0;}
  Window trackedOwner;Border details;RotateTransform arrow;int revision;

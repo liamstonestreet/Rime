@@ -57,7 +57,7 @@ Fresh installs start with Sora, wallpaper-matched frost, blur 45, brightness 30,
 3. **Choose a look:** adjust fonts, wallpaper colors, transparency, blur, contrast, grain, rounded corners, and the screen frame. CC width and maximum height are editable.
    Under **Appearance > Typography & scale**, **Browse Google Fonts** searches Google's public font repository. Select a family for a regular-style preview with editable sample text, then **Download & use**. Fonts and their licenses are saved privately in `%LOCALAPPDATA%\Rime\Fonts`, remain available after rebuilds, and do not require administrator access or a Windows font installation. Internet access is needed for new previews/downloads; an unavailable or unsupported font leaves your current font unchanged.
 4. **Browse wallpapers:** hold **Right Ctrl**, browse, then release to apply. Configure → Wallpaper library selects your own folder or returns to the presets.
-5. **Set up workspaces:** pin apps from their taskbar context menu and configure assignment rules for your workflow.
+5. **Set up workspaces:** open **Configure > Workspace & window behavior > Workspace editor** to rename workspaces, choose monitors, add apps, and manage routing and taskbar pins. You can also pin apps from the taskbar context menu.
 
 GlazeWM owns the workspaces and launches the recovery runtime. Start GlazeWM to start the rice; configure GlazeWM to launch at sign-in if you want Rime available after every login.
 
@@ -69,7 +69,7 @@ GlazeWM owns the workspaces and launches the recovery runtime. Start GlazeWM to 
 - Arrange widgets in Left, Center, and Right zones using a draggable preview, explicit spacers, and configurable groups. Clock and workspace apps move too; fit estimates help with narrower monitors.
 - Pin apps to workspaces; drag taskbar icons to reorder them. Orders persist.
 - Spotify and browser media widgets, CPU/memory meters, volume, VPN status, tray access, and power controls.
-- Optional quick actions for Discord microphone mute, GitHub, and an Obsidian reflection note. Personal quick actions are disabled on clean installs; the Obsidian path currently needs customization in source.
+- Optional quick actions for Discord microphone mute, GitHub, and an Obsidian reflection note. Personal quick actions are disabled on clean installs. Discord mute requires a one-time global keybind in Discord, and the Obsidian path currently needs customization in source. [Quick action setup](docs/quick-actions.md).
 - Wallpaper-derived colors, a configurable screen frame, and mixed-DPI monitor support.
 
 ### Control Center
@@ -79,12 +79,14 @@ GlazeWM owns the workspaces and launches the recovery runtime. Start GlazeWM to 
 | Tab | Controls |
 | --- | --- |
 | **Menu** | Sunday-first month calendar, selectable dates, daily event/task timeline, and a compact calendar/timeline layout. |
-| **Audio** | Media playback, expandable Spotify lyrics, master volume, stereo balance, input/output devices, microphone mute, and per-app volumes. |
+| **Audio** | Media playback, expandable Spotify lyrics inside the media controls, clickable artwork for copying Spotify links, master volume, stereo balance, input/output devices with mute toggles, and per-app volumes. |
 | **Appearance** | Theme colors, typography, glass/texture, corners/screen frame, animations, panel/indicator styles, media-player/visualizer styling, app-window themes, and lock-screen styling. |
-| **Configure** | Bar widgets/layout, workspace visibility behavior, wallpaper library, app tint exclusions, Spotlight search settings and launch group, and keyboard shortcuts. |
+| **Configure** | Bar widgets/layout, workspace editor and visibility behavior, wallpaper library, app tint exclusions, Spotlight search settings and launch group, and keyboard shortcuts. |
 | **Focus** | Optional goal, custom work/break durations, pause/resume, extra time, session counts, and reversible distraction hiding. |
 
-Appearance and Configure use animated expandable sections with highlighted open headers and outlined content. **Appearance → Typography & scale** includes **Zebar GUI scale** (75-125%, in 5% steps). It scales bar widgets, spacing, text, click targets and the custom power screen. Bar height follows that same scale (50 px at 100%, 53 px at 105%). Changes apply on release, resizing the existing bar and updating its Windows reserved area together. CC connectors, Notifications and the frame follow its measured edge. There is no separate height setting. Crowded groups remain horizontally scrollable. Visual changes generally save immediately; palette edits use **Apply colors**, layout edits use **Apply**, and Discord has its own **Apply Discord settings** button.
+Appearance and Configure use animated expandable sections that start collapsed, with highlighted open headers and outlined content. **Appearance → Typography & scale** includes **Zebar GUI scale** (75-125%, in 5% steps). It scales bar widgets, spacing, text, click targets and the custom power screen. Bar height follows that same scale (50 px at 100%, 53 px at 105%). Changes apply on release, resizing the existing bar and updating its Windows reserved area together. CC connectors, Notifications and the frame follow its measured edge. There is no separate height setting. Crowded groups remain horizontally scrollable. Visual changes generally save immediately; palette edits use **Apply colors**, layout edits use **Apply**, and Discord has its own **Apply Discord settings** button.
+
+Workspace editor changes autosave after a brief pause. **Save changes** saves immediately and refreshes taskbar pins. **Discard unsaved edits and reload** reloads the saved configuration. Startup routing and taskbar pinning can be enabled independently. New public installs start with empty workspace app lists. Existing installs retain their assignments.
 
 CC and Notifications each have independent **Slide** or **Fade** opening/closing styles. Panel height follows the selected monitor and configured limit; longer pages scroll.
 
@@ -168,7 +170,7 @@ Build the bar with `npm.cmd ci` followed by `npm.cmd run build -- --configLoader
 
 Browser checks require Playwright and Chromium or Edge. Install Playwright locally, or set `RIME_PLAYWRIGHT_MODULE` to an existing Playwright module directory. Tests do not depend on a developer-specific installation path.
 
-The installer does not modify Windows taskbar styling or flyout placement. The withdrawn experimental flyout patches are not distributed. For machines that applied those local experiments, `scripts/restore-windows-taskbar.ps1` uses the original backups to restore taskbar styling and the original flyout library, disable the patched mod, retain icon/clock alignment, and restart Explorer. Run it explicitly in Administrator PowerShell; pass `-BackupRoot` if your backups are elsewhere. It is not needed on fresh installations.
+The installer does not modify Windows taskbar styling or flyout placement. The withdrawn experimental flyout patches are not distributed. For machines that applied those local experiments, `scripts/restore-windows-taskbar.ps1` uses the original backups to restore taskbar styling and the original flyout library, disable the flyout mod, remove all experimental overrides (including icon/clock alignment), and restart Explorer. Run it explicitly in Administrator PowerShell; pass `-BackupRoot` if your backups are elsewhere. It is not needed on fresh installations.
 
 ## Upgrading from the old folder name
 

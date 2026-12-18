@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -176,6 +176,21 @@ class RimeControlCenter : Window,IDisposable {
   // The shell (fill + outline, replaces the old fixed wings) sits behind; the panel content slides in a
   // host clipped below the line band so it never paints over the bar edge.
   var root=new Grid {ClipToBounds=true};var shellShape=BuildShell();backdrop=new CenterBackdrop(shell.Data);root.Children.Add(backdrop.Layer);root.Children.Add(shellShape);glow=EdgeGlow.Inside(shell.Data,null,Line,shell.Data);glow.Visibility=Visibility.Collapsed;root.Children.Add(glow);grain=new System.Windows.Shapes.Rectangle{IsHitTestVisible=false,Clip=shell.Data};root.Children.Add(grain);var host=new Grid {Margin=new Thickness(Wing,Edge,Wing,0),VerticalAlignment=VerticalAlignment.Top,ClipToBounds=true};host.Children.Add(panel);root.Children.Add(host);Content=root;
+  PreviewMouseWheel+=delegate(object sender,System.Windows.Input.MouseWheelEventArgs e){
+   var node=e.OriginalSource as DependencyObject;
+   while(node is System.Windows.Media.Visual){
+    var dropdown=node as ComboBox;
+    if(dropdown!=null){
+     if(!dropdown.IsDropDownOpen){
+      e.Handled=true;
+      var parent=System.Windows.Media.VisualTreeHelper.GetParent(dropdown) as UIElement;
+      if(parent!=null)parent.RaiseEvent(new System.Windows.Input.MouseWheelEventArgs(e.MouseDevice,e.Timestamp,e.Delta){RoutedEvent=System.Windows.Input.Mouse.MouseWheelEvent});
+     }
+     break;
+    }
+    node=System.Windows.Media.VisualTreeHelper.GetParent(node);
+   }
+  };
   Resources=(ResourceDictionary)System.Windows.Markup.XamlReader.Load(System.Xml.XmlReader.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"control-center-styles.xaml")));ScrollChrome.Install(Resources);ControlCenterTheme.Current.Install(Resources);appearanceChanged=()=>{ApplyCenterWidth();if(IsVisible){RefreshBarAnchor();FitPanel(false);ApplyRoundness();}};barGeometryChanged=RefreshBarAnchor;
   frostRendered=()=>{if(IsVisible)PaintBackdrop();};
    var content=new StackPanel();panel.Child=content;

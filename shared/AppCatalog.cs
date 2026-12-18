@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Collections.Generic;
@@ -11,7 +11,7 @@ using System.Windows.Media;
 class AppEntry { public string Name {get;set;} public string AppID {get;set;} public string Executable {get;set;} public string WindowAppId {get;set;} public string Key {get{return String.IsNullOrEmpty(AppID)?Executable:AppID;}} public ImageSource Icon {get{return AppIcons.GetExecutable(AppShortcuts.LinkIcon(Executable))??AppIcons.Get(AppID)??AppIcons.GetExecutable(Executable);}} }
 class WorkspaceApp {
  public string id {get;set;} public string workspace {get;set;} public string catalogPattern {get;set;} public string processPattern {get;set;} public string titlePattern {get;set;}
- public string windowAppId {get;set;} public bool? pinned {get;set;} public string appId {get;set;} public string executable {get;set;} public string name {get;set;}
+ public string windowAppId {get;set;} public bool? pinned {get;set;} public bool? route {get;set;} public string appId {get;set;} public string executable {get;set;} public string name {get;set;}
  public bool Matches(string process,string title){return Match(process,processPattern)&& (String.IsNullOrEmpty(titlePattern)||Match(title,titlePattern));}
  public static bool UnsafeDuplicate(WorkspaceApp app,IEnumerable<WorkspaceApp> all){return app!=null&&(app.id??"").StartsWith("task-",StringComparison.OrdinalIgnoreCase)&&String.IsNullOrEmpty(app.titlePattern)&&!String.IsNullOrEmpty(app.catalogPattern)&&all.Any(other=>other!=app&&!String.IsNullOrEmpty(other.titlePattern)&&String.Equals(other.catalogPattern,app.catalogPattern,StringComparison.OrdinalIgnoreCase)&&String.Equals(other.processPattern,app.processPattern,StringComparison.OrdinalIgnoreCase));}
  public static bool Match(string text,string pattern){try{return !String.IsNullOrEmpty(pattern)&&Regex.IsMatch(text??"",pattern,RegexOptions.IgnoreCase,TimeSpan.FromMilliseconds(30));}catch{return false;}}

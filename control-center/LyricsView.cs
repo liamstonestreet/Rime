@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Threading;
 using System.Windows;
@@ -16,6 +16,7 @@ sealed class LyricsView:StackPanel,IDisposable {
  internal static double Depth(double center,double height){return Math.Min(1,Math.Abs(center-height*.5)/Math.Max(1,height*.5));}
  static Brush LyricsSurface(){var brush=new LinearGradientBrush{StartPoint=new Point(0,0),EndPoint=new Point(0,1)};brush.GradientStops.Add(new GradientStop(((SolidColorBrush)B("Surface")).Color,0));brush.GradientStops.Add(new GradientStop(((SolidColorBrush)B("Raised")).Color,.5));brush.GradientStops.Add(new GradientStop(((SolidColorBrush)B("Surface")).Color,1));brush.Freeze();return brush;}
  static Brush B(string role){return ControlCenterTheme.Current.Brush(role);}
+ internal Button DetachToggle(){var header=toggle.Parent as Panel;if(header!=null)header.Children.Remove(toggle);return toggle;}
  public LyricsView(Action<double> seek):this(seek,LyricsSource.Get){}
  internal LyricsView(Action<double> seek,Func<LyricsQuery,CancellationToken,bool,System.Threading.Tasks.Task<LyricsDocument>> fetch){this.fetch=fetch;this.seek=seek;Margin=new Thickness(0,0,0,10);var header=new DockPanel();Children.Add(header);header.Children.Add(toggle);toggle.HorizontalAlignment=HorizontalAlignment.Left;toggle.ToolTip="Show lyrics for the current Spotify track";follow.Padding=retry.Padding=new Thickness(8,4,8,4);follow.FontSize=retry.FontSize=11;var actions=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};actions.Children.Add(follow);actions.Children.Add(retry);header.Children.Add(actions);actions.Visibility=Visibility.Collapsed;
   status.FontSize=10;status.Margin=new Thickness(0,3,0,8);credit.FontSize=10;credit.Opacity=.65;credit.Margin=new Thickness(0,8,0,2);body.Children.Add(status);scroll.Content=lines;scroll.ScrollChanged+=delegate{UpdateDepth();};scroll.SetResourceReference(StyleProperty,"RiceScrollViewer");body.Children.Add(scroll);body.Children.Add(credit);body.Visibility=Visibility.Collapsed;var surface=new Border{Background=LyricsSurface(),CornerRadius=new CornerRadius(12),Padding=new Thickness(18,10,18,10),Margin=new Thickness(0,5,0,0),Child=body};surface.Visibility=Visibility.Collapsed;Children.Add(surface);

@@ -8,12 +8,12 @@ using System.Runtime.InteropServices;
 // Browser-installed apps may have valid Start Menu links without an AppsFolder
 // entry. Launch their original link so the browser profile/app arguments survive.
 static class AppShortcuts {
- internal sealed class Link {public string Name,Path,Icon,AppId;}
+ internal sealed class Link {public string Name,Path,Icon,AppId,Target;}
  static readonly object gate=new object();static DateTime sampled;static Link[] links=new Link[0];
  internal static Link Read(string path){object shell=null,shortcut=null;try{
   shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));shortcut=shell.GetType().InvokeMember("CreateShortcut",BindingFlags.InvokeMethod,null,shell,new object[]{path});
   string icon=Convert.ToString(shortcut.GetType().InvokeMember("IconLocation",BindingFlags.GetProperty,null,shortcut,null));
-  return new Link{Name=System.IO.Path.GetFileNameWithoutExtension(path),Path=path,Icon=IconPath(icon),AppId=ReadFileIdentity(path)};
+  return new Link{Name=System.IO.Path.GetFileNameWithoutExtension(path),Path=path,Target=Convert.ToString(shortcut.GetType().InvokeMember("TargetPath",BindingFlags.GetProperty,null,shortcut,null)),Icon=IconPath(icon),AppId=ReadFileIdentity(path)};
  }catch{return null;}finally{if(shortcut!=null&&Marshal.IsComObject(shortcut))Marshal.ReleaseComObject(shortcut);if(shell!=null&&Marshal.IsComObject(shell))Marshal.ReleaseComObject(shell);}}
  internal static string IconPath(string resource){if(String.IsNullOrWhiteSpace(resource))return null;int comma=resource.LastIndexOf(',');int index;if(comma>=0&&Int32.TryParse(resource.Substring(comma+1),out index))resource=resource.Substring(0,comma);resource=Environment.ExpandEnvironmentVariables(resource.Trim().Trim('"'));return File.Exists(resource)?resource:null;}
  static IEnumerable<string> Files(string folder){var result=new List<string>();try{result.AddRange(Directory.GetFiles(folder,"*.lnk"));foreach(var sub in Directory.GetDirectories(folder)){if((File.GetAttributes(sub)&FileAttributes.ReparsePoint)!=0||System.IO.Path.GetFileName(sub).Equals("Startup",StringComparison.OrdinalIgnoreCase))continue;result.AddRange(Files(sub));}}catch{}return result;}

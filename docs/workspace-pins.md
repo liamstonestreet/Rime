@@ -1,5 +1,7 @@
 # Workspace taskbar pins
 
+In **Configure > Workspace & window behavior > Workspace editor**, choose the workspace and add installed apps using the search list. Edit the name and process pattern, configure routing and pinning independently, or remove the assignment. Names, monitor preferences and keep-alive settings are editable above the assigned apps. Changes autosave, and **Save changes** also refreshes pins immediately. A process pattern identifies a running app and is needed for startup routing and merging its running window into its pin. For example, Clipchamp uses ^Clipchamp$.
+
 Right-click a running taskbar icon and choose **Pin to this workspace**. Its icon stays in that workspace's taskbar after the app closes. Click the closed icon to open it in that workspace; an already running app is focused instead of launched again.
 
 If the app already belongs to another workspace, the menu offers **Move pin here (from workspace X)**. This moves its existing app rule, preserving process/title matching such as Helium's browser-specific rule. Manual window moves remain allowed. **Unpin from this workspace** hides the persistent icon and keeps the placement rule. Closed pins also have an **Open app** and unpin menu.

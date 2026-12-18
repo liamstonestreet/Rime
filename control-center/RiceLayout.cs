@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Collections;
@@ -63,7 +63,7 @@ static class RiceLayout {
  // Bar appearance applies immediately (no Apply step), separately from the staged layout below.
  static StackPanel Appearance(){
   var root=new StackPanel();root.Children.Add(Hint("Visual style for the bar, panels and app themes. Most changes save immediately; color previews and Discord settings have their own Apply buttons. Focus mode keeps its own colors."));
-  var colorsSection=Section(root,"AppearanceColors","Theme colors","Wallpaper palette, custom colors and live preview.",true);
+  var colorsSection=Section(root,"AppearanceColors","Theme colors","Wallpaper palette, custom colors and live preview.");
   var typeSection=Section(root,"AppearanceTypography","Typography & scale","Unified bar size, power-screen scale and shared font.");
   var surfacesSection=Section(root,"AppearanceSurfaces","Glass & texture","Transparency, contrast, blur, brightness and grain.");
   var shapeSection=Section(root,"AppearanceShape","Corners & screen frame","Roundedness, outlines and screen-frame thickness.");
@@ -173,6 +173,12 @@ static class RiceLayout {
   source.Loaded+=delegate{refresh.Start();};source.Unloaded+=delegate{refresh.Stop();};
   return root;
  }
+ internal static void StyleSearch(TextBox field){
+  PaletteEditor.Field(field);
+  field.Background=B("Surface");
+  field.BorderBrush=B("Accent");
+  field.Margin=new Thickness(0,5,0,8);
+ }
  internal static Button Button(string text,string name){return new Button{Content=text,Name=name,FontSize=12,Padding=new Thickness(8,7,8,7),BorderThickness=new Thickness(1),BorderBrush=B("Border"),Background=B("Raised"),Margin=new Thickness(0,0,5,0)};}
  static FrameworkElement WallpaperFolderControl(bool heading=true){
   var panel=new StackPanel{Margin=new Thickness(0,12,0,12)};if(heading)panel.Children.Add(new TextBlock{Text="Wallpaper library",FontSize=15});
@@ -189,16 +195,18 @@ static class RiceLayout {
  public static StackPanel BuildAppearance(){var panel=new StackPanel{Margin=new Thickness(0,14,0,0)};panel.Children.Add(Appearance());return panel;}
  public static StackPanel BuildConfigure(){
   var panel=new StackPanel{Margin=new Thickness(0,14,0,0)};panel.Children.Add(Hint("Choose what the desktop does. Appearance controls how it looks; these sections control layout, files, app behavior and shortcuts."));
-  Section(panel,"ConfigureLayout","Bar widgets & layout","Choose visible widgets, arrange groups and save with Apply layout.",true).Children.Add(BarLayoutEditor.Build(false));
-  Section(panel,"ConfigureWindows","Workspace & window behavior","How windows are hidden when their workspace is inactive.").Children.Add(GlazeTab.Build(false));
+  Section(panel,"ConfigureLayout","Bar widgets & layout","Choose visible widgets, arrange groups and save with Apply layout.").Children.Add(BarLayoutEditor.Build(false));
+  var windowBehavior=Section(panel,"ConfigureWindows","Workspace & window behavior","App assignments, taskbar pins and inactive windows.");
+  windowBehavior.Children.Add(new WorkspaceAppEditor());
+  windowBehavior.Children.Add(GlazeTab.Build(false));
   Section(panel,"ConfigureWallpapers","Wallpaper library","Choose the image folder; its subfolders become picker categories.").Children.Add(WallpaperFolderControl(false));
   Section(panel,"ConfigureApps","App integration exclusions","Choose which apps stay outside the optional wallpaper-tint integration.").Children.Add(AppWindowTintControls.BuildExclusions(false));
   panel.Children.Add(BatchAppsView.Build());
   Section(panel,"ConfigureShortcuts","Keyboard shortcuts","Indicator hold keys and the notification-center shortcut.").Children.Add(IndicatorKeyControl.Build(false));return panel;
  }
- public static StackPanel Section(StackPanel root,string name,string title,string description,bool expanded=false){
+ public static StackPanel Section(StackPanel root,string name,string title,string description){
   var body=new StackPanel{Name=name+"Content",Margin=new Thickness(0,6,0,8)};
-  root.Children.Add(new SectionExpander{Name=name,Header=SectionHeader(title,description),Content=body,IsExpanded=expanded,Margin=new Thickness(0,2,0,4),HorizontalContentAlignment=HorizontalAlignment.Stretch});return body;
+  root.Children.Add(new SectionExpander{Name=name,Header=SectionHeader(title,description),Content=body,Margin=new Thickness(0,2,0,4),HorizontalContentAlignment=HorizontalAlignment.Stretch});return body;
  }
  public static StackPanel SectionHeader(string title,string description){var header=new StackPanel();header.Children.Add(new TextBlock{Text=title,FontSize=15,FontWeight=FontWeights.Medium,Foreground=B("Text")});header.Children.Add(new TextBlock{Text=description,FontSize=10,TextWrapping=TextWrapping.Wrap,Foreground=B("Muted"),Margin=new Thickness(0,3,12,0)});return header;}
 

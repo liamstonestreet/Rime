@@ -55,9 +55,10 @@ static class WorkspaceConfig {
  public class LockInActive:Exception{public LockInActive():base("Lock-in is active. Workspace changes apply when it ends."){}}
 
  /// <summary>Reads and validates workspaces.json. Throws with a readable message on any problem.</summary>
- public static WorkspaceDefinition[] Load(){
+ public static WorkspaceDefinition[] Load(){return Parse(File.ReadAllText(AppCatalog.WorkspacesPath));}
+ internal static WorkspaceDefinition[] Parse(string json){
   WorkspaceFile file;
-  try{file=new JavaScriptSerializer().Deserialize<WorkspaceFile>(File.ReadAllText(AppCatalog.WorkspacesPath));}
+  try{file=new JavaScriptSerializer().Deserialize<WorkspaceFile>(json);}
   catch(Exception ex){throw new Exception("workspaces.json is not valid JSON: "+ex.Message);}
   var list=(file==null?null:file.workspaces)??new WorkspaceDefinition[0];
   if(list.Length==0)throw new Exception("workspaces.json has no workspaces.");
@@ -68,7 +69,6 @@ static class WorkspaceConfig {
    if(ws.monitor.HasValue&&ws.monitor.Value<1)throw new Exception("Workspace '"+ws.name+"': monitor starts at 1.");
    foreach(var app in ws.apps??new WorkspaceApp[0]){
     if(app==null||String.IsNullOrEmpty(app.id)||!ids.Add(app.id))throw new Exception("Workspace '"+ws.name+"': app ids must be present and unique.");
-    if(String.IsNullOrEmpty(app.processPattern))throw new Exception("App '"+app.id+"' needs a processPattern.");
     foreach(var pattern in new[]{app.processPattern,app.titlePattern,app.catalogPattern}.Where(p=>!String.IsNullOrEmpty(p))){
      if(pattern.IndexOfAny(new[]{'\r','\n'})>=0)throw new Exception("App '"+app.id+"': patterns must be one line.");
      try{new Regex(pattern);}catch{throw new Exception("App '"+app.id+"': invalid pattern '"+pattern+"'.");}
@@ -129,7 +129,7 @@ static class WorkspaceSync {
   catch(WorkspaceConfig.LockInActive){Schedule(30000);} // Retry until lock-in ends.
   catch(Exception ex){Log(ex.Message);}
  }
- static void Log(string message){
+ internal static void Log(string message){
   try{
    var path=Path.Combine(AppCatalog.Folder,"workspace-sync.log");
    if(File.Exists(path)&&new FileInfo(path).Length>65536)File.Delete(path);

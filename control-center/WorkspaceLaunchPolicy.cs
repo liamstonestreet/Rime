@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -22,6 +22,7 @@ sealed class WorkspaceLaunchPolicy {
  static string Name(string value){return Regex.Replace(value??"",@"\.exe$","",RegexOptions.IgnoreCase).ToLowerInvariant();}
  internal static bool Matches(WorkspaceApp rule,WorkspaceLaunchWindow window){if((rule.id??"").StartsWith("rime-game-default:",StringComparison.Ordinal)&&!window.IsGame)return false;return !String.IsNullOrEmpty(rule.windowAppId)?String.Equals(rule.windowAppId,window.AppId,StringComparison.OrdinalIgnoreCase)&&WorkspaceApp.Match(Name(window.Process),rule.processPattern):rule.Matches(Name(window.Process),window.Title);}
  public WorkspaceLaunchMove[] Observe(WorkspaceLaunchWindow[] windows,WorkspaceApp[] rules,bool enabled,DateTime now){
+  rules=rules.Where(rule=>rule.route!=false&&!String.IsNullOrWhiteSpace(rule.processPattern)).ToArray();
   if(previous==null){previous=windows.Where(w=>w.StartedUtc==default(DateTime)||now-w.StartedUtc<TimeSpan.Zero||now-w.StartedUtc>TimeSpan.FromMinutes(2)).ToArray();}
   var known=new HashSet<string>(previous.Select(w=>w.Id));
   foreach(var key in recentGames.Keys.ToArray())if(now-recentGames[key]>IdentityAllowance)recentGames.Remove(key);

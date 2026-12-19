@@ -401,7 +401,31 @@ try {
   Note 'Recovery starts with GlazeWM; removed the obsolete early-logon launcher'
 } catch { Warn "Could not remove the obsolete Rime runtime startup entry: $($_.Exception.Message)" }
 
-if ($Notifications) { try { & (Join-Path $repo 'notifications\install.ps1') -PackDir $PackDir } catch { Warn "Windows notification companion was not installed: $($_.Exception.Message). The bar and local inbox will still start." } }
+if ($Notifications) { try {
+  # Packaging needs makeappx/signtool. Use an installed Windows SDK, else Microsoft's pinned
+  # SDK BuildTools NuGet package (about 21 MB, no administrator rights), verified like the other build dependencies.
+  $sdkBin = $null
+  if (-not (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" -ErrorAction SilentlyContinue | Select-Object -First 1)) {
+    $toolsVersion = '10.0.28000.3231'; $toolsHash = '8A4264AE5B6294FBE74718F954FE276A5EE88C0DF2B2483A6E5F53CE2BE963D0'
+    $toolsDir = Join-Path $env:LOCALAPPDATA "Rime\tools\sdk-buildtools-$toolsVersion"
+    if (-not (Test-Path (Join-Path $toolsDir 'makeappx.exe'))) {
+      Step 'Windows app packaging tools'
+      $download = Join-Path $env:TEMP "Microsoft.Windows.SDK.BuildTools.$toolsVersion.zip"
+      [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+      Note "Downloading Microsoft.Windows.SDK.BuildTools $toolsVersion from nuget.org"
+      Invoke-WebRequest -UseBasicParsing "https://www.nuget.org/api/v2/package/Microsoft.Windows.SDK.BuildTools/$toolsVersion" -OutFile $download
+      $hash = (Get-FileHash $download -Algorithm SHA256).Hash
+      if ($hash -ne $toolsHash) { Remove-Item $download -Force; throw "Checksum mismatch for the Windows SDK BuildTools package ($hash). Refusing to use it." }
+      # Keep only the x64 tools.
+      Add-Type -AssemblyName System.IO.Compression.FileSystem
+      New-Item -ItemType Directory -Force $toolsDir | Out-Null
+      $zip = [IO.Compression.ZipFile]::OpenRead($download)
+      try { foreach ($entry in $zip.Entries) { if ($entry.FullName -match '^bin/[^/]+/x64/([^/]+)$') { [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $toolsDir $Matches[1]), $true) } } } finally { $zip.Dispose(); Remove-Item $download -Force }
+      if (-not (Test-Path (Join-Path $toolsDir 'makeappx.exe'))) { throw 'The Windows SDK BuildTools package did not contain makeappx.exe.' }
+    }
+    $sdkBin = $toolsDir
+  }
+  & (Join-Path $repo 'notifications\install.ps1') -PackDir $PackDir -SdkBin $sdkBin } catch { Warn "Windows notification companion was not installed: $($_.Exception.Message). The bar and local inbox will still start." } }
 
 Step 'Zebar startup' 
 $zebarSettings = Join-Path $env:USERPROFILE '.glzr\zebar\settings.json'

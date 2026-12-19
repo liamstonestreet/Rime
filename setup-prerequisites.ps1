@@ -13,8 +13,8 @@ function Ensure-RicePrerequisites {
   Refresh-SetupPath
   $requirements = @(
     @{Name='npm.cmd'; Id='OpenJS.NodeJS.LTS'; Paths=@("$env:ProgramFiles\nodejs\npm.cmd")},
-    @{Name='glazewm.exe'; Id='glzr-io.GlazeWM'; Paths=@("$env:ProgramFiles\glzr.io\GlazeWM\glazewm.exe", "$env:LOCALAPPDATA\Programs\glzr.io\GlazeWM\glazewm.exe")},
-    @{Name='zebar.exe'; Id='glzr-io.Zebar'; Paths=@("$env:ProgramFiles\glzr.io\Zebar\zebar.exe", "$env:LOCALAPPDATA\Programs\glzr.io\Zebar\zebar.exe")}
+    @{Name='glazewm.exe'; Id='glzr-io.glazewm'; Paths=@("$env:ProgramFiles\glzr.io\GlazeWM\glazewm.exe", "$env:LOCALAPPDATA\Programs\glzr.io\GlazeWM\glazewm.exe")},
+    @{Name='zebar.exe'; Id='glzr-io.zebar'; Paths=@("$env:ProgramFiles\glzr.io\Zebar\zebar.exe", "$env:LOCALAPPDATA\Programs\glzr.io\Zebar\zebar.exe")}
   )
   foreach ($requirement in $requirements) {
     if (Find-RiceExecutable $requirement.Name $requirement.Paths) { Note "$($requirement.Id): already installed"; continue }
@@ -30,7 +30,12 @@ function Ensure-RicePrerequisites {
     }
     Step "Installing $($requirement.Id)"
     & winget.exe install --id $requirement.Id --exact --source winget --accept-source-agreements --accept-package-agreements --silent --disable-interactivity
-    if ($LASTEXITCODE -ne 0) { throw "Installation of $($requirement.Id) failed (exit $LASTEXITCODE). Rerun after resolving the Windows installer message." }
+    if ($LASTEXITCODE -ne 0) {
+      $code = '0x{0:X8}' -f $LASTEXITCODE
+      # WinGet reports its own failures as 0x8A15xxxx. --exact matches IDs case-sensitively.
+      if ($code -eq '0x8A150014') { throw "WinGet could not find the package $($requirement.Id) ($code). Run 'winget source update', then try again." }
+      throw "Installing $($requirement.Id) with WinGet failed ($code). If Windows showed an installer or permission prompt, approve it and try again; otherwise run 'winget install --id $($requirement.Id) --exact' to see the full message."
+    }
     Refresh-SetupPath
     if (-not (Find-RiceExecutable $requirement.Name $requirement.Paths)) { throw "$($requirement.Id) installed but its executable was not found. Open a new PowerShell and rerun setup." }
   }

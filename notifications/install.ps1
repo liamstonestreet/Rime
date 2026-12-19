@@ -1,8 +1,9 @@
-param([Parameter(Mandatory=$true)][string]$PackDir,[switch]$BuildOnly)
+# -SdkBin: a folder with makeappx.exe and signtool.exe (install.ps1 passes the SDK BuildTools copy when no Windows SDK is installed).
+param([Parameter(Mandatory=$true)][string]$PackDir,[switch]$BuildOnly,[string]$SdkBin)
 $ErrorActionPreference='Stop'
 $pack= [IO.Path]::GetFullPath($PackDir)
-$sdk=Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
-if(-not $sdk){throw 'Windows SDK packaging tools are required for the optional notification companion.'}
+$sdk=if($SdkBin -and (Test-Path -LiteralPath (Join-Path $SdkBin 'makeappx.exe'))){Get-Item -LiteralPath (Join-Path $SdkBin 'makeappx.exe')}else{Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1}
+if(-not $sdk){throw 'Windows SDK packaging tools are required for the optional notification companion. Rerun install.ps1 -Notifications to download them.'}
 $signer=Join-Path $sdk.DirectoryName 'signtool.exe'
 & (Join-Path $PSScriptRoot 'build.ps1')
 $stage=Join-Path $PSScriptRoot 'package'
@@ -35,11 +36,17 @@ $trustPath='Cert:\LocalMachine\TrustedPeople\'+$cert.Thumbprint
 if(-not (Test-Path -LiteralPath $trustPath)){
  $identity=[Security.Principal.WindowsIdentity]::GetCurrent()
  $principal=New-Object Security.Principal.WindowsPrincipal($identity)
- if(-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){
-  $quotedPublic=$public.Replace("'","''")
-  throw "One-time administrator setup required for Windows package trust. Open PowerShell as administrator and run: Import-Certificate -FilePath '$quotedPublic' -CertStoreLocation Cert:\LocalMachine\TrustedPeople . Then rerun the notification installer in your normal user account."
+ $quotedPublic=$public.Replace("'","''")
+ $importCommand="Import-Certificate -FilePath '$quotedPublic' -CertStoreLocation Cert:\LocalMachine\TrustedPeople"
+ if($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){Invoke-Expression $importCommand | Out-Null}
+ else{
+  # One-time trust of this PC's own signing certificate, so Windows accepts the locally signed package.
+  # Ask through a normal UAC prompt; only this single import runs elevated.
+  Write-Output 'Windows will ask for administrator approval to trust the Rime notification package (one time).'
+  try{$elevated=Start-Process -FilePath (Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe') -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList "-NoProfile -NonInteractive -Command `"$importCommand | Out-Null`""}
+  catch{throw "Administrator approval was declined, so Windows notifications were not set up. To finish later, open PowerShell as administrator and run: $importCommand . Then rerun setup with Windows notifications turned on."}
+  if($elevated.ExitCode -ne 0){throw "Trusting the notification certificate failed (exit $($elevated.ExitCode)). Open PowerShell as administrator and run: $importCommand"}
  }
- Import-Certificate -FilePath $public -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
  if(-not (Test-Path -LiteralPath $trustPath)){throw 'Windows did not retain the notification signing certificate in LocalMachine\TrustedPeople.'}
 }
 

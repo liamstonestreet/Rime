@@ -208,7 +208,7 @@ $CheckWorker = {
     # Optional integrations and startup, for the Options page
     $spicetify = Get-Command spicetify -ErrorAction SilentlyContinue
     $sync.Facts.spicetify = [bool]($spicetify -or (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'spicetify\spicetify.exe')))
-    $sync.Facts.windowsSdk = [bool](Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" -ErrorAction SilentlyContinue | Select-Object -First 1)
+    $sync.Facts.windowsSdk = [bool]((Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" -ErrorAction SilentlyContinue | Select-Object -First 1) -or (Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Rime\tools\sdk-buildtools-*\makeappx.exe') -ErrorAction SilentlyContinue | Select-Object -First 1))
     $startup = $false
     try {
       $shell = New-Object -ComObject WScript.Shell
@@ -240,14 +240,14 @@ $InstallWorker = {
   function Phase([string]$id, [string]$detail) { Emit 'phase' @{ id = $id; detail = $detail }; Log "--- $detail" }
   function Assert-NotCancelled { if ($sync.Cancel) { throw 'Setup was cancelled.' } }
   function Get-PhaseFor([string]$step) {
-    if ($step -match '^Installing$|^GlazeWM config|^Skipping GlazeWM|^Session recovery|^Zebar startup|^Spicetify') { return 'configure' }
+    if ($step -match '^Installing$|^Windows app packaging|^GlazeWM config|^Skipping GlazeWM|^Session recovery|^Zebar startup|^Spicetify') { return 'configure' }
     if ($step -match '^Checking prerequisites|^Installing |^Creating the initial') { return 'prereq' }
     if ($step -match '^Build dependencies|^Bridge tokens|^Building') { return 'build' }
     if ($step -match '^Starting|^Done') { return 'start' }
     return $null
   }
   function Get-FriendlyStep([string]$step) {
-    $names = @{ 'OpenJS.NodeJS.LTS' = 'Node.js LTS'; 'glzr-io.GlazeWM' = 'GlazeWM'; 'glzr-io.Zebar' = 'Zebar' }
+    $names = @{ 'OpenJS.NodeJS.LTS' = 'Node.js LTS'; 'glzr-io.glazewm' = 'GlazeWM'; 'glzr-io.zebar' = 'Zebar' }
     if ($step -match '^Installing (\S+\.\S+)$') { $id = $Matches[1]; $name = if ($names.ContainsKey($id)) { $names[$id] } else { $id }; return "Installing $name. Approve the Windows prompt if one appears." }
     switch -regex ($step) {
       '^Checking prerequisites' { return 'Checking required apps' }
@@ -262,6 +262,7 @@ $InstallWorker = {
       '^Session recovery' { return 'Setting up recovery' }
       '^Zebar startup' { return 'Adding Rime to Zebar startup' }
       '^Spicetify' { return 'Installing the Spotify extension' }
+      '^Windows app packaging' { return 'Downloading Microsoft''s app packaging tools' }
       '^Starting' { return 'Starting Rime' }
     }
     return $step
@@ -911,8 +912,9 @@ function Build-Options {
   Add-OptionRow $ui.StartupOptions 'launch' 'Start Rime when setup finishes' 'Restarts the bar and helpers so you can use Rime right away.' $true $true $true
   if ($facts.spicetify) { Add-OptionRow $ui.IntegrationOptions 'spicetify' 'Spotify link copying' 'Installs a Spicetify extension for copying track, album and playlist links, and refreshes your Spotify patch.' $false $true $false }
   else { Add-OptionRow $ui.IntegrationOptions 'spicetify' 'Spotify link copying' 'Needs Spotify and Spicetify, which were not found. Lyrics and playback controls work without it.' $false $false $false }
-  if ($facts.windowsSdk) { Add-OptionRow $ui.IntegrationOptions 'notifications' 'Windows notifications in Rime' 'Installs a small companion app so Rime can show your Windows notifications. Windows asks for administrator approval once.' $false $true $true }
-  else { Add-OptionRow $ui.IntegrationOptions 'notifications' 'Windows notifications in Rime' 'Needs the Windows SDK packaging tools, which were not found. Rime''s own notification inbox works without it.' $false $false $true }
+  $notificationText = 'Installs a small companion app so Rime can show your Windows notifications. Windows asks for administrator approval once, to trust the package.'
+  if (-not $facts.windowsSdk) { $notificationText += ' Also downloads Microsoft''s app packaging tools (about 21 MB).' }
+  Add-OptionRow $ui.IntegrationOptions 'notifications' 'Windows notifications in Rime' $notificationText $false $true $true
   Update-Changes
 }
 function Update-Changes {
@@ -927,6 +929,10 @@ function Update-Changes {
   else { [void]$items.Add(@([char]0xE70F, 'Start GlazeWM once to create its config, then add Rime to it')) }
   [void]$items.Add(@([char]0xE7F4, 'Add the Rime bar to Zebar''s startup list (other Zebar widgets are kept)'))
   if ($toggles['signin'] -and $toggles['signin'].IsEnabled -and $toggles['signin'].IsChecked) { [void]$items.Add(@([char]0xE7E8, 'Add GlazeWM to your startup apps')) }
+  if ($toggles['notifications'] -and $toggles['notifications'].IsChecked) {
+    if (-not $facts.windowsSdk) { [void]$items.Add(@([char]0xE896, "Download Microsoft's app packaging tools (about 21 MB) to $(Join-Path $rimeData 'tools')")) }
+    [void]$items.Add(@([char]0xE7EF, 'Trust a certificate made on this PC for the notification companion (administrator approval)'))
+  }
   if (-not $isLocal) { [void]$items.Add(@([char]0xE8F1, "Keep the downloaded source in $(Join-Path $rimeData 'source') for faster updates")) }
   foreach ($item in $items) {
     $row = New-Fragment "<DockPanel Margin='0,5'><TextBlock DockPanel.Dock='Left' FontFamily='{DynamicResource Icons}' Text='$($item[0])' Foreground='{DynamicResource Accent}' FontSize='13' Margin='0,2,14,0'/><TextBlock Text='$(X $item[1])' TextWrapping='Wrap' Foreground='{DynamicResource Text}'/></DockPanel>"

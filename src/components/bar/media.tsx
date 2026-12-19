@@ -2,10 +2,13 @@ import { packFile } from '../../lib/pack';
 import { createEffect, createMemo, createSignal, onCleanup, onMount, Show } from "solid-js";
 import { useProviders } from "../../lib/providers-context";
 import { selectPlayerSession, type PlayerSource } from "../../lib/player-sessions";
+import { defaultBrowser } from "../../lib/install-config.generated";
 import "./media.css";
 import { shellExec } from "zebar";
 
 function SourceIcon(props: { source: PlayerSource }) {
+  // The browser player shows the default browser's own icon when setup found one.
+  if (props.source === "helium" && defaultBrowser.icon) return <img src={defaultBrowser.icon} class="player-source-icon" alt="" aria-hidden="true" draggable={false} />;
   return (
     <svg viewBox="0 0 24 24" class="player-source-icon" aria-hidden="true">
       <Show when={props.source === "spotify"} fallback={

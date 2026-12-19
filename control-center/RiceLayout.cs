@@ -12,7 +12,7 @@ sealed class RiceSettings {
  public static readonly string[] Left={"notifications","workspaces","direction","search","rules"};
  public static readonly string[] Right={"quickActions","volume","spotify","helium","tray","memory","cpu","vpn","power"};
  public static readonly string[] Keys=Left.Concat(Right).Concat(new[]{"clock","tasks"}).ToArray();
- public static readonly Dictionary<string,string> Labels=new Dictionary<string,string>{{"clock","Clock / Control Center"},{"tasks","Workspace apps"},{"notifications","Notifications"},{"quickActions","Quick actions"},{"workspaces","Workspaces"},{"direction","Tiling direction"},{"search","Search bar"},{"rules","App rules"},{"volume","Volume"},{"spotify","Spotify"},{"helium","Helium"},{"tray","Tray"},{"memory","Memory"},{"cpu","CPU"},{"vpn","VPN"},{"power","Power"}};
+ public static readonly Dictionary<string,string> Labels=new Dictionary<string,string>{{"clock","Clock / Control Center"},{"tasks","Workspace apps"},{"notifications","Notifications"},{"quickActions","Quick actions"},{"workspaces","Workspaces"},{"direction","Tiling direction"},{"search","Search bar"},{"rules","App rules"},{"volume","Volume"},{"spotify","Spotify"},{"helium","Browser media"},{"tray","Tray"},{"memory","Memory"},{"cpu","CPU"},{"vpn","VPN"},{"power","Power"}};
  public Dictionary<string,bool> Enabled=new Dictionary<string,bool>();public List<string> left=new List<string>(Left),right=new List<string>(Right);
  public BarLayoutDocument Layout;
  Dictionary<string,object> extras=new Dictionary<string,object>();

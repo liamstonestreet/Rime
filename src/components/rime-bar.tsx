@@ -7,6 +7,7 @@ import Spotlight from './bar/spotlight';
 import WorkspaceRules from './bar/workspace-rules';
 import Volume from './bar/volume';
 import {Player} from './bar/media';
+import {defaultBrowser} from '../lib/install-config.generated';
 import Tray from './bar/tray';
 import Memory from './bar/memory';
 import Cpu from './bar/cpu';
@@ -16,7 +17,7 @@ import Datetime from './bar/datetime';
 import WorkspaceTasks from './bar/workspace-tasks';
 import QuickActions from './bar/quick-actions';
 import NotificationBell from './bar/notification-bell';
-const components={clock:Datetime,tasks:WorkspaceTasks,notifications:NotificationBell,quickActions:QuickActions,workspaces:Glazewm,direction:Direction,search:Spotlight,rules:WorkspaceRules,volume:Volume,spotify:()=> <div class="rime-players"><Player source="spotify" label="Spotify" /></div>,helium:()=> <div class="rime-players"><Player source="helium" label="Helium" /></div>,tray:Tray,memory:Memory,cpu:Cpu,vpn:Vpn,power:Power};
+const components={clock:Datetime,tasks:WorkspaceTasks,notifications:NotificationBell,quickActions:QuickActions,workspaces:Glazewm,direction:Direction,search:Spotlight,rules:WorkspaceRules,volume:Volume,spotify:()=> <div class="rime-players"><Player source="spotify" label="Spotify" /></div>,helium:()=> <div class="rime-players"><Player source="helium" label={defaultBrowser.name} /></div>,tray:Tray,memory:Memory,cpu:Cpu,vpn:Vpn,power:Power};
 export default function RimeBar(){
  const visible=(key:string):boolean=>key==='clock'?true:barLayout().spacers[key]?true:barLayout().groups[key]?barLayout().groups[key].items.some(visible):riceWidgets()[key as WidgetKey]!==false;
  const item=(key:string)=>{

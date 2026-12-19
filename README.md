@@ -36,7 +36,7 @@ Setup installs the latest published release, or the newest commit on `main` when
 %USERPROFILE%\.glzr\zebar\rime
 ```
 
-Existing Rime settings and bridge tokens are preserved. GlazeWM configuration changes are backed up. Fresh installs use neutral workspace rules and the bundled wallpaper library. Git and Visual Studio are not required.
+Existing Rime settings and bridge tokens are preserved. GlazeWM configuration changes are backed up. Fresh installs start with workspace categories (1 Work, 2 Chat & Media, 3 AI, 4 Code, 5 Terminal, 6 Games) that route your installed apps there: your default browser, Spotify and chat apps, Claude/ChatGPT, VS Code/IntelliJ, Windows Terminal and Steam. They also use the bundled wallpaper library. Git and Visual Studio are not required.
 
 **Requirements:** 64-bit Windows 10/11 with .NET Framework 4.8 and its compiler, an internet connection, and permission to install missing applications. Windows may request administrator approval for dependencies. Portable/custom app locations and managed Windows policies may require manual setup.
 
@@ -88,7 +88,7 @@ GlazeWM owns the workspaces and launches the recovery runtime. Start GlazeWM to 
 
 Appearance and Configure use animated expandable sections that start collapsed, with highlighted open headers and outlined content. **Appearance → Typography & scale** includes **Zebar GUI scale** (75-125%, in 5% steps). It scales bar widgets, spacing, text, click targets and the custom power screen. Bar height follows that same scale (50 px at 100%, 53 px at 105%). Changes apply on release, resizing the existing bar and updating its Windows reserved area together. CC connectors, Notifications and the frame follow its measured edge. There is no separate height setting. Crowded groups remain horizontally scrollable. Visual changes generally save immediately; palette edits use **Apply colors**, layout edits use **Apply**, and Discord has its own **Apply Discord settings** button.
 
-Workspace editor changes autosave after a brief pause. **Save changes** saves immediately and refreshes taskbar pins. **Discard unsaved edits and reload** reloads the saved configuration. Startup routing and taskbar pinning can be enabled independently. New public installs start with empty workspace app lists. Existing installs retain their assignments.
+Workspace editor changes autosave after a brief pause. **Save changes** saves immediately and refreshes taskbar pins. **Discard unsaved edits and reload** reloads the saved configuration. Startup routing and taskbar pinning can be enabled independently. New installs start with the workspace categories above, filled with the apps found on the PC. Existing installs retain their assignments; an empty layout from an earlier version is upgraded once, with a backup.
 
 CC and Notifications each have independent **Slide** or **Fade** opening/closing styles. Panel height follows the selected monitor and configured limit; longer pages scroll.
 
@@ -172,7 +172,7 @@ Build the bar with `npm.cmd ci` followed by `npm.cmd run build -- --configLoader
 
 Browser checks require Playwright and Chromium or Edge. Install Playwright locally, or set `RIME_PLAYWRIGHT_MODULE` to an existing Playwright module directory. Tests do not depend on a developer-specific installation path.
 
-The installer does not modify Windows taskbar styling or flyout placement. The withdrawn experimental flyout patches are not distributed. For machines that applied those local experiments, `scripts/restore-windows-taskbar.ps1` uses the original backups to restore taskbar styling and the original flyout library, disable the flyout mod, remove all experimental overrides (including icon/clock alignment), and restart Explorer. Run it explicitly in Administrator PowerShell; pass `-BackupRoot` if your backups are elsewhere. It is not needed on fresh installations.
+The installer changes the Windows taskbar only when you choose **Hide the Windows taskbar** in setup (or pass `-ConfigureTaskbar`): bottom edge, auto-hide, and "Animations in the taskbar" off, with the previous values saved under `backups\windows-taskbar`. It never modifies taskbar styling or flyout placement. The withdrawn experimental flyout patches are not distributed. For machines that applied those local experiments, `scripts/restore-windows-taskbar.ps1` uses the original backups to restore taskbar styling and the original flyout library, disable the flyout mod, remove all experimental overrides (including icon/clock alignment), and restart Explorer. Run it explicitly in Administrator PowerShell; pass `-BackupRoot` if your backups are elsewhere. It is not needed on fresh installations.
 
 ## Upgrading from the old folder name
 

@@ -29,6 +29,7 @@ param(
   [switch]$Notifications,
   [switch]$Spicetify,
   [switch]$NoRestart,
+  [switch]$ConfigureTaskbar,
   # Development: replace install.ps1 with another script (for example a simulated installer).
   [string]$InstallScript,
   # Development: click through every page, save a PNG of each to this folder, then exit.
@@ -240,7 +241,7 @@ $InstallWorker = {
   function Phase([string]$id, [string]$detail) { Emit 'phase' @{ id = $id; detail = $detail }; Log "--- $detail" }
   function Assert-NotCancelled { if ($sync.Cancel) { throw 'Setup was cancelled.' } }
   function Get-PhaseFor([string]$step) {
-    if ($step -match '^Installing$|^Windows app packaging|^GlazeWM config|^Skipping GlazeWM|^Session recovery|^Zebar startup|^Spicetify') { return 'configure' }
+    if ($step -match '^Installing$|^Windows app packaging|^Windows taskbar|^GlazeWM config|^Skipping GlazeWM|^Session recovery|^Zebar startup|^Spicetify') { return 'configure' }
     if ($step -match '^Checking prerequisites|^Installing |^Creating the initial') { return 'prereq' }
     if ($step -match '^Build dependencies|^Bridge tokens|^Building') { return 'build' }
     if ($step -match '^Starting|^Done') { return 'start' }
@@ -263,6 +264,7 @@ $InstallWorker = {
       '^Zebar startup' { return 'Adding Rime to Zebar startup' }
       '^Spicetify' { return 'Installing the Spotify extension' }
       '^Windows app packaging' { return 'Downloading Microsoft''s app packaging tools' }
+      '^Windows taskbar' { return 'Setting up the Windows taskbar (Explorer may restart)' }
       '^Starting' { return 'Starting Rime' }
     }
     return $step
@@ -347,6 +349,7 @@ $InstallWorker = {
     if ($opt.Spicetify) { $invoke += ' -Spicetify' }
     if ($opt.Notifications) { $invoke += ' -Notifications' }
     if ($opt.NoRestart) { $invoke += ' -NoRestart' }
+    if ($opt.Taskbar) { $invoke += ' -ConfigureTaskbar' }
     $wrapper = "[Console]::OutputEncoding = New-Object Text.UTF8Encoding `$false; `$global:ProgressPreference = 'SilentlyContinue'; try { $invoke; exit 0 } catch { Write-Host ('##RIME-ERROR## ' + `$_.Exception.Message); exit 1 }"
     Log "Running: $invoke"
     $info = New-Object Diagnostics.ProcessStartInfo
@@ -409,12 +412,12 @@ $InstallWorker = {
   }
 }
 
-function New-InstallOptions([bool]$startAtSignIn, [bool]$spicetifyOn, [bool]$notificationsOn, [bool]$noRestartOn) {
+function New-InstallOptions([bool]$startAtSignIn, [bool]$spicetifyOn, [bool]$notificationsOn, [bool]$noRestartOn, [bool]$taskbarOn) {
   return @{
     IsLocal = $isLocal; SourceDir = $SourceDir; Repository = $Repository; Ref = $Ref; VersionLabel = $VersionLabel
     PackDir = $PackDir; LogPath = $logPath; PowerShell = $powershellExe; InstallScript = $InstallScript
     BackupDir = $(if ($isLocal) { $null } else { Join-Path $rimeData 'backups' })
-    StartAtSignIn = $startAtSignIn; Spicetify = $spicetifyOn; Notifications = $notificationsOn; NoRestart = $noRestartOn
+    StartAtSignIn = $startAtSignIn; Spicetify = $spicetifyOn; Notifications = $notificationsOn; NoRestart = $noRestartOn; Taskbar = $taskbarOn
   }
 }
 
@@ -435,7 +438,7 @@ function Invoke-ConsoleSetup {
     Write-Host ("  [{0}] {1}: {2}" -f $mark, $check.title, $result.detail) -ForegroundColor $color
   }
   if ($blocked) { throw 'Fix the items marked FAIL, then run setup again.' }
-  $worker = Start-Worker $InstallWorker @($sync, $queue, (New-InstallOptions $false $Spicetify.IsPresent $Notifications.IsPresent $NoRestart.IsPresent))
+  $worker = Start-Worker $InstallWorker @($sync, $queue, (New-InstallOptions $false $Spicetify.IsPresent $Notifications.IsPresent $NoRestart.IsPresent $ConfigureTaskbar.IsPresent))
   $outcome = $null
   while (-not $outcome) {
     $item = $null
@@ -910,6 +913,7 @@ function Build-Options {
   if ($facts.startupConfigured) { Add-OptionRow $ui.StartupOptions 'signin' 'Start Rime when I sign in' 'Already on: GlazeWM starts with Windows, and it starts Rime.' $true $false $false }
   else { Add-OptionRow $ui.StartupOptions 'signin' 'Start Rime when I sign in' 'Adds GlazeWM to your startup apps. GlazeWM starts the bar and Rime helpers. Turn it off later in Settings > Apps > Startup.' $true $true $false }
   Add-OptionRow $ui.StartupOptions 'launch' 'Start Rime when setup finishes' 'Restarts the bar and helpers so you can use Rime right away.' $true $true $true
+  Add-OptionRow $ui.StartupOptions 'taskbar' 'Hide the Windows taskbar' 'Keeps it on the bottom edge, hides it until you point there, and turns off its slide animation, so Rime''s bar is the only one on screen. Explorer restarts once; your windows stay open. Your current settings are backed up.' $true $true $true
   if ($facts.spicetify) { Add-OptionRow $ui.IntegrationOptions 'spicetify' 'Spotify link copying' 'Installs a Spicetify extension for copying track, album and playlist links, and refreshes your Spotify patch.' $false $true $false }
   else { Add-OptionRow $ui.IntegrationOptions 'spicetify' 'Spotify link copying' 'Needs Spotify and Spicetify, which were not found. Lyrics and playback controls work without it.' $false $false $false }
   $notificationText = 'Installs a small companion app so Rime can show your Windows notifications. Windows asks for administrator approval once, to trust the package.'
@@ -929,6 +933,7 @@ function Update-Changes {
   else { [void]$items.Add(@([char]0xE70F, 'Start GlazeWM once to create its config, then add Rime to it')) }
   [void]$items.Add(@([char]0xE7F4, 'Add the Rime bar to Zebar''s startup list (other Zebar widgets are kept)'))
   if ($toggles['signin'] -and $toggles['signin'].IsEnabled -and $toggles['signin'].IsChecked) { [void]$items.Add(@([char]0xE7E8, 'Add GlazeWM to your startup apps')) }
+  if ($toggles['taskbar'] -and $toggles['taskbar'].IsChecked) { [void]$items.Add(@([char]0xE75B, 'Set the Windows taskbar to bottom, auto-hide and no animation, then restart Explorer')) }
   if ($toggles['notifications'] -and $toggles['notifications'].IsChecked) {
     if (-not $facts.windowsSdk) { [void]$items.Add(@([char]0xE896, "Download Microsoft's app packaging tools (about 21 MB) to $(Join-Path $rimeData 'tools')")) }
     [void]$items.Add(@([char]0xE7EF, 'Trust a certificate made on this PC for the notification companion (administrator approval)'))
@@ -991,9 +996,9 @@ function Start-Install {
   Reset-Phases
   $ui.InstallTitle.Text = if ($existingInstall) { 'Updating Rime' } else { 'Installing Rime' }
   $ui.InstallStatus.Text = 'Starting'
-  $opt = New-InstallOptions ([bool]($toggles['signin'].IsEnabled -and $toggles['signin'].IsChecked)) ([bool]$toggles['spicetify'].IsChecked) ([bool]$toggles['notifications'].IsChecked) (-not [bool]$toggles['launch'].IsChecked)
+  $opt = New-InstallOptions ([bool]($toggles['signin'].IsEnabled -and $toggles['signin'].IsChecked)) ([bool]$toggles['spicetify'].IsChecked) ([bool]$toggles['notifications'].IsChecked) (-not [bool]$toggles['launch'].IsChecked) ([bool]$toggles['taskbar'].IsChecked)
   $phaseRows['start'].FindName('Title').Text = if ($opt.NoRestart) { 'Finish up' } else { 'Start Rime' }
-  Write-SetupLog ("options: signin={0} spicetify={1} notifications={2} noRestart={3}" -f $opt.StartAtSignIn, $opt.Spicetify, $opt.Notifications, $opt.NoRestart)
+  Write-SetupLog ("options: signin={0} spicetify={1} notifications={2} noRestart={3} taskbar={4}" -f $opt.StartAtSignIn, $opt.Spicetify, $opt.Notifications, $opt.NoRestart, $opt.Taskbar)
   $state.Worker = Start-Worker $InstallWorker @($sync, $queue, $opt)
   Show-Page 3
 }
@@ -1175,7 +1180,7 @@ if ($SelfTest) {
     switch ($state.SelfStep) {
       0 { if ($state.SelfWait -ge 2) { Save-Shot '1-welcome'; $ui.NextButton.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.Button]::ClickEvent))); $state.SelfStep = 1; $state.SelfWait = 0 } }
       1 { if ($state.SelfWait -eq 1) { Save-Shot '2-check-running' }; if (-not $state.ChecksRunning -and $state.SelfWait -ge 2) { Save-Shot '3-check-done'; Show-Page 2; $state.SelfStep = 2; $state.SelfWait = 0 } }
-      2 { if ($state.SelfWait -ge 2) { Save-Shot '4-options'; if ($InstallScript) { $toggles['signin'].IsChecked = $false; Start-Install; $state.SelfStep = 3 } else { $state.SelfStep = 9 }; $state.SelfWait = 0 } }
+      2 { if ($state.SelfWait -ge 2) { Save-Shot '4-options'; if ($InstallScript) { $toggles['signin'].IsChecked = $false; $toggles['taskbar'].IsChecked = $false; Start-Install; $state.SelfStep = 3 } else { $state.SelfStep = 9 }; $state.SelfWait = 0 } }
       3 { if ($state.SelfWait -eq 4) { Save-Shot '5-installing' }; if ($state.SelfWait -eq 6) { $ui.DetailsButton.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.Button]::ClickEvent))) }; if ($state.SelfWait -eq 8) { Save-Shot '6-installing-details' }; if ($state.Page -eq 4) { $state.SelfStep = 4; $state.SelfWait = 0 } }
       4 { if ($state.SelfWait -ge 2) { Save-Shot '7-done'; $state.SelfStep = 9 } }
       9 { $selfTimer.Stop(); $state.AllowClose = $true; $window.Close() }

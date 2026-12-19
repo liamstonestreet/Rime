@@ -21,7 +21,8 @@
     [ValidatePattern('^[A-Za-z0-9_.-]*$')][string]$Ref = $env:RIME_REF,
     [switch]$NoGui,
     [switch]$Notifications,
-    [switch]$Spicetify
+    [switch]$Spicetify,
+    [switch]$ConfigureTaskbar
   )
   $ErrorActionPreference = 'Stop'
   $ProgressPreference = 'SilentlyContinue'
@@ -82,6 +83,7 @@
     $arguments += '-Console'
     if ($Spicetify) { $arguments += '-Spicetify' }
     if ($Notifications) { $arguments += '-Notifications' }
+    if ($ConfigureTaskbar) { $arguments += '-ConfigureTaskbar' }
     $process = Start-Process -FilePath $powershell -ArgumentList ($arguments -join ' ') -NoNewWindow -Wait -PassThru
     if ($process.ExitCode -ne 0) { throw "Rime installation failed (exit $($process.ExitCode)). Run the same command again to retry; your settings are kept." }
   } else {

@@ -1,14 +1,20 @@
 import type { MediaOutput, MediaSession } from "zebar";
+import { defaultBrowser } from "./install-config.generated";
 
+// "helium" is the stored widget key for the browser player. It now follows the default browser
+// detected at install time; the key stays the same so saved bar layouts keep working.
 export type PlayerSource = "spotify" | "helium";
 
+let browserSession = /^helium(?:\.|!|$)/i;
+try { if (defaultBrowser.sessionPattern) browserSession = new RegExp(defaultBrowser.sessionPattern, "i"); } catch { /* keep the Helium fallback */ }
+
 export function matchesPlayer(sessionId: string, source: PlayerSource): boolean {
-  // Zebar uses Windows' SourceAppUserModelId as sessionId.
-  // Helium's observed ID is Helium.PYOTQSRM7YDPUMRDQRLDNSDQUI.
-  // Match only Helium: never commandeer Edge/Chrome or another active player.
+  // Zebar uses Windows' SourceAppUserModelId as sessionId, for example
+  // Helium.PYOTQSRM7YDPUMRDQRLDNSDQUI or TheBrowserCompany.Dia_ttt1ap7aakyb4!Dia.
+  // Match only the default browser: never commandeer another browser or active player.
   return source === "spotify"
     ? /^spotify(?:\.exe$|$|ab\.|[.!])/i.test(sessionId)
-    : /^helium(?:\.|!|$)/i.test(sessionId);
+    : browserSession.test(sessionId);
 }
 
 export function selectPlayerSession(

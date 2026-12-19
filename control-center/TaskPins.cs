@@ -86,7 +86,7 @@ static class TaskPins {
    if(selected==null){if(app==null||String.IsNullOrWhiteSpace(process))throw new Exception("Cannot identify this app");
     selected=new Dictionary<string,object>{{"id","task-"+Guid.NewGuid().ToString("N")},{"catalogPattern","^"+Regex.Escape(app.Name)+"$"},{"processPattern","^"+Regex.Escape(Regex.Replace(process,@"\.exe$","",RegexOptions.IgnoreCase))+"$"},{"name",app.Name}};
     if(Regex.IsMatch(process??"",@"^(chrome|msedge|brave|vivaldi|opera|firefox)(\.exe)?$",RegexOptions.IgnoreCase)){
-     string pattern=@"(?:^| - )"+Regex.Escape(app.Name)+@"(?: - (?:Helium|Google Chrome|Microsoft Edge|Brave|Vivaldi|Opera))?$";
+     string pattern=@"(?:^| - )"+Regex.Escape(app.Name)+@"(?: - (?:Helium|Dia|Arc|Google Chrome|Microsoft Edge|Brave|Vivaldi|Opera|Mozilla Firefox))?$";
      if(String.IsNullOrEmpty(title)||!WorkspaceApp.Match(title,pattern))throw new Exception("Cannot safely distinguish this browser app from its other windows. No pin or placement rule was saved.");
      selected["titlePattern"]=pattern;
     }

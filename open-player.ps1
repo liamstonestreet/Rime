@@ -1,13 +1,20 @@
 param([Parameter(Mandatory=$true)][ValidateSet('spotify','helium')][string]$Player)
+# 'helium' is the browser player's key: it opens the default browser that install.ps1 detected
+# (default-browser.json), falling back to Helium.
 $ErrorActionPreference = 'Stop'
-$appPath = if ($Player -eq 'spotify') {
-  Join-Path $env:APPDATA 'Spotify\Spotify.exe'
+$appId = $null
+if ($Player -eq 'spotify') {
+  $appPath = Join-Path $env:APPDATA 'Spotify\Spotify.exe'; $processName = 'Spotify'
 } else {
-  Join-Path $env:LOCALAPPDATA 'imput\Helium\Application\chrome.exe'
+  $appPath = Join-Path $env:LOCALAPPDATA 'imput\Helium\Application\chrome.exe'; $processName = 'chrome'
+  try {
+    $browser = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'default-browser.json') -Raw | ConvertFrom-Json
+    if ($browser.exe -and $browser.process) { $appPath = $browser.exe; $processName = $browser.process; $appId = $browser.appId }
+  } catch {}
 }
-$processName = if ($Player -eq 'spotify') { 'Spotify' } else { 'chrome' }
 $handles = @(Get-Process -Name $processName -ErrorAction SilentlyContinue |
-  Where-Object { $_.Path -eq $appPath -and $_.MainWindowHandle -ne 0 } |
+  # A Store app's exe path changes with each update, so its process name is enough.
+  Where-Object { ($_.Path -eq $appPath -or ($appId -and $appId.Contains('!'))) -and $_.MainWindowHandle -ne 0 } |
   ForEach-Object { $_.MainWindowHandle.ToInt64() })
 $wm = Join-Path $env:ProgramFiles 'glzr.io\GlazeWM\cli\glazewm.exe'
 if (-not (Test-Path $wm)) { $wm = (Get-Command glazewm -ErrorAction Stop).Source }
@@ -47,4 +54,6 @@ if ($handles.Count -gt 0) {
     exit 0
   }
 }
-Start-Process -FilePath $appPath
+# Store (packaged) apps such as Dia must start through their AppUserModelID, not their exe.
+if ($appId -and $appId.Contains('!')) { Start-Process -FilePath 'explorer.exe' -ArgumentList "shell:AppsFolder\$appId" }
+else { Start-Process -FilePath $appPath }

@@ -20,15 +20,17 @@ Inspired by the feel of Caelestia, adapted to Windows. Rime is a customization l
 
 **Try the installation in a VM before using it on your everyday desktop.**
 
-Run in **64-bit Windows PowerShell**:
+**Option A: download and double-click.** Get `Rime-Setup.cmd` from the [latest release](https://github.com/liamstonestreet/Rime/releases/latest) and open it. If Windows SmartScreen says it "protected your PC", choose **More info > Run anyway**.
+
+**Option B: one line in PowerShell.**
 
 ```powershell
 irm https://raw.githubusercontent.com/liamstonestreet/Rime/main/bootstrap.ps1 | iex
 ```
 
-The command downloads the source from this repository and runs its installer. You can [read the bootstrap first](bootstrap.ps1). It requires the installation files to be published to `main`.
+Either way, the **Rime Setup** window opens. It checks your PC first (Windows, .NET, network, disk space, existing apps) and changes nothing until you choose **Install**. You then pick options such as starting Rime at sign-in, and can follow progress step by step. If something fails, you get the error, the log, and a **Try again** button. You can [read the bootstrap first](bootstrap.ps1).
 
-Setup reuses detected installations and installs missing **Node.js LTS, GlazeWM, and Zebar** through WinGet. It attempts to repair WinGet if necessary, initializes a missing GlazeWM configuration, builds the helpers, and installs Rime to:
+Setup installs the latest published release, or the newest commit on `main` when there is no release yet. It reuses detected installations and installs missing **Node.js LTS, GlazeWM, and Zebar** through WinGet. It attempts to repair WinGet if necessary, initializes a missing GlazeWM configuration, builds the helpers, and installs Rime to:
 
 ```text
 %USERPROFILE%\.glzr\zebar\rime
@@ -38,13 +40,13 @@ Existing Rime settings and bridge tokens are preserved. GlazeWM configuration ch
 
 **Requirements:** 64-bit Windows 10/11 with .NET Framework 4.8 and its compiler, an internet connection, and permission to install missing applications. Windows may request administrator approval for dependencies. Portable/custom app locations and managed Windows policies may require manual setup.
 
-Prefer a local installation? Download/extract this repository, open PowerShell in its folder, and run:
+Prefer a local installation? Download and extract this repository, then double-click `Rime-Setup.cmd` in its folder. The same window installs that folder instead of downloading. For scripted installs, run `install.ps1` directly:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -CleanDefaults
 ```
 
-Re-run the bootstrap to update, or run `install.ps1` from an existing local source folder. Updates restart the bar and helpers. See [installation details and options](docs/easy-install.md).
+To update, run setup again. It detects the existing install, keeps your settings, and reuses previous downloads and unchanged builds. Updates restart the bar and helpers. See [installation details and options](docs/easy-install.md).
 
 > Installation scripts and components have local checks, but the complete clean-Windows installation matrix has not yet been verified. This is an actively developed rice.
 

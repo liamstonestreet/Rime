@@ -30,6 +30,9 @@ param(
   [switch]$Spicetify,
   [switch]$NoRestart,
   [switch]$ConfigureTaskbar,
+  [switch]$ResetSettings,
+  [switch]$Windhawk,
+  [switch]$Btop,
   # Development: replace install.ps1 with another script (for example a simulated installer).
   [string]$InstallScript,
   # Development: click through every page, save a PNG of each to this folder, then exit.
@@ -60,6 +63,9 @@ $queue = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]'
 $existingInfo = $null
 $existingInstall = Test-Path -LiteralPath (Join-Path $PackDir 'RimeControlCenter.exe')
 try { $existingInfo = Get-Content -LiteralPath (Join-Path $PackDir 'install-info.json') -Raw | ConvertFrom-Json } catch {}
+# A release tag (v0.1.1-beta) has release notes; a commit SHA or 'main' does not.
+$isRelease = -not $isLocal -and $Ref -and $Ref -notmatch '^(main|[0-9a-f]{40})$'
+$upToDate = $existingInstall -and -not $isLocal -and $existingInfo -and $existingInfo.source -eq 'github' -and [string]$existingInfo.ref -eq $Ref
 
 function Write-SetupLog([string]$text) { try { [IO.File]::AppendAllText($logPath, $text + "`r`n", [Text.Encoding]::UTF8) } catch {} }
 Write-SetupLog "Rime Setup started $(Get-Date -Format o)"
@@ -224,6 +230,23 @@ $CheckWorker = {
     }
     try { if (Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { @($_.Actions | Where-Object { [string]$_.Execute -match 'glazewm\.exe' }).Count }) { $startup = $true } } catch {}
     $sync.Facts.startupConfigured = $startup
+
+    # Optional features already set up by an earlier install, so an update need not redo them.
+    $extension = Join-Path $env:APPDATA 'spicetify\Extensions\rime-media-link.js'
+    $spicetifyConfig = Join-Path $env:APPDATA 'spicetify\config-xpui.ini'
+    $sync.Facts.spicetifyInstalled = [bool]((Test-Path -LiteralPath $extension) -and (Test-Path -LiteralPath $spicetifyConfig) -and (Select-String -LiteralPath $spicetifyConfig -Pattern '^\s*extensions\s*=.*\brime-media-link\.js\b' -Quiet))
+    $sync.Facts.windhawkInstalled = [bool](@("$env:ProgramFiles\Windhawk\windhawk.exe", "${env:ProgramFiles(x86)}\Windhawk\windhawk.exe") | Where-Object { Test-Path -LiteralPath $_ })
+    $btopFound = @(Get-Command btop4win.exe -ErrorAction SilentlyContinue) + @(Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages') -Directory -Filter '*btop4win*' -ErrorAction SilentlyContinue) +
+      @("$env:USERPROFILE\Apps\btop4win\btop4win.exe", "$env:LOCALAPPDATA\Programs\btop4win\btop4win.exe", "$env:USERPROFILE\scoop\apps\btop4win\current\btop4win.exe" | Where-Object { Test-Path -LiteralPath $_ })
+    $sync.Facts.btopInstalled = [bool]$btopFound.Count
+    try { $sync.Facts.notificationsInstalled = [bool](Get-AppxPackage -Name 'NordRice.Notifications' -ErrorAction Stop | Select-Object -First 1) } catch { $sync.Facts.notificationsInstalled = $false }
+    try {
+      $bar = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StuckRects3' -Name Settings -ErrorAction Stop).Settings
+      $animations = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name TaskbarAnimations -ErrorAction SilentlyContinue).TaskbarAnimations
+      $mask = (Get-ItemProperty 'HKCU:\Control Panel\Desktop' -Name UserPreferencesMask -ErrorAction SilentlyContinue).UserPreferencesMask
+      $menuFade = [bool]($mask -and ($mask[0] -band 0x02))
+      $sync.Facts.taskbarConfigured = [bool]($bar.Length -gt 12 -and $bar[12] -eq 3 -and ($bar[8] -band 1) -and $animations -eq 0 -and -not $menuFade)
+    } catch { $sync.Facts.taskbarConfigured = $false }
   } catch {
     $sync.Facts.error = $_.Exception.Message
   } finally { $sync.ChecksDone = $true }
@@ -241,7 +264,7 @@ $InstallWorker = {
   function Phase([string]$id, [string]$detail) { Emit 'phase' @{ id = $id; detail = $detail }; Log "--- $detail" }
   function Assert-NotCancelled { if ($sync.Cancel) { throw 'Setup was cancelled.' } }
   function Get-PhaseFor([string]$step) {
-    if ($step -match '^Installing$|^Windows app packaging|^Windows taskbar|^GlazeWM config|^Skipping GlazeWM|^Session recovery|^Zebar startup|^Spicetify') { return 'configure' }
+    if ($step -match '^Installing$|^Windows app packaging|^Windows taskbar|^Installing Windhawk|^Installing btop4win|^GlazeWM config|^Skipping GlazeWM|^Session recovery|^Zebar startup|^Spicetify') { return 'configure' }
     if ($step -match '^Checking prerequisites|^Installing |^Creating the initial') { return 'prereq' }
     if ($step -match '^Build dependencies|^Bridge tokens|^Building') { return 'build' }
     if ($step -match '^Starting|^Done') { return 'start' }
@@ -262,8 +285,11 @@ $InstallWorker = {
       '^GlazeWM config' { return 'Updating the GlazeWM config (backup first)' }
       '^Session recovery' { return 'Setting up recovery' }
       '^Zebar startup' { return 'Adding Rime to Zebar startup' }
+      '^Spicetify update' { return 'Checking for a Spicetify update' }
       '^Spicetify' { return 'Installing the Spotify extension' }
       '^Windows app packaging' { return 'Downloading Microsoft''s app packaging tools' }
+      '^Installing Windhawk' { return 'Installing Windhawk (Windows may ask for approval)' }
+      '^Installing btop4win' { return 'Installing btop4win' }
       '^Windows taskbar' { return 'Setting up the Windows taskbar (Explorer may restart)' }
       '^Starting' { return 'Starting Rime' }
     }
@@ -350,6 +376,9 @@ $InstallWorker = {
     if ($opt.Notifications) { $invoke += ' -Notifications' }
     if ($opt.NoRestart) { $invoke += ' -NoRestart' }
     if ($opt.Taskbar) { $invoke += ' -ConfigureTaskbar' }
+    if ($opt.ResetSettings) { $invoke += ' -ResetSettings' }
+    if ($opt.Windhawk) { $invoke += ' -Windhawk' }
+    if ($opt.Btop) { $invoke += ' -Btop' }
     $wrapper = "[Console]::OutputEncoding = New-Object Text.UTF8Encoding `$false; `$global:ProgressPreference = 'SilentlyContinue'; try { $invoke; exit 0 } catch { Write-Host ('##RIME-ERROR## ' + `$_.Exception.Message); exit 1 }"
     Log "Running: $invoke"
     $info = New-Object Diagnostics.ProcessStartInfo
@@ -401,6 +430,19 @@ $InstallWorker = {
       } else { [void]$warnings.Add('GlazeWM was not found, so it was not added to your startup apps.') }
     }
     try {
+      # "Rime Setup" in the Start menu downloads the newest release, so installing and updating
+      # always start in the same place.
+      $launcher = Join-Path (Split-Path $opt.LogPath | Split-Path | Split-Path) 'Rime-Setup.cmd'
+      Copy-Item -LiteralPath (Join-Path $source 'Rime-Setup.cmd') -Destination $launcher -Force
+      $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Rime Setup.lnk'
+      $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($menu)
+      $shortcut.TargetPath = $launcher; $shortcut.WorkingDirectory = Split-Path $launcher; $shortcut.WindowStyle = 7
+      $shortcut.Description = 'Install or update Rime'
+      $icon = Join-Path $opt.PackDir 'RimeControlCenter.exe'; if (Test-Path -LiteralPath $icon) { $shortcut.IconLocation = "$icon,0" }
+      $shortcut.Save()
+      Log "Start menu: $menu -> $launcher"
+    } catch { Log "Could not add Rime Setup to the Start menu: $($_.Exception.Message)" }
+    try {
       $record = [ordered]@{ version = $opt.VersionLabel; ref = $opt.Ref; repository = $opt.Repository; source = $(if ($opt.IsLocal) { $opt.SourceDir } else { 'github' }); installedAt = (Get-Date).ToString('o') }
       [IO.File]::WriteAllText((Join-Path $opt.PackDir 'install-info.json'), (ConvertTo-Json $record), (New-Object Text.UTF8Encoding $false))
     } catch { Log "Could not record the installed version: $($_.Exception.Message)" }
@@ -412,12 +454,12 @@ $InstallWorker = {
   }
 }
 
-function New-InstallOptions([bool]$startAtSignIn, [bool]$spicetifyOn, [bool]$notificationsOn, [bool]$noRestartOn, [bool]$taskbarOn) {
+function New-InstallOptions([bool]$startAtSignIn, [bool]$spicetifyOn, [bool]$notificationsOn, [bool]$noRestartOn, [bool]$taskbarOn, [bool]$resetOn, [bool]$windhawkOn, [bool]$btopOn) {
   return @{
     IsLocal = $isLocal; SourceDir = $SourceDir; Repository = $Repository; Ref = $Ref; VersionLabel = $VersionLabel
     PackDir = $PackDir; LogPath = $logPath; PowerShell = $powershellExe; InstallScript = $InstallScript
     BackupDir = $(if ($isLocal) { $null } else { Join-Path $rimeData 'backups' })
-    StartAtSignIn = $startAtSignIn; Spicetify = $spicetifyOn; Notifications = $notificationsOn; NoRestart = $noRestartOn; Taskbar = $taskbarOn
+    StartAtSignIn = $startAtSignIn; Spicetify = $spicetifyOn; Notifications = $notificationsOn; NoRestart = $noRestartOn; Taskbar = $taskbarOn; ResetSettings = $resetOn; Windhawk = $windhawkOn; Btop = $btopOn
   }
 }
 
@@ -438,7 +480,7 @@ function Invoke-ConsoleSetup {
     Write-Host ("  [{0}] {1}: {2}" -f $mark, $check.title, $result.detail) -ForegroundColor $color
   }
   if ($blocked) { throw 'Fix the items marked FAIL, then run setup again.' }
-  $worker = Start-Worker $InstallWorker @($sync, $queue, (New-InstallOptions $false $Spicetify.IsPresent $Notifications.IsPresent $NoRestart.IsPresent $ConfigureTaskbar.IsPresent))
+  $worker = Start-Worker $InstallWorker @($sync, $queue, (New-InstallOptions $false $Spicetify.IsPresent $Notifications.IsPresent $NoRestart.IsPresent $ConfigureTaskbar.IsPresent $ResetSettings.IsPresent $Windhawk.IsPresent $Btop.IsPresent))
   $outcome = $null
   while (-not $outcome) {
     $item = $null
@@ -642,6 +684,10 @@ $xaml = @'
        <TextBlock Style="{StaticResource Eyebrow}" Text="STEP 2 OF 3"/>
        <TextBlock Style="{StaticResource PageTitle}" Text="Choose your options"/>
        <TextBlock Style="{StaticResource Lead}" Text="You can change everything later in Control Center."/>
+       <StackPanel x:Name="UpdateSection" Visibility="Collapsed">
+        <TextBlock Style="{StaticResource Eyebrow}" Text="YOUR SETTINGS" Margin="0,22,0,8"/>
+        <Border Style="{StaticResource Card}" Padding="0"><StackPanel x:Name="UpdateOptions"/></Border>
+       </StackPanel>
        <TextBlock Style="{StaticResource Eyebrow}" Text="STARTUP" Margin="0,22,0,8"/>
        <Border Style="{StaticResource Card}" Padding="0"><StackPanel x:Name="StartupOptions"/></Border>
        <TextBlock Style="{StaticResource Eyebrow}" Text="OPTIONAL INTEGRATIONS" Margin="0,20,0,8"/>
@@ -685,6 +731,14 @@ $xaml = @'
        <StackPanel x:Name="SuccessPanel">
         <TextBlock Style="{StaticResource Eyebrow}" Text="GET STARTED" Margin="0,20,0,10"/>
         <UniformGrid x:Name="TipGrid" Columns="2"/>
+        <StackPanel x:Name="ModsPanel" Visibility="Collapsed">
+         <DockPanel Margin="0,12,0,4">
+          <Button x:Name="OpenWindhawkButton" DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Open Windhawk" VerticalAlignment="Center"/>
+          <TextBlock Style="{StaticResource Eyebrow}" Text="RECOMMENDED WINDHAWK MODS" VerticalAlignment="Center"/>
+         </DockPanel>
+         <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,0,0,10" Text="Mods that suit Rime. In Windhawk, open Explore, search for a mod's name and choose Install, then set it up as described here."/>
+         <Border Style="{StaticResource Card}" Padding="0"><StackPanel x:Name="ModList"/></Border>
+        </StackPanel>
        </StackPanel>
        <StackPanel x:Name="FailurePanel" Visibility="Collapsed" Margin="0,18,0,0">
         <Border CornerRadius="12" Padding="16,12" Background="{StaticResource BadSoft}" BorderBrush="#40F38383" BorderThickness="1">
@@ -737,9 +791,9 @@ $xaml = @'
 
 $window = [Windows.Markup.XamlReader]::Parse($xaml.Replace('__DISPLAYFONT__', [Security.SecurityElement]::Escape($displayFont)))
 $ui = @{}
-foreach ($name in 'Hero', 'VersionText', 'StepList', 'TitleBar', 'MinButton', 'CloseButton', 'PageWelcome', 'WelcomeEyebrow', 'WelcomeTitle', 'WelcomeLead', 'PlanList',
+foreach ($name in 'UpdateSection', 'UpdateOptions', 'Hero', 'VersionText', 'StepList', 'TitleBar', 'MinButton', 'CloseButton', 'PageWelcome', 'WelcomeEyebrow', 'WelcomeTitle', 'WelcomeLead', 'PlanList',
   'PageCheck', 'CheckLead', 'CheckList', 'PageOptions', 'StartupOptions', 'IntegrationOptions', 'ChangeList', 'PageInstall', 'InstallTitle', 'InstallLead', 'InstallStatus',
-  'InstallPercent', 'InstallProgress', 'PhaseCard', 'PhaseList', 'DetailsButton', 'DetailsChevron', 'DetailsLabel', 'DetailsPanel', 'LogBox', 'PageDone', 'DoneBadge', 'DoneGlyph',
+  'InstallPercent', 'InstallProgress', 'PhaseCard', 'PhaseList', 'DetailsButton', 'DetailsChevron', 'DetailsLabel', 'DetailsPanel', 'LogBox', 'PageDone', 'DoneBadge', 'DoneGlyph', 'ModsPanel', 'ModList', 'OpenWindhawkButton',
   'DoneTitle', 'DoneLead', 'DoneNotes', 'SuccessPanel', 'TipGrid', 'FailurePanel', 'ErrorText', 'CopyButton', 'LogButton', 'IssueButton', 'FooterLink', 'BackButton',
   'NextButton', 'CancelButton', 'Overlay', 'ConfirmTitle', 'ConfirmText', 'ConfirmNo', 'ConfirmYes') {
   $ui[$name] = $window.FindName($name)
@@ -817,12 +871,17 @@ function Update-Rail([int]$current, [bool]$failed) {
 }
 
 # ---- Welcome --------------------------------------------------------------------------------
-$ui.VersionText.Text = if ($isLocal) { "$VersionLabel`n$SourceDir" } else { "Installing $VersionLabel`nfrom github.com/$Repository" }
+$ui.VersionText.Text = if ($isLocal) { "$VersionLabel`n$SourceDir" } elseif ($existingInstall) { "Updating to $VersionLabel`nfrom github.com/$Repository" } else { "Installing $VersionLabel`nfrom github.com/$Repository" }
 if ($existingInstall) {
   $ui.WelcomeEyebrow.Text = 'UPDATE'
   $ui.WelcomeTitle.Text = 'Update Rime'
   $from = if ($existingInfo -and $existingInfo.version) { " from $($existingInfo.version)" } else { '' }
-  $ui.WelcomeLead.Text = "Rime is already installed on this PC. Setup will update it$from to $VersionLabel and keep your appearance, wallpapers, workspaces and connections."
+  $ui.WelcomeLead.Text = "Rime is already installed on this PC. Setup will update it$from to $VersionLabel. Your appearance, bar layout, wallpapers, workspaces and connections are kept, and saved to a backup first."
+  if ($upToDate) {
+    $ui.WelcomeEyebrow.Text = 'UP TO DATE'
+    $ui.WelcomeTitle.Text = 'Rime is up to date'
+    $ui.WelcomeLead.Text = "You have the newest version, $VersionLabel. You can still run setup to repair Rime, change its options or start fresh with the default settings."
+  }
 }
 $plan = @(
   @{ glyph = [char]0xE9D9; title = 'Check your PC'; text = 'Confirms Windows, .NET and network access before changing anything.' },
@@ -899,9 +958,9 @@ function Update-CheckRows {
 
 # ---- Options --------------------------------------------------------------------------------
 $toggles = @{}
-function Add-OptionRow($panel, [string]$key, [string]$title, [string]$text, [bool]$checked, [bool]$enabled, [bool]$divider) {
+function Add-OptionRow($panel, [string]$key, [string]$title, [string]$text, [bool]$checked, [bool]$enabled, [bool]$divider, [string]$badge) {
   $border = if ($divider) { "BorderBrush='{DynamicResource Line}' BorderThickness='0,1,0,0'" } else { '' }
-  $row = New-Fragment "<Border $border Padding='18,14'><DockPanel><CheckBox x:Name='Toggle' DockPanel.Dock='Right' Style='{DynamicResource Switch}' VerticalAlignment='Center' Margin='16,0,0,0'/><StackPanel><TextBlock Text='$(X $title)' FontWeight='SemiBold'/><TextBlock Text='$(X $text)' Foreground='{DynamicResource Muted}' TextWrapping='Wrap' Margin='0,3,0,0' FontSize='12.5'/></StackPanel></DockPanel></Border>"
+  $row = New-Fragment "<Border $border Padding='18,14'><DockPanel><CheckBox x:Name='Toggle' DockPanel.Dock='Right' Style='{DynamicResource Switch}' VerticalAlignment='Center' Margin='16,0,0,0'/><StackPanel><StackPanel Orientation='Horizontal'><TextBlock Text='$(X $title)' FontWeight='SemiBold' VerticalAlignment='Center'/>$(if ($badge) { "<Border Margin='10,0,0,0' Padding='8,1' CornerRadius='9' Background='{DynamicResource AccentSoft}' VerticalAlignment='Center'><TextBlock Text='$(X $badge)' FontSize='11' FontWeight='SemiBold' Foreground='{DynamicResource Accent}'/></Border>" })</StackPanel><TextBlock Text='$(X $text)' Foreground='{DynamicResource Muted}' TextWrapping='Wrap' Margin='0,3,0,0' FontSize='12.5'/></StackPanel></DockPanel></Border>"
   $toggle = $row.FindName('Toggle'); $toggle.IsChecked = $checked; $toggle.IsEnabled = $enabled
   [Windows.Automation.AutomationProperties]::SetName($toggle, $title)
   $toggle.Add_Click({ Update-Changes })
@@ -910,15 +969,27 @@ function Add-OptionRow($panel, [string]$key, [string]$title, [string]$text, [boo
 function Build-Options {
   $ui.StartupOptions.Children.Clear(); $ui.IntegrationOptions.Children.Clear(); $toggles.Clear()
   $facts = $sync.Facts
-  if ($facts.startupConfigured) { Add-OptionRow $ui.StartupOptions 'signin' 'Start Rime when I sign in' 'Already on: GlazeWM starts with Windows, and it starts Rime.' $true $false $false }
+  if ($facts.startupConfigured) { Add-OptionRow $ui.StartupOptions 'signin' 'Start Rime when I sign in' 'Already on: GlazeWM starts with Windows, and it starts Rime.' $true $false $false 'Done' }
   else { Add-OptionRow $ui.StartupOptions 'signin' 'Start Rime when I sign in' 'Adds GlazeWM to your startup apps. GlazeWM starts the bar and Rime helpers. Turn it off later in Settings > Apps > Startup.' $true $true $false }
   Add-OptionRow $ui.StartupOptions 'launch' 'Start Rime when setup finishes' 'Restarts the bar and helpers so you can use Rime right away.' $true $true $true
-  Add-OptionRow $ui.StartupOptions 'taskbar' 'Hide the Windows taskbar' 'Keeps it on the bottom edge, hides it until you point there, and turns off its slide animation, so Rime''s bar is the only one on screen. Explorer restarts once; your windows stay open. Your current settings are backed up.' $true $true $true
-  if ($facts.spicetify) { Add-OptionRow $ui.IntegrationOptions 'spicetify' 'Spotify link copying' 'Installs a Spicetify extension for copying track, album and playlist links, and refreshes your Spotify patch.' $false $true $false }
+  if ($facts.taskbarConfigured) { Add-OptionRow $ui.StartupOptions 'taskbar' 'Hide the Windows taskbar' 'Already set up: on the bottom edge, hidden until you point there, with no slide or menu animations.' $true $false $true 'Done' }
+  else { Add-OptionRow $ui.StartupOptions 'taskbar' 'Hide the Windows taskbar' 'Keeps it on the bottom edge, hides it until you point there, and turns off its slide and menu fade animations, so Rime''s bar is the only one on screen. Explorer restarts once; your windows stay open. Your current settings are backed up.' (-not $existingInstall) $true $true }
+  $ui.UpdateSection.Visibility = $(if ($existingInstall) { 'Visible' } else { 'Collapsed' })
+  if ($existingInstall) {
+    $ui.UpdateOptions.Children.Clear()
+    Add-OptionRow $ui.UpdateOptions 'reset' 'Start fresh with the default settings' 'Replaces your bar layout, appearance, workspaces and Spotlight settings with this version''s defaults, including app categories for your workspaces. Off: your settings are kept, and new features use their defaults. Either way, a copy of your settings is saved first. Wallpapers and connections are always kept.' $false $true $false
+  }
+  if ($facts.spicetifyInstalled) { Add-OptionRow $ui.IntegrationOptions 'spicetify' 'Spotify link copying' 'Updates keep the extension current. Turn on only to repair it, for example if a Spotify update removed it.' $false $true $false 'Installed' }
+  elseif ($facts.spicetify) { Add-OptionRow $ui.IntegrationOptions 'spicetify' 'Spotify link copying' 'Installs a Spicetify extension for copying track, album and playlist links, and refreshes your Spotify patch.' $false $true $false }
   else { Add-OptionRow $ui.IntegrationOptions 'spicetify' 'Spotify link copying' 'Needs Spotify and Spicetify, which were not found. Lyrics and playback controls work without it.' $false $false $false }
   $notificationText = 'Installs a small companion app so Rime can show your Windows notifications. Windows asks for administrator approval once, to trust the package.'
   if (-not $facts.windowsSdk) { $notificationText += ' Also downloads Microsoft''s app packaging tools (about 21 MB).' }
-  Add-OptionRow $ui.IntegrationOptions 'notifications' 'Windows notifications in Rime' $notificationText $false $true $true
+  if ($facts.notificationsInstalled) { Add-OptionRow $ui.IntegrationOptions 'notifications' 'Windows notifications in Rime' 'Updates rebuild the companion app automatically when a release changes it. Turn on only to reinstall it.' $false $true $true 'Installed' }
+  else { Add-OptionRow $ui.IntegrationOptions 'notifications' 'Windows notifications in Rime' $notificationText $false $true $true }
+  if ($facts.windhawkInstalled) { Add-OptionRow $ui.IntegrationOptions 'windhawk' 'Windhawk' 'Mods that customize Windows, such as the taskbar, Start menu and File Explorer. Already on this PC.' $true $false $true 'Installed' }
+  else { Add-OptionRow $ui.IntegrationOptions 'windhawk' 'Windhawk' 'Installs Windhawk with WinGet, for mods that customize Windows, such as the taskbar, Start menu and File Explorer. Windows asks for administrator approval.' $false $true $true }
+  if ($facts.btopInstalled) { Add-OptionRow $ui.IntegrationOptions 'btop' 'btop4win system monitor' 'Clicking the CPU or memory widget opens btop4win, in a CPU or a memory view. Already on this PC.' $true $false $true 'Installed' }
+  else { Add-OptionRow $ui.IntegrationOptions 'btop' 'btop4win system monitor' 'Installs btop4win with WinGet. Clicking the CPU or memory widget then opens it in a CPU or a memory view instead of Task Manager.' $false $true $true }
   Update-Changes
 }
 function Update-Changes {
@@ -929,15 +1000,24 @@ function Update-Changes {
   if ($missing.Count) { [void]$items.Add(@([char]0xE896, "Install $($missing -join ', ') with WinGet")) }
   [void]$items.Add(@([char]0xE8B7, "$(if ($existingInstall) { 'Update' } else { 'Install' }) Rime in $PackDir"))
   $backups = if ($isLocal) { 'the source folder''s backups folder' } else { Join-Path $rimeData 'backups' }
+  if ($existingInstall) {
+    if ($toggles['reset'] -and $toggles['reset'].IsChecked) { [void]$items.Add(@([char]0xE777, "Save a copy of your Rime settings to $backups, then replace them with the defaults")) }
+    else { [void]$items.Add(@([char]0xE74E, "Keep your Rime settings. A copy is saved to $backups first.")) }
+  }
   if ($facts.glazeConfigExists) { [void]$items.Add(@([char]0xE70F, "Update your GlazeWM config. The original is saved to $backups first.")) }
   else { [void]$items.Add(@([char]0xE70F, 'Start GlazeWM once to create its config, then add Rime to it')) }
   [void]$items.Add(@([char]0xE7F4, 'Add the Rime bar to Zebar''s startup list (other Zebar widgets are kept)'))
   if ($toggles['signin'] -and $toggles['signin'].IsEnabled -and $toggles['signin'].IsChecked) { [void]$items.Add(@([char]0xE7E8, 'Add GlazeWM to your startup apps')) }
-  if ($toggles['taskbar'] -and $toggles['taskbar'].IsChecked) { [void]$items.Add(@([char]0xE75B, 'Set the Windows taskbar to bottom, auto-hide and no animation, then restart Explorer')) }
-  if ($toggles['notifications'] -and $toggles['notifications'].IsChecked) {
+  if ($toggles['taskbar'] -and $toggles['taskbar'].IsEnabled -and $toggles['taskbar'].IsChecked) { [void]$items.Add(@([char]0xE75B, 'Set the Windows taskbar to bottom, auto-hide and no animation, then restart Explorer')) }
+  if ($toggles['windhawk'] -and $toggles['windhawk'].IsEnabled -and $toggles['windhawk'].IsChecked) { [void]$items.Add(@([char]0xE896, 'Install Windhawk with WinGet (administrator approval)')) }
+  if ($toggles['btop'] -and $toggles['btop'].IsEnabled -and $toggles['btop'].IsChecked) { [void]$items.Add(@([char]0xE896, 'Install btop4win with WinGet for the CPU and memory widgets')) }
+  if ($toggles['spicetify'] -and $toggles['spicetify'].IsChecked) { [void]$items.Add(@([char]0xE8D6, $(if ($facts.spicetifyInstalled) { 'Repair Spotify link copying and re-apply Spicetify' } else { 'Install the Spotify link extension and apply Spicetify' }))) }
+  if ($facts.notificationsInstalled -and $toggles['notifications'] -and $toggles['notifications'].IsChecked) { [void]$items.Add(@([char]0xE7EF, 'Reinstall the Windows notifications companion')) }
+  elseif ($toggles['notifications'] -and $toggles['notifications'].IsChecked) {
     if (-not $facts.windowsSdk) { [void]$items.Add(@([char]0xE896, "Download Microsoft's app packaging tools (about 21 MB) to $(Join-Path $rimeData 'tools')")) }
     [void]$items.Add(@([char]0xE7EF, 'Trust a certificate made on this PC for the notification companion (administrator approval)'))
   }
+  [void]$items.Add(@([char]0xE8FC, 'Add Rime Setup to the Start menu, for updates'))
   if (-not $isLocal) { [void]$items.Add(@([char]0xE8F1, "Keep the downloaded source in $(Join-Path $rimeData 'source') for faster updates")) }
   foreach ($item in $items) {
     $row = New-Fragment "<DockPanel Margin='0,5'><TextBlock DockPanel.Dock='Left' FontFamily='{DynamicResource Icons}' Text='$($item[0])' Foreground='{DynamicResource Accent}' FontSize='13' Margin='0,2,14,0'/><TextBlock Text='$(X $item[1])' TextWrapping='Wrap' Foreground='{DynamicResource Text}'/></DockPanel>"
@@ -996,9 +1076,9 @@ function Start-Install {
   Reset-Phases
   $ui.InstallTitle.Text = if ($existingInstall) { 'Updating Rime' } else { 'Installing Rime' }
   $ui.InstallStatus.Text = 'Starting'
-  $opt = New-InstallOptions ([bool]($toggles['signin'].IsEnabled -and $toggles['signin'].IsChecked)) ([bool]$toggles['spicetify'].IsChecked) ([bool]$toggles['notifications'].IsChecked) (-not [bool]$toggles['launch'].IsChecked) ([bool]$toggles['taskbar'].IsChecked)
+  $opt = New-InstallOptions ([bool]($toggles['signin'].IsEnabled -and $toggles['signin'].IsChecked)) ([bool]$toggles['spicetify'].IsChecked) ([bool]$toggles['notifications'].IsChecked) (-not [bool]$toggles['launch'].IsChecked) ([bool]($toggles['taskbar'].IsEnabled -and $toggles['taskbar'].IsChecked)) ([bool]($toggles['reset'] -and $toggles['reset'].IsChecked)) ([bool]($toggles['windhawk'].IsEnabled -and $toggles['windhawk'].IsChecked)) ([bool]($toggles['btop'].IsEnabled -and $toggles['btop'].IsChecked))
   $phaseRows['start'].FindName('Title').Text = if ($opt.NoRestart) { 'Finish up' } else { 'Start Rime' }
-  Write-SetupLog ("options: signin={0} spicetify={1} notifications={2} noRestart={3} taskbar={4}" -f $opt.StartAtSignIn, $opt.Spicetify, $opt.Notifications, $opt.NoRestart, $opt.Taskbar)
+  Write-SetupLog ("options: signin={0} spicetify={1} notifications={2} noRestart={3} taskbar={4} resetSettings={5} windhawk={6} btop={7}" -f $opt.StartAtSignIn, $opt.Spicetify, $opt.Notifications, $opt.NoRestart, $opt.Taskbar, $opt.ResetSettings, $opt.Windhawk, $opt.Btop)
   $state.Worker = Start-Worker $InstallWorker @($sync, $queue, $opt)
   Show-Page 3
 }
@@ -1027,6 +1107,7 @@ function Complete-Install($item) {
       [void]$ui.DoneNotes.Children.Add($note)
     }
     $ui.SuccessPanel.Visibility = 'Visible'; $ui.FailurePanel.Visibility = 'Collapsed'
+    $ui.ModsPanel.Visibility = $(if (Get-WindhawkPath) { 'Visible' } else { 'Collapsed' })
     Write-SetupLog 'Setup finished successfully'
   } else {
     if ($state.PhaseIndex -ge 0) { Set-Badge $phaseRows[$phases[$state.PhaseIndex].id].FindName('Badge') 'fail' '' }
@@ -1040,6 +1121,25 @@ function Complete-Install($item) {
   }
   Show-Page 4
 }
+
+# Windhawk mods that suit Rime. Windhawk compiles and installs mods only through its own app, so
+# setup recommends them rather than installing them.
+function Get-WindhawkPath { @("$env:ProgramFiles\Windhawk\windhawk.exe", "${env:ProgramFiles(x86)}\Windhawk\windhawk.exe") | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1 }
+$windhawkMods = @(
+  @{ id = 'windows-animations'; name = 'Windows Animations'; text = 'Smooth animations when apps open, minimize, restore and close.'; setup = 'Turn on "Animate app launches", and "Animate windows hidden to the tray" for apps such as browsers and Discord.' },
+  @{ id = 'taskbar-autohide-instant-show'; name = 'Taskbar Auto-Hide Instant Show'; text = 'The hidden taskbar appears and drops away right away, without the pause.'; setup = 'Set "Animation type" to "No animation (instant)".' },
+  @{ id = 'windows-11-taskbar-styler'; name = 'Windows 11 Taskbar Styler'; text = 'Restyles the taskbar with themes, for a minimal, clean look.'; setup = 'Choose a theme such as CleanSlate, SimplyTransparent or Borderless. The mod''s page shows each one.' }
+)
+$first = $true
+foreach ($mod in $windhawkMods) {
+  $border = if ($first) { '' } else { "BorderBrush='{DynamicResource Line}' BorderThickness='0,1,0,0'" }; $first = $false
+  $row = New-Fragment "<Border $border Padding='18,12'><DockPanel><Button x:Name='View' DockPanel.Dock='Right' Style='{DynamicResource Link}' Content='View mod' VerticalAlignment='Center' Margin='12,0,0,0'/><StackPanel><TextBlock Text='$(X $mod.name)' FontWeight='SemiBold'/><TextBlock Text='$(X $mod.text)' Foreground='{DynamicResource Muted}' TextWrapping='Wrap' Margin='0,2,0,0'/><TextBlock Text='$(X $mod.setup)' Foreground='{DynamicResource Faint}' FontSize='12' TextWrapping='Wrap' Margin='0,3,0,0'/></StackPanel></DockPanel></Border>"
+  $view = $row.FindName('View'); $view.Tag = "https://windhawk.net/mods/$($mod.id)"
+  [Windows.Automation.AutomationProperties]::SetName($view, "View $($mod.name)")
+  $view.Add_Click({ param($sender, $e) Start-Process ([string]$sender.Tag) })
+  [void]$ui.ModList.Children.Add($row)
+}
+$ui.OpenWindhawkButton.Add_Click({ $windhawk = Get-WindhawkPath; if ($windhawk) { Start-Process $windhawk } })
 
 $tips = @(
   @('Hover the clock', 'Opens Control Center. Click it to keep it open.'),
@@ -1069,12 +1169,16 @@ function Update-Buttons {
   $ui.BackButton.Visibility = 'Visible'; $ui.CancelButton.Visibility = 'Visible'; $ui.NextButton.Visibility = 'Visible'; $ui.FooterLink.Visibility = 'Collapsed'
   $ui.NextButton.IsEnabled = $true; $ui.BackButton.IsEnabled = $true; $ui.CancelButton.Content = 'Cancel'
   switch ($state.Page) {
-    0 { $ui.BackButton.Visibility = 'Collapsed'; $ui.NextButton.Content = 'Get started'; $ui.FooterLink.Content = 'Read about Rime on GitHub'; $ui.FooterLink.Visibility = 'Visible' }
+    0 {
+      $ui.BackButton.Visibility = 'Collapsed'; $ui.FooterLink.Visibility = 'Visible'
+      $ui.NextButton.Content = $(if ($upToDate) { 'Repair or change' } elseif ($existingInstall) { 'Update' } else { 'Get started' })
+      $ui.FooterLink.Content = $(if ($existingInstall -and $isRelease) { "What's new in $Ref" } else { 'Read about Rime on GitHub' })
+    }
     1 {
       $ui.NextButton.Content = 'Next'; $ui.NextButton.IsEnabled = -not $state.ChecksRunning -and -not $state.Blocked
       $ui.FooterLink.Content = 'Check again'; $ui.FooterLink.Visibility = 'Visible'; $ui.FooterLink.IsEnabled = -not $state.ChecksRunning
     }
-    2 { $ui.NextButton.Content = $(if ($existingInstall) { 'Update' } else { 'Install' }) }
+    2 { $ui.NextButton.Content = $(if ($upToDate) { 'Repair' } elseif ($existingInstall) { 'Update' } else { 'Install' }) }
     3 { $ui.BackButton.Visibility = 'Collapsed'; $ui.NextButton.Visibility = 'Collapsed'; $ui.CancelButton.IsEnabled = $state.Installing -and -not $sync.Cancel }
     4 {
       $ui.BackButton.Visibility = 'Collapsed'
@@ -1115,7 +1219,7 @@ $ui.CloseButton.Add_Click({ Request-Close })
 $ui.MinButton.Add_Click({ $window.WindowState = 'Minimized' })
 $ui.FooterLink.Add_Click({
   switch ($state.Page) {
-    0 { Start-Process "https://github.com/$Repository" }
+    0 { if ($existingInstall -and $isRelease) { Start-Process "https://github.com/$Repository/releases/tag/$Ref" } else { Start-Process "https://github.com/$Repository" } }
     1 { Start-Checks }
     4 { Start-Process "https://github.com/$Repository#make-it-yours" }
   }
@@ -1180,9 +1284,9 @@ if ($SelfTest) {
     switch ($state.SelfStep) {
       0 { if ($state.SelfWait -ge 2) { Save-Shot '1-welcome'; $ui.NextButton.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.Button]::ClickEvent))); $state.SelfStep = 1; $state.SelfWait = 0 } }
       1 { if ($state.SelfWait -eq 1) { Save-Shot '2-check-running' }; if (-not $state.ChecksRunning -and $state.SelfWait -ge 2) { Save-Shot '3-check-done'; Show-Page 2; $state.SelfStep = 2; $state.SelfWait = 0 } }
-      2 { if ($state.SelfWait -ge 2) { Save-Shot '4-options'; if ($InstallScript) { $toggles['signin'].IsChecked = $false; $toggles['taskbar'].IsChecked = $false; Start-Install; $state.SelfStep = 3 } else { $state.SelfStep = 9 }; $state.SelfWait = 0 } }
+      2 { if ($state.SelfWait -ge 2) { Save-Shot '4-options'; $ui.PageOptions.ScrollToEnd(); $ui.PageOptions.UpdateLayout(); Save-Shot '4-options-end'; $ui.PageOptions.ScrollToHome(); if ($InstallScript) { $toggles['signin'].IsChecked = $false; $toggles['taskbar'].IsChecked = $false; Start-Install; $state.SelfStep = 3 } else { $state.SelfStep = 9 }; $state.SelfWait = 0 } }
       3 { if ($state.SelfWait -eq 4) { Save-Shot '5-installing' }; if ($state.SelfWait -eq 6) { $ui.DetailsButton.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.Button]::ClickEvent))) }; if ($state.SelfWait -eq 8) { Save-Shot '6-installing-details' }; if ($state.Page -eq 4) { $state.SelfStep = 4; $state.SelfWait = 0 } }
-      4 { if ($state.SelfWait -ge 2) { Save-Shot '7-done'; $state.SelfStep = 9 } }
+      4 { if ($state.SelfWait -ge 2) { Save-Shot '7-done'; $ui.PageDone.ScrollToEnd(); $ui.PageDone.UpdateLayout(); Save-Shot '7-done-end'; $ui.PageDone.ScrollToHome(); $state.SelfStep = 9 } }
       9 { $selfTimer.Stop(); $state.AllowClose = $true; $window.Close() }
     }
   })

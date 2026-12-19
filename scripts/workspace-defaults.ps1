@@ -1,18 +1,19 @@
 # Dot-sourced by install.ps1. Builds the default workspaces.json for a new install: six categories,
-# each with the apps from its list that are installed on this PC (by Start menu name).
+# each with the apps from its list that are installed on this PC: found by Start menu name, or else in
+# Windows' installed-programs list (apps installed without a Start menu shortcut).
 #   1 Work          default browser
 #   2 Chat & Media  Spotify, Discord, WhatsApp, Signal, Telegram
 #   3 AI            Claude, ChatGPT
 #   4 Code          Visual Studio Code, IntelliJ IDEA
 #   5 Terminal      Windows Terminal
 #   6 Games         Steam
-# Workspaces 7-9 and 0 start empty. Apps that are not installed are left out; the workspace editor
+# Workspaces 7-9 and 0 start empty; 9 and 0 are bound to the second monitor. Apps that are not installed are left out; the workspace editor
 # in Control Center adds them later.
 
 $script:RimeWorkspaceCategories = @(
   @{ name = '1'; label = 'Work'; apps = @() },
   @{ name = '2'; label = 'Chat & Media'; apps = @(
-    @{ id = 'spotify'; catalogPattern = '^Spotify$'; processPattern = '^Spotify$' },
+    @{ id = 'spotify'; catalogPattern = '^Spotify$'; processPattern = '^Spotify$'; installedPattern = '^Spotify$'; exe = 'Spotify.exe'; label = 'Spotify' },
     @{ id = 'discord'; catalogPattern = '^Discord$'; processPattern = '^Discord$' },
     @{ id = 'whatsapp'; catalogPattern = '^WhatsApp$'; processPattern = '^WhatsApp(\.Root)?$' },
     @{ id = 'signal'; catalogPattern = '^Signal$'; processPattern = '^Signal$' },
@@ -21,14 +22,29 @@ $script:RimeWorkspaceCategories = @(
     @{ id = 'claude'; catalogPattern = '^Claude$'; processPattern = '^claude$' },
     @{ id = 'chatgpt'; catalogPattern = '^ChatGPT$'; processPattern = '^(ChatGPT|Codex)$' }) },
   @{ name = '4'; label = 'Code'; apps = @(
-    @{ id = 'vscode'; catalogPattern = '^Visual Studio Code$'; processPattern = '^Code$' },
-    @{ id = 'idea'; catalogPattern = '^IntelliJ IDEA'; processPattern = '^(idea64|idea)$' }) },
+    @{ id = 'vscode'; catalogPattern = '^Visual Studio Code$'; processPattern = '^Code$'; installedPattern = '^Microsoft Visual Studio Code\b'; exe = 'Code.exe'; label = 'Visual Studio Code' },
+    @{ id = 'idea'; catalogPattern = '^IntelliJ IDEA'; processPattern = '^(idea64|idea)$'; installedPattern = '^IntelliJ IDEA'; exe = 'bin\idea64.exe'; label = 'IntelliJ IDEA' }) },
   @{ name = '5'; label = 'Terminal'; apps = @(
     @{ id = 'terminal'; catalogPattern = '^(Windows )?Terminal$'; processPattern = '^WindowsTerminal$' }) },
   @{ name = '6'; label = 'Games'; apps = @(
     # Steam's own window belongs to steamwebhelper.
-    @{ id = 'steam'; catalogPattern = '^Steam$'; processPattern = '^(steam|steamwebhelper)$' }) }
+    @{ id = 'steam'; catalogPattern = '^Steam$'; processPattern = '^(steam|steamwebhelper)$'; installedPattern = '^Steam$'; exe = 'steam.exe'; label = 'Steam' }) }
 )
+
+# The exe of an installed program, from Windows' installed-programs list (current user and machine).
+function Find-RimeInstalledExe([string]$Pattern, [string]$Exe) {
+  if (-not $Pattern) { return $null }
+  $keys = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
+  foreach ($entry in @(Get-ItemProperty $keys -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -and $_.DisplayName -match $Pattern })) {
+    $candidates = @()
+    if ($Exe -and $entry.InstallLocation) { $candidates += Join-Path ([string]$entry.InstallLocation).Trim('"') $Exe }
+    if ($entry.DisplayIcon) { $candidates += ([string]$entry.DisplayIcon -replace ',\s*-?\d+$', '').Trim('"') }
+    $leaf = if ($Exe) { Split-Path $Exe -Leaf } else { $null }
+    $found = $candidates | Where-Object { $_ -match '\.exe$' -and (Test-Path -LiteralPath $_) -and (-not $leaf -or (Split-Path $_ -Leaf) -eq $leaf) } | Select-Object -First 1
+    if ($found) { return [IO.Path]::GetFullPath($found) }
+  }
+  return $null
+}
 
 function New-RimeWorkspaceDefaults($StartApps, $Browser) {
   $workspaces = New-Object System.Collections.ArrayList
@@ -43,12 +59,25 @@ function New-RimeWorkspaceDefaults($StartApps, $Browser) {
     foreach ($app in @($category.apps)) {
       if (-not $app) { continue }
       $installed = $StartApps | Where-Object { $_.Name -match $app.catalogPattern } | Select-Object -First 1
-      if (-not $installed) { continue }
-      $rule = [ordered]@{ id = $app.id; catalogPattern = $app.catalogPattern; processPattern = $app.processPattern; appId = $installed.AppID }
+      $rule = [ordered]@{ id = $app.id; catalogPattern = $app.catalogPattern; processPattern = $app.processPattern }
+      if ($installed) { $rule.appId = $installed.AppID }
+      else {
+        # Installed without a Start menu shortcut: the workspace pin starts it from its exe.
+        $exe = Find-RimeInstalledExe $app.installedPattern $app.exe
+        if (-not $exe) { continue }
+        $rule.executable = $exe
+        $rule.name = if ($app.label) { $app.label } else { [IO.Path]::GetFileNameWithoutExtension($exe) }
+      }
       [void]$apps.Add([pscustomobject]$rule)
     }
     $label = if ($category) { $category.label } else { $name }
-    [void]$workspaces.Add([pscustomobject][ordered]@{ name = $name; label = $label; apps = @($apps) })
+    $entry = [ordered]@{ name = $name; label = $label }
+    # 9 and 0 belong to the second monitor. GlazeWM gives a monitor a workspace bound to it first,
+    # so the second screen opens on 9 rather than taking 2 from the main screen. With one monitor
+    # the binding has no effect.
+    if ($name -in '9', '0') { $entry.monitor = 2 }
+    $entry.apps = @($apps)
+    [void]$workspaces.Add([pscustomobject]$entry)
   }
   return [pscustomobject]@{ workspaces = @($workspaces) }
 }

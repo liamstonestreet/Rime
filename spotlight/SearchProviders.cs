@@ -20,7 +20,7 @@ static class SpotlightSearch {
  public static SpotlightResult Result(string name,string detail,string kind,string value){return new SpotlightResult{Name=name,Detail=detail,Kind=kind,Value=value};}
  static readonly string[][] commands={
   new[]{"/apps","Find installed apps","Spotify"},new[]{"/calc","Calculate or convert units","sqrt(144) + 8"},new[]{"/files","Find files in your personal folders","report"},new[]{"/folders","Find folders","projects"},new[]{"/windows","Switch to a running window","Discord"},new[]{"/web","Search the web","your search"},new[]{"/settings","Open a Windows settings page","sound"},new[]{"/copy","Copy text to the clipboard","text"},
-  new[]{"/home","Open your home folder",""},new[]{"/desktop","Open Desktop",""},new[]{"/documents","Open Documents",""},new[]{"/downloads","Open Downloads",""},new[]{"/recycle","Open Recycle Bin",""},new[]{"/date","Copy today's date",""},new[]{"/time","Copy the current time",""},new[]{"/openall","Open your configured apps",""},new[]{"/closeall","Force-close apps across all workspaces",""},new[]{"/refresh","Refresh installed apps and search caches",""},new[]{"/lock","Lock Windows",""},new[]{"/help","Browse commands",""}
+  new[]{"/home","Open your home folder",""},new[]{"/desktop","Open Desktop",""},new[]{"/documents","Open Documents",""},new[]{"/downloads","Open Downloads",""},new[]{"/recycle","Open Recycle Bin",""},new[]{"/date","Copy today's date",""},new[]{"/time","Copy the current time",""},new[]{"/openall","Open your configured apps",""},new[]{"/closeall","Force-close apps across all workspaces",""},new[]{"/refresh","Refresh installed apps and search caches",""},new[]{"/reload","Reload all of Rime, like running setup again",""},new[]{"/lock","Lock Windows",""},new[]{"/help","Browse commands",""}
  };
  // Microsoft documents these ms-settings targets at learn.microsoft.com/windows/apps/develop/launch/launch-settings.
  static readonly string[][] settings={new[]{"Display","display"},new[]{"Sound","sound"},new[]{"Bluetooth","bluetooth"},new[]{"Wi-Fi","network-wifi"},new[]{"Network","network-status"},new[]{"VPN","network-vpn"},new[]{"Installed apps","appsfeatures"},new[]{"Default apps","defaultapps"},new[]{"Notifications","notifications"},new[]{"Storage","storagesense"},new[]{"Power","powersleep"},new[]{"Windows Update","windowsupdate"},new[]{"Personalization","personalization"},new[]{"Fonts","fonts"},new[]{"Microphone privacy","privacy-microphone"}};
@@ -36,6 +36,7 @@ static class SpotlightSearch {
    case "/openall":return Result("/openall","Open selected apps; configure in CC > Configure > Spotlight","openall","");
    case "/closeall":return Result("/closeall","Immediately terminate workspace apps; unsaved changes will be lost","closeall","");
    case "/refresh":return Result("Refresh search","Refresh installed apps, running windows and the file cache","refresh","");
+   case "/reload":return Result("Reload Rime","Rerun the install script: rebuild what changed, re-apply settings and restart Rime","reload","");
    case "/lock":return Result("Lock Windows","Lock this Windows session","lock","");
    default:return Result("Browse commands","Type / to filter commands","query","/");
   }

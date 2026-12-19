@@ -27,6 +27,62 @@ static class GlazeCommand {
   try{if(workspace!=null)Command("focus --workspace "+workspace);if(window!=null)Command("focus --container-id "+window);}catch{}
   finally{if(cursorKnown)SetCursorPos(cursor.x,cursor.y);}
  }
+ /// <summary>
+ /// A config reload never moves open workspaces, so a workspace bound to a monitor stays where it is
+ /// until GlazeWM restarts (for example, the second monitor keeps workspace 2 although 9 and 0 are
+ /// bound to it). Moves each misplaced workspace now: a bound one to its monitor, and an unbound one
+ /// off a monitor that has bound workspaces, to the first monitor. GlazeWM then fills an emptied
+ /// monitor with a workspace bound to it. Focus, window and cursor are put back. Returns the moves made.
+ /// </summary>
+ public static int PlaceBoundWorkspaces(WorkspaceDefinition[] definitions){
+  var bound=new Dictionary<string,int>();
+  foreach(var d in definitions)if(d!=null&&d.monitor.HasValue&&!String.IsNullOrEmpty(d.name))bound[d.name]=d.monitor.Value-1;
+  if(bound.Count==0)return 0;
+  int moved=0;string workspace=null,window=null;Point cursor=new Point();bool cursorKnown=false;
+  try{
+   for(int pass=0;pass<12;pass++){
+    var monitors=new List<Dictionary<string,object>>();
+    foreach(Dictionary<string,object> m in (System.Collections.IEnumerable)Query("monitors")["monitors"])monitors.Add(m);
+    if(monitors.Count<2)break;
+    var boundMonitors=new HashSet<int>();foreach(var index in bound.Values)if(index>0&&index<monitors.Count)boundMonitors.Add(index);
+    string name=null;int from=-1,to=-1;
+    for(int i=0;i<monitors.Count&&name==null;i++){
+     object children;if(!monitors[i].TryGetValue("children",out children)||children==null)continue;
+     foreach(Dictionary<string,object> w in (System.Collections.IEnumerable)children){
+      object value;if(!w.TryGetValue("name",out value)||!(value is string))continue;
+      string n=(string)value;int target;
+      if(bound.TryGetValue(n,out target)){if(target<0||target>=monitors.Count||target==i)continue;}
+      else if(boundMonitors.Contains(i))target=0;
+      else continue;
+      name=n;from=i;to=target;break;
+     }
+    }
+    if(name==null)break;
+    if(moved==0){
+     cursorKnown=GetCursorPos(out cursor);
+     try{
+      foreach(Dictionary<string,object> w in (System.Collections.IEnumerable)Query("workspaces")["workspaces"])if((bool)w["hasFocus"]){workspace=(string)w["name"];break;}
+      window=(string)((Dictionary<string,object>)Query("focused")["focused"])["id"];
+     }catch{}
+    }
+    Command("focus --workspace "+name);
+    Command("move-workspace --direction "+Direction(monitors[from],monitors[to]));
+    moved++;
+   }
+  }finally{
+   if(moved>0){
+    try{if(workspace!=null)Command("focus --workspace "+workspace);if(window!=null)Command("focus --container-id "+window);}catch{}
+    if(cursorKnown)SetCursorPos(cursor.x,cursor.y);
+   }
+  }
+  return moved;
+ }
+ // The adjacent-monitor direction from one monitor toward another, by their centers.
+ static string Direction(Dictionary<string,object> from,Dictionary<string,object> to){
+  Func<Dictionary<string,object>,string,double> n=(m,k)=>{object v;return m.TryGetValue(k,out v)&&v!=null?Convert.ToDouble(v,System.Globalization.CultureInfo.InvariantCulture):0;};
+  double dx=(n(to,"x")+n(to,"width")/2)-(n(from,"x")+n(from,"width")/2),dy=(n(to,"y")+n(to,"height")/2)-(n(from,"y")+n(from,"height")/2);
+  return Math.Abs(dx)>=Math.Abs(dy)?(dx>0?"right":"left"):(dy>0?"down":"up");
+ }
  static Dictionary<string,object> Query(string name){return (Dictionary<string,object>)new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(Run("query "+name))["data"];}
  [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct Point{public int x,y;}
  [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetCursorPos(out Point point);

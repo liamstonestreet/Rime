@@ -14,10 +14,21 @@ using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
 static class QuickActions {
- public static string Voice(string action){if(action!="mute"&&action!="status")return "{}";Application.Current.Dispatcher.BeginInvoke(new Action(()=>VoiceAsync(action)));return "{}";}
+ public static string Voice(string action){
+  if(action!="mute"&&action!="status")return "{}";
+  DiscordVoice.Confirmed=state=>Publish(state,state.error!=null);
+  // Mute skips the UI thread and never waits behind a status read: it sends Discord's shortcut and answers straight away.
+  if(action=="mute"){Task.Run(async()=>Publish(await DiscordVoice.Run("mute"),true));return "{}";}
+  Application.Current.Dispatcher.BeginInvoke(new Action(()=>VoiceAsync(action)));return "{}";
+ }
  static readonly System.Threading.SemaphoreSlim voiceGate=new System.Threading.SemaphoreSlim(1);
  static DateTime lastVoiceCheck;
- static async void VoiceAsync(string action){if(action=="status"){if(DateTime.UtcNow-lastVoiceCheck<TimeSpan.FromMilliseconds(1500)||!voiceGate.Wait(0))return;lastVoiceCheck=DateTime.UtcNow;}else await voiceGate.WaitAsync();try{var state=await DiscordVoice.Run(action);lastVoiceCheck=DateTime.UtcNow;MediaBridge.Broadcast(Json(new{discordVoice=state}));if(action=="mute")MediaBridge.Broadcast(Json(new{quickAction=new{action="discord",ok=state.available&&state.error==null,error=state.error}}));}finally{voiceGate.Release();}}
+ static async void VoiceAsync(string action){
+  if(DateTime.UtcNow-lastVoiceCheck<TimeSpan.FromMilliseconds(1500)||DiscordVoice.Settling||!voiceGate.Wait(0))return;lastVoiceCheck=DateTime.UtcNow;
+  try{int toggles=DiscordVoice.Toggles;var state=await DiscordVoice.Run(action);lastVoiceCheck=DateTime.UtcNow;if(toggles==DiscordVoice.Toggles&&!DiscordVoice.Settling)Publish(state,false);}finally{voiceGate.Release();}
+ }
+ // Bridge broadcasts are thread-safe, so workers publish directly.
+ static void Publish(DiscordVoiceState state,bool result){MediaBridge.Broadcast(Json(new{discordVoice=state}));if(result)MediaBridge.Broadcast(Json(new{quickAction=new{action="discord",ok=state.available&&state.error==null,error=state.error}}));}
  internal static Action<string> Launch=value=>Process.Start(new ProcessStartInfo(value){UseShellExecute=true});
  internal static string ReflectionFolder {get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),@"Repos\ObsidianBackup\Reflection");}}
  internal static string Reflection(string folder,DateTime date){

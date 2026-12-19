@@ -37,7 +37,13 @@ param(
   # Recompile every helper, even if its sources are unchanged.
   [switch]$Rebuild,
   # Windows taskbar on the bottom edge, auto-hidden, without its slide animation (backed up first).
-  [switch]$ConfigureTaskbar
+  [switch]$ConfigureTaskbar,
+  # Replace your Rime settings with this version's defaults. They are backed up first.
+  [switch]$ResetSettings,
+  # Install Windhawk (Windows customization mods) with WinGet if it is missing.
+  [switch]$Windhawk,
+  # Install btop4win with WinGet if it is missing, for the CPU and memory widgets.
+  [switch]$Btop
 )
 $ErrorActionPreference = 'Stop'
 $installMutex = New-Object Threading.Mutex($false, 'Local\RimeInstall')
@@ -116,6 +122,18 @@ if (-not $tokens -or $tokens.center -notmatch $hex64 -or $tokens.spotlight -notm
   Note 'Generated new bridge tokens'
 } else { Note 'Reusing existing bridge tokens' }
 
+if ($Btop -and -not $BtopPath) {
+  $installed = @(Get-Command btop4win.exe -ErrorAction SilentlyContinue) + @(Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages') -Directory -Filter '*btop4win*' -ErrorAction SilentlyContinue)
+  if ($installed.Count) { Note 'btop4win: already installed' }
+  elseif (-not (Get-Command winget.exe -ErrorAction SilentlyContinue)) { Warn 'btop4win was not installed: WinGet is missing.' }
+  else {
+    Step 'Installing btop4win'
+    # A portable package: WinGet unpacks it under your user profile, so no administrator approval is needed.
+    & winget.exe install --id aristocratos.btop4win --exact --source winget --accept-source-agreements --accept-package-agreements --silent --disable-interactivity | Out-Host
+    if ($LASTEXITCODE -eq 0) { Note 'btop4win installed' }
+    else { Warn ("btop4win was not installed (WinGet 0x{0:X8}). The CPU and memory widgets open Task Manager instead. To retry, run: winget install --id aristocratos.btop4win --exact" -f $LASTEXITCODE) }
+  }
+}
 if (-not $BtopPath) {
   $candidates = @(Get-Command btop4win.exe, btop4win -ErrorAction SilentlyContinue | ForEach-Object Source) + @(
     "$env:USERPROFILE\Apps\btop4win\btop4win.exe", "$env:LOCALAPPDATA\Programs\btop4win\btop4win.exe",
@@ -125,6 +143,37 @@ if (-not $BtopPath) {
   $BtopPath = $candidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 }
 if ($BtopPath) { Note "btop4win: $BtopPath" } else { Note 'btop4win not found: CPU/memory widgets will open Task Manager (pass -BtopPath to change)' }
+# btop4win starts in a chosen layout with -p <preset>. The CPU widget opens the CPU graph with the
+# process list and the memory widget opens memory with the process list. Presets live in btop.conf
+# next to btop4win.exe; they are found by their boxes, so a user's own presets keep working. A
+# missing one is appended (btop allows 9) and nothing else in the file changes.
+$btopPresets = [ordered]@{ cpu = 0; mem = 0 }
+if ($BtopPath) {
+  try {
+    $btopConf = Join-Path (Split-Path $BtopPath) 'btop.conf'
+    $wanted = [ordered]@{ cpu = 'cpu:1:default,proc:0:default'; mem = 'mem:0:default,proc:0:default' }
+    $btopDefaults = 'cpu:1:default,proc:0:default cpu:0:default,mem:0:default,net:0:default cpu:0:block,net:0:tty'
+    $confText = if (Test-Path -LiteralPath $btopConf) { [IO.File]::ReadAllText($btopConf) } else { '' }
+    $presetMatch = [regex]::Match($confText, '(?m)^[ \t]*presets[ \t]*=[ \t]*"([^"]*)"[ \t]*\r?$')
+    $entries = [Collections.Generic.List[string]]@(($(if ($presetMatch.Success) { $presetMatch.Groups[1].Value } else { $btopDefaults })) -split '\s+' | Where-Object { $_ })
+    $boxes = { param($entry) ((@($entry -split ',' | ForEach-Object { ($_ -split ':')[0].ToLowerInvariant() }) | Sort-Object) -join ',') }
+    $changed = $false
+    foreach ($view in @($wanted.Keys)) {
+      $target = & $boxes $wanted[$view]
+      $index = -1; for ($i = 0; $i -lt $entries.Count; $i++) { if ((& $boxes $entries[$i]) -eq $target) { $index = $i; break } }
+      if ($index -lt 0 -and $entries.Count -lt 9) { $entries.Add($wanted[$view]); $index = $entries.Count - 1; $changed = $true }
+      if ($index -ge 0) { $btopPresets[$view] = $index + 1 }
+    }
+    if ($changed) {
+      $line = 'presets = "' + ($entries -join ' ') + '"'
+      if ($presetMatch.Success) { $confText = $confText.Substring(0, $presetMatch.Index) + $line + $confText.Substring($presetMatch.Index + $presetMatch.Length) }
+      else { $confText = $confText.TrimEnd() + $(if ($confText.Trim()) { "`r`n`r`n" } else { '' }) + "#* Presets added by Rime: the CPU and memory widgets open btop4win with these.`r`n" + $line + "`r`n" }
+      [IO.File]::WriteAllText($btopConf, $confText, (New-Object Text.UTF8Encoding $false))
+      Note "btop4win: added Rime's presets to $btopConf"
+    }
+    Note ("btop4win presets: CPU widget {0}, memory widget {1}" -f $btopPresets.cpu, $btopPresets.mem)
+  } catch { Warn "Could not set up btop4win presets; the widgets open btop's full view: $($_.Exception.Message)" }
+}
 # The bar's browser media player follows the default browser (name, media-session ID and icon).
 . (Join-Path $repo 'scripts\default-browser.ps1')
 $browser = $null
@@ -138,6 +187,7 @@ Write-Utf8 (Join-Path $repo 'src\lib\install-config.generated.ts') @"
 // Generated by install.ps1 for this machine. Do not edit or commit.
 export const bridgeTokens = { center: $(& $jsString $tokens.center), spotlight: $(& $jsString $tokens.spotlight) };
 export const btopPath = $(& $jsString $BtopPath);
+export const btopPresets = { cpu: $([int]$btopPresets.cpu), mem: $([int]$btopPresets.mem) };
 export const defaultBrowser = { name: $(& $jsString $(if ($browser) { $browser.name } else { 'Helium' })), sessionPattern: $(& $jsString $(if ($browser) { $browser.sessionPattern } else { '^helium(?:\.|!|$)' })), icon: $(& $jsString $(if ($browser) { $browser.icon } else { '' })) };
 "@
 
@@ -227,15 +277,9 @@ if (-not (Test-Path (Join-Path $PackDir 'workspaces.json')) -and (Test-Path $old
 }
 . (Join-Path $repo 'scripts\workspace-defaults.ps1')
 $startApps = @(Get-StartApps)
-# Earlier installers wrote an empty workspace layout. If it was never customized, replace it with the
-# app categories (backed up first); a layout someone edited is always kept.
-$workspacesFile = Join-Path $PackDir 'workspaces.json'
-if ($CleanDefaults -and (Test-Path $workspacesFile) -and (Test-RimeNeutralWorkspaces $workspacesFile)) {
-  $saved = Join-Path $BackupDir "rime-settings\workspaces-before-categories-$stamp.json"
-  New-Item -ItemType Directory -Force (Split-Path $saved) | Out-Null
-  Copy-Item $workspacesFile $saved; Remove-Item $workspacesFile
-  Note "Replacing the empty workspace layout with app categories (backup: $saved)"
-}
+# Your Rime settings. An update never overwrites them: the bar and helpers fill in defaults for any
+# setting a file does not have, so new features work with old files. Each update first saves a
+# snapshot of them (the 10 newest are kept); -ResetSettings swaps them for this version's defaults.
 $settings = @{
   'bar-appearance.json' = 'presets\appearance.json'
   'workspaces.json' = 'workspaces.json'
@@ -244,6 +288,28 @@ $settings = @{
   'wallpapers.json' = 'wallpapers.json'
   'indicator-keys.json' = 'indicator-keys.json'
   'spotlight-settings.json' = 'spotlight\default-settings.json'
+}
+$existingSettings = @($settings.Keys | Where-Object { Test-Path (Join-Path $PackDir $_) })
+if ($existingSettings.Count) {
+  $snapshots = Join-Path $BackupDir 'rime-settings\snapshots'
+  $snapshot = Join-Path $snapshots $stamp
+  New-Item -ItemType Directory -Force $snapshot | Out-Null
+  foreach ($name in $existingSettings) { Copy-Item (Join-Path $PackDir $name) (Join-Path $snapshot $name) -Force }
+  Get-ChildItem $snapshots -Directory | Sort-Object Name -Descending | Select-Object -Skip 10 | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+  Note "Saved your settings: $snapshot"
+  if ($ResetSettings) {
+    foreach ($name in $existingSettings) { Remove-Item (Join-Path $PackDir $name) -Force }
+    Note 'Reset settings to this version''s defaults (your previous settings are in the snapshot above)'
+  }
+}
+# Earlier installers wrote an empty workspace layout. If it was never customized, replace it with the
+# app categories (backed up first); a layout someone edited is always kept.
+$workspacesFile = Join-Path $PackDir 'workspaces.json'
+if ($CleanDefaults -and (Test-Path $workspacesFile) -and (Test-RimeNeutralWorkspaces $workspacesFile)) {
+  $saved = Join-Path $BackupDir "rime-settings\workspaces-before-categories-$stamp.json"
+  New-Item -ItemType Directory -Force (Split-Path $saved) | Out-Null
+  Copy-Item $workspacesFile $saved; Remove-Item $workspacesFile
+  Note "Replacing the empty workspace layout with app categories (backup: $saved)"
 }
 foreach ($entry in $settings.GetEnumerator()) {
   $dest = Join-Path $PackDir $entry.Key
@@ -439,6 +505,36 @@ try {
   Note 'Recovery starts with GlazeWM; removed the obsolete early-logon launcher'
 } catch { Warn "Could not remove the obsolete Rime runtime startup entry: $($_.Exception.Message)" }
 
+if ($Windhawk) {
+  $windhawkExe = @("$env:ProgramFiles\Windhawk\windhawk.exe", "${env:ProgramFiles(x86)}\Windhawk\windhawk.exe") | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+  if ($windhawkExe) { Note "Windhawk: already installed ($windhawkExe)" }
+  elseif (-not (Get-Command winget.exe -ErrorAction SilentlyContinue)) { Warn 'Windhawk was not installed: WinGet is missing.' }
+  else {
+    Step 'Installing Windhawk'
+    # Windhawk installs for all users, so Windows asks for administrator approval.
+    & winget.exe install --id RamenSoftware.Windhawk --exact --source winget --accept-source-agreements --accept-package-agreements --silent --disable-interactivity | Out-Host
+    if ($LASTEXITCODE -eq 0) { Note 'Windhawk installed. Open it from the Start menu to browse and install mods.' }
+    else { Warn ("Windhawk was not installed (WinGet 0x{0:X8}). If Windows asked for approval and it was declined, run setup again, or run: winget install --id RamenSoftware.Windhawk --exact" -f $LASTEXITCODE) }
+  }
+}
+
+# The notification companion is a packaged app, so a new Rime version does not reach it by itself.
+# When it is installed and this release changed its sources, rebuild it, but only if Windows already
+# trusts its certificate (no administrator prompt). Unchanged sources are left alone.
+$companionFile = Join-Path $PackDir 'notification-companion.json'
+$companionSources = @('RimeNotificationListener.cs', 'AppxManifest.xml', 'build.ps1', 'install.ps1') | ForEach-Object { Join-Path $repo "notifications\$_" } | Where-Object { Test-Path -LiteralPath $_ }
+$companionHash = (-join ($companionSources | ForEach-Object { (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash }))
+$companionHash = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::ASCII.GetBytes($companionHash))).Replace('-', '')
+if (-not $Notifications) {
+  $companion = $null; try { $companion = Get-AppxPackage -Name 'NordRice.Notifications' -ErrorAction Stop | Select-Object -First 1 } catch {}
+  if ($companion) {
+    $recorded = $null; try { $recorded = (Get-Content -LiteralPath $companionFile -Raw | ConvertFrom-Json).sourceHash } catch {}
+    $trusted = @(Get-ChildItem Cert:\LocalMachine\TrustedPeople -ErrorAction SilentlyContinue | Where-Object { $_.Subject -eq 'CN=NordRice Notifications (local)' }).Count -gt 0
+    if ($recorded -eq $companionHash) { Note 'Notification companion is up to date' }
+    elseif ($trusted) { Note 'This release updates the notification companion; rebuilding it'; $Notifications = $true }
+    else { Warn 'This release updates the notification companion. Run setup with Windows notifications turned on to update it.' }
+  }
+}
 if ($Notifications) { try {
   # Packaging needs makeappx/signtool. Use an installed Windows SDK, else Microsoft's pinned
   # SDK BuildTools NuGet package (about 21 MB, no administrator rights), verified like the other build dependencies.
@@ -463,7 +559,12 @@ if ($Notifications) { try {
     }
     $sdkBin = $toolsDir
   }
-  & (Join-Path $repo 'notifications\install.ps1') -PackDir $PackDir -SdkBin $sdkBin } catch { Warn "Windows notification companion was not installed: $($_.Exception.Message). The bar and local inbox will still start." } }
+  & (Join-Path $repo 'notifications\install.ps1') -PackDir $PackDir -SdkBin $sdkBin
+  # Remember which sources were packaged, so later updates rebuild only when they change.
+  $record = Get-Content -LiteralPath $companionFile -Raw | ConvertFrom-Json
+  $record | Add-Member -NotePropertyName sourceHash -NotePropertyValue $companionHash -Force
+  Write-Utf8 $companionFile (ConvertTo-Json $record)
+  } catch { Warn "Windows notification companion was not installed: $($_.Exception.Message). The bar and local inbox will still start." } }
 
 Step 'Zebar startup' 
 $zebarSettings = Join-Path $env:USERPROFILE '.glzr\zebar\settings.json'
@@ -481,6 +582,16 @@ if (@($others).Count) { Note "Other startup widgets kept: $(($others | ForEach-O
 $extension = Join-Path $env:APPDATA 'spicetify\Extensions\rime-media-link.js'
 $linkScript = (Get-Content (Join-Path $repo 'control-center\rime-media-link.js') -Raw).Replace('__RIME_CENTER_TOKEN__', $tokens.center)
 $legacyExtension=Join-Path $env:APPDATA 'spicetify\Extensions\nord-media-link.js'
+# Spotify updates itself and can outgrow Spicetify: Spotify 1.3 moved to rspack, which Spicetify before
+# 2.43 cannot hook, so its Player API stays empty and no track links reach Rime. Keep the CLI current;
+# "spicetify upgrade" does nothing when it already is, and re-applies Spicetify when it updates.
+function Update-RimeSpicetify([string]$exe) {
+  $before = (& $exe -v 2>$null | Select-Object -First 1)
+  & $exe upgrade 2>&1 | Out-Host
+  $after = (& $exe -v 2>$null | Select-Object -First 1)
+  if ($LASTEXITCODE -ne 0) { Warn 'Could not update Spicetify; if Spotify track links stop working, run: spicetify upgrade' }
+  elseif ($before -ne $after) { Note "Updated Spicetify $before -> $after" }
+}
 $upgradeSpotify=Test-Path -LiteralPath $legacyExtension
 if ($Spicetify -or $upgradeSpotify) {
   Step 'Spicetify extension' 
@@ -493,6 +604,7 @@ if ($Spicetify -or $upgradeSpotify) {
   $spicetifyCommand = Get-Command spicetify -ErrorAction SilentlyContinue
   $spicetifyExe = if ($spicetifyCommand) { $spicetifyCommand.Source } else { Join-Path $env:LOCALAPPDATA 'spicetify\spicetify.exe' }
   if (-not (Test-Path -LiteralPath $spicetifyExe)) { Warn 'spicetify not found; skipped (https://spicetify.app).' } else {
+    Update-RimeSpicetify $spicetifyExe
     New-Item -ItemType Directory -Force (Split-Path $extension) | Out-Null
     Write-Utf8 $extension $linkScript
     if($upgradeSpotify){& $spicetifyExe config extensions nord-media-link.js- | Out-Null;if($LASTEXITCODE -ne 0){throw 'Could not remove the legacy Spotify extension registration.'}}
@@ -506,6 +618,9 @@ if ($Spicetify -or $upgradeSpotify) {
     Note 'Installed rime-media-link.js; refreshed Spotify backup and applied. Reopen Spotify to load the extension.'
   }
 } elseif (Test-Path $extension) {
+  $spicetifyCommand = Get-Command spicetify -ErrorAction SilentlyContinue
+  $spicetifyExe = if ($spicetifyCommand) { $spicetifyCommand.Source } else { Join-Path $env:LOCALAPPDATA 'spicetify\spicetify.exe' }
+  if (Test-Path -LiteralPath $spicetifyExe) { Step 'Spicetify update check'; Update-RimeSpicetify $spicetifyExe }
   # Keep an existing install in step with the current token (takes effect on the next spicetify apply).
   if ((Get-Content $extension -Raw).Replace("`r`n", "`n") -ne $linkScript.Replace("`r`n", "`n")) { Write-Utf8 $extension $linkScript; Warn 'Updated the Spicetify extension; run "spicetify apply" to load it.' }
 }

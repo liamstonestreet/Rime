@@ -12,7 +12,7 @@ Rime Setup is a window that wraps `install.ps1`. There are two ways to open it:
 
 The window walks through:
 
-1. **Welcome:** what setup will do, the beta notice, and the version being installed. An existing install is detected and labelled as an update.
+1. **Welcome:** what setup will do, the beta notice, and the version being installed. An existing install is detected and labelled as an update, with a "What's new" link to the release notes. If the installed version already matches, setup says Rime is up to date and offers a repair. The Options page then has **Start fresh with the default settings** (off by default), and the taskbar option starts off so an update doesn't undo a change you made to the taskbar.
 2. **System check:** read-only checks for 64-bit Windows 10 1809+, .NET Framework 4.8 and its compiler, internet access to the hosts this run needs, free disk space, Node.js 18+, GlazeWM, Zebar, WinGet, an elevated session, Smart App Control, and an already-running Rime install. Blocking problems disable **Next**, and fixable ones offer a button (for example **Open Windows Features**). **Check again** re-runs them.
 3. **Options:** start Rime at sign-in (adds a GlazeWM shortcut to your Startup folder, unless GlazeWM already starts with Windows), start Rime when setup finishes, and the optional Spotify (Spicetify) and Windows notification integrations. Integrations that are missing a prerequisite are shown disabled, with the reason. A summary lists every change setup will make.
 4. **Install:** five phases (download, required apps, build, install and configure, start) with a progress bar and the current activity. **Show details** shows the live log. Cancelling asks for confirmation and stops the installer and its child processes.
@@ -36,7 +36,9 @@ With the `irm | iex` form, set `$env:RIME_REF` first instead.
 | `%LOCALAPPDATA%\Rime\backups` | GlazeWM and Zebar config backups, and the previous bar build, from downloaded installs. Local-folder installs keep the `install.ps1` default (`backups` beside the source). |
 | `%LOCALAPPDATA%\Rime\setup\logs` | One log per setup run, including every check result and the full installer output. |
 | `%LOCALAPPDATA%\Rime\setup\app` | The setup window and its two small assets. |
-| `<pack>\install-info.json` | The installed version, so the next run can show "update from X to Y". |
+| `<pack>\install-info.json` | The installed version, so the next run can show "update from X to Y" or "up to date". |
+| `%LOCALAPPDATA%\Rime\Rime-Setup.cmd` | The launcher behind **Rime Setup** in the Start menu. It downloads the newest release each time. |
+| `<backups>\rime-settings\snapshots\<time>` | A copy of your Rime settings, saved before each update or reset. The 10 newest are kept. |
 
 Older versions of the bootstrap left one source folder per run under `%LOCALAPPDATA%\Rime\source\<random id>`. Setup no longer creates these. They may contain config backups, so delete them yourself once you no longer need them.
 
@@ -60,9 +62,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -CleanDefaults
 
 Setup detects existing applications and installs missing Node.js LTS, GlazeWM and Zebar through WinGet. If WinGet is missing, it attempts Microsoft's `Microsoft.WinGet.Client` repair flow. Windows may display UAC prompts for application installation. Network access and permission to install applications are required, and organizational policies and unsupported Windows editions can block setup. Git, Visual Studio, Spotify, Discord, Obsidian and Windhawk are not required. Windows must supply .NET Framework 4.8 and its 64-bit compiler.
 
-Setup starts GlazeWM once if needed to generate its default configuration, then merges the rice into that config with backups. Existing rice settings are preserved. On a new account, workspaces 1-6 are categories (Work, Chat & Media, AI, Code, Terminal, Games) with the installed apps from their lists, the browser player follows your default browser, the top window gap matches the side gaps when GlazeWM still has its 60px default, `/openall` starts empty, wallpapers use the bundled `presets/wallpapers` library, and personal quick actions are disabled. Configure → Wallpaper library lets you choose another folder, open the current folder to add images, or return to the presets. Existing wallpaper directories are preserved on updates.
+Setup starts GlazeWM once if needed to generate its default configuration, then merges the rice into that config with backups. Existing rice settings are preserved. On a new account, workspaces 1-6 are categories (Work, Chat & Media, AI, Code, Terminal, Games) with the installed apps from their lists, workspaces 9 and 0 are bound to the second monitor, the browser player follows your default browser, the top window gap matches the side gaps when GlazeWM still has its 60px default, `/openall` starts empty, wallpapers use the bundled `presets/wallpapers` library, and personal quick actions are disabled. Configure → Wallpaper library lets you choose another folder, open the current folder to add images, or return to the presets. Existing wallpaper directories are preserved on updates.
 
-Optional switches: `-Spicetify` requires an existing Spotify/Spicetify installation. `-Notifications` installs the Windows notification companion and may need signing trust and notification-access approval. These integrations are not installed silently as core dependencies. The local inbox works without Windows notification access.
+Optional switches: `-Spicetify` requires an existing Spotify/Spicetify installation. `-Notifications` installs the Windows notification companion and may need signing trust and notification-access approval. `-Btop` installs btop4win (portable, no administrator approval) for the CPU and memory widgets, which otherwise open Task Manager. These integrations are not installed silently as core dependencies. The local inbox works without Windows notification access.
 
 ## Publishing a release
 

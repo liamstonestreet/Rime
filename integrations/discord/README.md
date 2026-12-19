@@ -1,6 +1,6 @@
 # Discord Material appearance sync
 
-For Equicord with `MaterialDiscord.theme.css` already installed and enabled. Rime does not install a Discord client modification or theme.
+For Equicord, Vencord, Vesktop or Equibop with the Material Discord theme already installed and enabled (any file name, such as the official `Material-Discord.theme.css`). Rime does not install a Discord client modification or theme.
 
 Open **Appearance > App windows & themes > Discord**, enable **Discord Material integration**, then **Apply Discord settings**. It uses the selected primary, secondary, or custom accent and the existing Rime **Corner radius** percentage. Sync is off by default; missing themes are skipped.
 
@@ -34,7 +34,7 @@ The original radius declarations and unrelated custom CSS stay intact, so repeat
 
 The installed script reads `wallpaper-theme.json`: primary uses `--nord-8`, secondary `--nord-7`, and a custom HEX is passed explicitly. Accent sync updates `--accent-hue`, `--accent-saturation`, and `--accent-lightness`. With wallpaper colors disabled, automatic accent sync is skipped and corner syncing still works; an explicit custom accent can still be applied. The optional material controls below add a separate wallpaper-backed background.
 
-Default target: `%APPDATA%\Equicord\themes\MaterialDiscord.theme.css`. Logs: `%LOCALAPPDATA%\rime\discord-sync.log`; launch failures also appear in the pack's `wallpaper.log`.
+Default target: the most recently changed Material Discord theme in `%APPDATA%\<Equicord|Vencord|Vesktop|equibop>\themes`, found by file name or its `@name Material Discord` header; pass `-ThemeFile` to choose one. Logs: `%LOCALAPPDATA%\rime\discord-sync.log`; launch failures also appear in the pack's `wallpaper.log`.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\integrations\discord\sync-material.ps1 -Once

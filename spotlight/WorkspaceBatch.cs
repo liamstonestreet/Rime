@@ -46,3 +46,30 @@ static class WorkspaceBatch {
  [DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr window,out uint pid);
  [DllImport("user32.dll")]static extern bool IsWindow(IntPtr window);
 }
+
+// /reload: runs install.ps1 again from the folder Rime was installed from, like rerunning setup without
+// its window. Settings are kept; unchanged helpers are not rebuilt. Rime's helpers restart, which also
+// re-applies workspaces to their monitors. Runs in its own console window, which stays open on failure.
+static class RimeReload {
+ public static string Start(){
+  string pack=AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
+  string source=null;
+  try{
+   var info=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(Path.Combine(pack,"install-info.json")));
+   object value;
+   if(info.TryGetValue("source",out value)&&value is string){
+    string recorded=(string)value;
+    source=recorded=="github"?Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"Rime\source\current"):recorded;
+   }
+  }catch{}
+  if(String.IsNullOrEmpty(source)||!File.Exists(Path.Combine(source,"install.ps1")))
+   throw new Exception("Rime's source folder was not found. Run Rime Setup from the Start menu instead.");
+  Func<string,string> quote=text=>"'"+text.Replace("'","''")+"'";
+  string script="$Host.UI.RawUI.WindowTitle='Reloading Rime'; "+
+   "try { & "+quote(Path.Combine(source,"install.ps1"))+" -CleanDefaults -SkipPrerequisiteInstall -PackDir "+quote(pack)+"; Write-Host ''; Write-Host 'Rime reloaded.' -ForegroundColor Green; Start-Sleep -Seconds 3 } "+
+   "catch { Write-Host ''; Write-Host $_.Exception.Message -ForegroundColor Red; Read-Host 'Reload failed. Press Enter to close' }";
+  string powershell=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),@"System32\WindowsPowerShell\v1.0\powershell.exe");
+  Process.Start(new ProcessStartInfo(powershell,"-NoProfile -ExecutionPolicy Bypass -Command \""+script.Replace("\"","\\\"")+"\""){UseShellExecute=true,WorkingDirectory=source});
+  return source;
+ }
+}

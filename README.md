@@ -36,7 +36,7 @@ Setup installs the latest published release, or the newest commit on `main` when
 %USERPROFILE%\.glzr\zebar\rime
 ```
 
-Existing Rime settings and bridge tokens are preserved. GlazeWM configuration changes are backed up. Fresh installs start with workspace categories (1 Work, 2 Chat & Media, 3 AI, 4 Code, 5 Terminal, 6 Games) that route your installed apps there: your default browser, Spotify and chat apps, Claude/ChatGPT, VS Code/IntelliJ, Windows Terminal and Steam. They also use the bundled wallpaper library. Git and Visual Studio are not required.
+Existing Rime settings and bridge tokens are preserved. GlazeWM configuration changes are backed up. Fresh installs start with workspace categories (1 Work, 2 Chat & Media, 3 AI, 4 Code, 5 Terminal, 6 Games) that route your installed apps there: your default browser, Spotify and chat apps, Claude/ChatGPT, VS Code/IntelliJ, Windows Terminal and Steam. Workspaces 9 and 0 are bound to the second monitor, so it opens on 9. They also use the bundled wallpaper library. Git and Visual Studio are not required.
 
 **Requirements:** 64-bit Windows 10/11 with .NET Framework 4.8 and its compiler, an internet connection, and permission to install missing applications. Windows may request administrator approval for dependencies. Portable/custom app locations and managed Windows policies may require manual setup.
 
@@ -46,7 +46,7 @@ Prefer a local installation? Download and extract this repository, then double-c
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -CleanDefaults
 ```
 
-To update, run setup again. It detects the existing install, keeps your settings, and reuses previous downloads and unchanged builds. Updates restart the bar and helpers. See [installation details and options](docs/easy-install.md).
+To update, open **Rime Setup** from the Start menu (setup adds it) or run `Rime-Setup.cmd` again. Setup always downloads the newest release, tells you whether you are up to date, and links to what's new. Updates replace Rime's code but never your settings: your bar layout, appearance, workspaces, Spotlight settings, wallpapers and connections are kept, and a copy of the settings is saved to `backups\rime-settings\snapshots` first (the 10 newest are kept). New features use their defaults until you change them. To adopt a release's new defaults instead, turn on **Start fresh with the default settings** on the Options page; your previous settings stay in the snapshot. See [installation details and options](docs/easy-install.md).
 
 > Installation scripts and components have local checks, but the complete clean-Windows installation matrix has not yet been verified. This is an actively developed rice.
 
@@ -153,11 +153,11 @@ Indicator hold keys and the notification shortcut are editable in **Configure > 
 Rime runs without Spotify, Discord, Obsidian, Google services, or Windhawk.
 
 - **Spotify lyrics:** open **Audio ? Lyrics** for synced highlighting and automatic scrolling, with plain lyrics when timing is unavailable. Scroll to read ahead, use **Follow song** to resume, or click a timed line to seek. Opening the viewer sends the current title, artist, album, and duration to [LRCLIB](https://lrclib.net/); no Spotify account token or Spicetify is required. Lyrics are fetched only while the viewer is open and visible, cached in memory, and may be unavailable for some tracks. **Retry** fetches a fresh result.
-- **Spotify links:** install Spotify and Spicetify first, then run `install.ps1 -Spicetify`. Adds track, artist, album, and playlist link copying, metadata, and shuffle control. The runtime checks for a missing/outdated patched extension at startup; Spotify may need reopening after repair.
+- **Spotify links:** install Spotify and Spicetify first, then run `install.ps1 -Spicetify`. Each Rime install or update also runs `spicetify upgrade`, because Spotify updates itself and can outgrow an older Spicetify (Spotify 1.3 switched to an rspack build that Spicetify before 2.43 cannot read, which leaves the links unavailable). Adds track, artist, album, and playlist link copying, metadata, and shuffle control. The runtime checks for a missing/outdated patched extension at startup; Spotify may need reopening after repair.
 - **Windows notifications:** run `install.ps1 -Notifications`, then use **Connect Windows** in the notification drawer. Packaging requires Windows SDK tools; setup involves signing trust and notification-access approval. [Guide](docs/notification-center.md).
 - **Google calendars:** use multiple private iCal feeds for read-only events without Google Cloud, or configure desktop OAuth for Google Calendar and Tasks. Accounts are never connected automatically. [Guide](docs/google-calendar.md).
 - **Wallpaper-tinted app backgrounds:** optional Windhawk Translucent Windows integration with exclusions and rollback. Support varies by app. [Guide](docs/app-window-tint.md).
-- **System monitor:** CPU/memory widgets open detected btop4win, otherwise Task Manager.
+- **System monitor:** without btop4win, the CPU and memory widgets open Task Manager. Turn on **btop4win system monitor** in setup (or pass `-Btop`) to install it with WinGet. The CPU widget then opens btop with the CPU graph and process list, and the memory widget with memory and the process list. These are btop presets; install.ps1 finds them in `btop.conf` next to btop4win.exe and appends any that are missing, changing nothing else.
 
 ## Troubleshooting and development
 
@@ -172,7 +172,7 @@ Build the bar with `npm.cmd ci` followed by `npm.cmd run build -- --configLoader
 
 Browser checks require Playwright and Chromium or Edge. Install Playwright locally, or set `RIME_PLAYWRIGHT_MODULE` to an existing Playwright module directory. Tests do not depend on a developer-specific installation path.
 
-The installer changes the Windows taskbar only when you choose **Hide the Windows taskbar** in setup (or pass `-ConfigureTaskbar`): bottom edge, auto-hide, and "Animations in the taskbar" off, with the previous values saved under `backups\windows-taskbar`. It never modifies taskbar styling or flyout placement. The withdrawn experimental flyout patches are not distributed. For machines that applied those local experiments, `scripts/restore-windows-taskbar.ps1` uses the original backups to restore taskbar styling and the original flyout library, disable the flyout mod, remove all experimental overrides (including icon/clock alignment), and restart Explorer. Run it explicitly in Administrator PowerShell; pass `-BackupRoot` if your backups are elsewhere. It is not needed on fresh installations.
+The installer changes the Windows taskbar only when you choose **Hide the Windows taskbar** in setup (or pass `-ConfigureTaskbar`): bottom edge, auto-hide, and "Animations in the taskbar" off, with the previous values saved under `backups\windows-taskbar`. It never modifies taskbar styling or flyout placement. Setup can also install [Windhawk](https://windhawk.net) (optional, with WinGet). Windhawk installs mods only through its own app, so setup's finish page recommends three instead of installing them: **Windows Animations** (`windows-animations`) for open, minimize and close animations; **Taskbar Auto-Hide Instant Show** (`taskbar-autohide-instant-show`, animation type "No animation") so the hidden taskbar appears and drops away right away; and **Windows 11 Taskbar Styler** (`windows-11-taskbar-styler`) with a minimal theme such as CleanSlate. The withdrawn experimental flyout patches are not distributed. For machines that applied those local experiments, `scripts/restore-windows-taskbar.ps1` uses the original backups to restore taskbar styling and the original flyout library, disable the flyout mod, remove all experimental overrides (including icon/clock alignment), and restart Explorer. Run it explicitly in Administrator PowerShell; pass `-BackupRoot` if your backups are elsewhere. It is not needed on fresh installations.
 
 ## Upgrading from the old folder name
 

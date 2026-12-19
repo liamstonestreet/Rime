@@ -13,7 +13,7 @@ function Cpu() {
         class={cn(
           "rime-status h-8 flex group items-center justify-center overflow-hidden gap-2 text-[var(--cpu)] bg-[var(--cpu)]/10 rounded-full pr-3 pl-4 relative cursor-pointer"
         )}
-        onClick={() => openBtop(glazewm())}
+        onClick={() => openBtop(glazewm(), 'cpu')}
       >
         <i class="nf nf-oct-cpu text-lg w-5 shrink-0 text-center"></i>
         <div class="rime-status-value relative w-12 h-5 flex items-center justify-center">

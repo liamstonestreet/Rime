@@ -22,7 +22,10 @@
     [switch]$NoGui,
     [switch]$Notifications,
     [switch]$Spicetify,
-    [switch]$ConfigureTaskbar
+    [switch]$ConfigureTaskbar,
+    [switch]$ResetSettings,
+    [switch]$Windhawk,
+    [switch]$Btop
   )
   $ErrorActionPreference = 'Stop'
   $ProgressPreference = 'SilentlyContinue'
@@ -84,6 +87,9 @@
     if ($Spicetify) { $arguments += '-Spicetify' }
     if ($Notifications) { $arguments += '-Notifications' }
     if ($ConfigureTaskbar) { $arguments += '-ConfigureTaskbar' }
+    if ($ResetSettings) { $arguments += '-ResetSettings' }
+    if ($Windhawk) { $arguments += '-Windhawk' }
+    if ($Btop) { $arguments += '-Btop' }
     $process = Start-Process -FilePath $powershell -ArgumentList ($arguments -join ' ') -NoNewWindow -Wait -PassThru
     if ($process.ExitCode -ne 0) { throw "Rime installation failed (exit $($process.ExitCode)). Run the same command again to retry; your settings are kept." }
   } else {

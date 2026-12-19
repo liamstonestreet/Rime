@@ -192,6 +192,7 @@ class RimeSpotlight : Window {
                 case "recycle":Process.Start(new ProcessStartInfo("explorer.exe","shell:RecycleBinFolder"){UseShellExecute=true});Conceal();return;
                 case "lock":Conceal();SpotlightWindows.Lock();return;
                 case "refresh":await RefreshSearch();return;
+                case "reload":try{RimeReload.Start();Conceal();}catch(Exception error){status.Text=error.Message;}return;
                 case "openall":case "closeall":status.Text=item.Kind=="closeall"?"Force-closing workspace apps...":"Opening configured apps...";status.Text=await WorkspaceBatch.Run(item.Kind=="closeall");return;
             }
         }catch(Exception e){status.Text=e is FileNotFoundException?"This file or folder moved. Try /refresh.":"Could not complete this action. "+e.Message;}

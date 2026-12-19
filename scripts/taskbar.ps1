@@ -1,7 +1,8 @@
 # Dot-sourced by install.ps1 -ConfigureTaskbar. Sets up the Windows taskbar to sit out of Rime's way:
 #   - on the bottom edge          (StuckRects3 byte 12 = 3)
 #   - hidden until you point at it (auto-hide: StuckRects3 byte 8 bit 0, applied live through the shell)
-#   - without its slide animation  ("Animations in the taskbar" in Performance Options: TaskbarAnimations = 0)
+#   - without its slide animation  ("Animations in the taskbar" in Performance Options: TaskbarAnimations = 0,
+#                                   and "Fade or slide menus into view", which Windows 11 also uses for it)
 # The previous values are saved to a JSON backup, which Restore-RimeTaskbar puts back.
 if (-not ('RimeTaskbar' -as [type])) {
   Add-Type -TypeDefinition @'
@@ -19,6 +20,21 @@ public static class RimeTaskbar {
     var data = new AppBarData { size = (uint)Marshal.SizeOf(typeof(AppBarData)), window = tray, param = (IntPtr)(on ? 1 : 0) };
     SHAppBarMessage(0x0A, ref data);
     return true;
+  }
+  [DllImport("user32.dll", SetLastError = true)] static extern bool SystemParametersInfo(uint action, uint param, ref bool value, uint flags);
+  [DllImport("user32.dll", SetLastError = true)] static extern bool SystemParametersInfo(uint action, uint param, IntPtr value, uint flags);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeout(IntPtr window, uint message, UIntPtr wParam, string lParam, uint flags, uint timeout, out UIntPtr result);
+  // "Fade or slide menus into view" (SPI_GETMENUANIMATION / SPI_SETMENUANIMATION). Setting it through
+  // Windows saves it and tells running apps, like the Performance Options dialog does.
+  public static bool MenuAnimation {
+    get { bool on = false; SystemParametersInfo(0x1002, 0, ref on, 0); return on; }
+    set { SystemParametersInfo(0x1003, 0, value ? (IntPtr)1 : IntPtr.Zero, 0x03); }
+  }
+  // Tells Explorer and other apps that taskbar and visual effect settings changed.
+  public static void Broadcast() {
+    UIntPtr result;
+    SendMessageTimeout((IntPtr)0xFFFF, 0x001A, UIntPtr.Zero, "TraySettings", 0x0002, 3000, out result);
+    SendMessageTimeout((IntPtr)0xFFFF, 0x001A, UIntPtr.Zero, "WindowMetrics", 0x0002, 3000, out result);
   }
 }
 '@
@@ -44,6 +60,7 @@ function Set-RimeTaskbar([string]$BackupPath) {
   [IO.File]::WriteAllText($BackupPath, (ConvertTo-Json ([pscustomobject]@{
     stuckRects3 = $(if ($settings) { [Convert]::ToBase64String([byte[]]$settings) } else { $null })
     taskbarAnimations = $animations
+    menuAnimation = [RimeTaskbar]::MenuAnimation
   })), (New-Object Text.UTF8Encoding $false))
 
   # Auto-hide first, through the shell: it takes effect right away, and Explorer saves its own state
@@ -65,8 +82,15 @@ function Set-RimeTaskbar([string]$BackupPath) {
     Set-ItemProperty $script:RimeExplorerAdvanced -Name TaskbarAnimations -Value 0 -Type DWord
     [void]$changes.Add('animations off'); $restart = $true
   }
+  if ([RimeTaskbar]::MenuAnimation) { [RimeTaskbar]::MenuAnimation = $false; [void]$changes.Add('menu fade off') }
+  [RimeTaskbar]::Broadcast()
   # Position and animations need Explorer to reload.
   if ($restart) { Restart-RimeExplorer }
+  # Explorer can write its previous animation value back as it closes; make sure ours stuck.
+  if ((Get-ItemProperty $script:RimeExplorerAdvanced -Name TaskbarAnimations -ErrorAction SilentlyContinue).TaskbarAnimations -ne 0) {
+    Set-ItemProperty $script:RimeExplorerAdvanced -Name TaskbarAnimations -Value 0 -Type DWord
+    [RimeTaskbar]::Broadcast()
+  }
   return @($changes)
 }
 
@@ -75,5 +99,6 @@ function Restore-RimeTaskbar([string]$BackupPath) {
   if ($saved.stuckRects3) { Set-ItemProperty $script:RimeStuckRects -Name Settings -Value ([Convert]::FromBase64String($saved.stuckRects3)) -Type Binary }
   if ($null -eq $saved.taskbarAnimations) { Remove-ItemProperty $script:RimeExplorerAdvanced -Name TaskbarAnimations -ErrorAction SilentlyContinue }
   else { Set-ItemProperty $script:RimeExplorerAdvanced -Name TaskbarAnimations -Value ([int]$saved.taskbarAnimations) -Type DWord }
+  if ($null -ne $saved.menuAnimation) { [RimeTaskbar]::MenuAnimation = [bool]$saved.menuAnimation }
   Restart-RimeExplorer
 }

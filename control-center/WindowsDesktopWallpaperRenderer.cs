@@ -57,7 +57,22 @@ sealed class WindowsDesktopWallpaperRenderer:IWallpaperPlatform {
 // Coalesced, short-lived integration work after the native wallpaper transition.
 static class DiscordMaterialSync {
  static readonly object gate=new object();static bool running,pending,stopped;static string lastKey;
- public static string Status {get {if(!BarAppearance.Settings.discordColorSync)return "Discord theme sync is off. No Discord theme is required to use Rime.";return File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),@"Equicord\themes\MaterialDiscord.theme.css"))?"Material theme found. Colors, corners and the selected background sync after Apply or wallpaper changes. Choose Material to restore the normal background.":"Material theme not found. Sync will safely skip it; your Discord client is unchanged.";}}
+ public static string Status {get {if(!BarAppearance.Settings.discordColorSync)return "Discord theme sync is off. No Discord theme is required to use Rime.";return FindTheme()!=null?"Material theme found. Colors, corners and the selected background sync after Apply or wallpaper changes. Choose Material to restore the normal background.":"Material theme not found in the Equicord, Vencord, Vesktop or Equibop themes folders. Sync will safely skip it; your Discord client is unchanged.";}}
+ // Finds the installed Material Discord theme whatever the file is called (the official download is
+ // Material-Discord.theme.css). Picks the most recently changed copy across the client mods' themes folders.
+ internal static string FindTheme(){
+  string roaming=Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);string best=null;DateTime newest=DateTime.MinValue;
+  foreach(var client in new[]{"Equicord","Vencord","Vesktop","equibop"}){
+   string folder=Path.Combine(roaming,client,"themes");if(!Directory.Exists(folder))continue;
+   string[] files;try{files=Directory.GetFiles(folder,"*.css");}catch{continue;}
+   foreach(var file in files){try{
+    string name=Path.GetFileName(file).ToLowerInvariant();bool match=name.Replace("-","").Replace("_","").Replace(" ","").StartsWith("materialdiscord");
+    if(!match){using(var reader=new StreamReader(file)){var head=new char[600];int count=reader.Read(head,0,head.Length);match=System.Text.RegularExpressions.Regex.IsMatch(new string(head,0,count),@"@name\s+Material[\s-]*Discord",System.Text.RegularExpressions.RegexOptions.IgnoreCase);}}
+    if(!match)continue;var changed=File.GetLastWriteTimeUtc(file);if(best==null||changed>newest){best=file;newest=changed;}
+   }catch{}}
+  }
+  return best;
+ }
  internal static string SyncKey(System.Collections.Generic.Dictionary<string,string> palette,AppearanceSettings settings){return new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(palette)+settings.discordAccent+settings.discordCustomColor+"|radius="+settings.radius+"|material="+settings.discordMaterial+"|tint="+settings.discordGlassTint+"|blur="+settings.discordGlassBlur+"|grain="+settings.discordGlassGrain+"|wallpaper="+WallpaperKey();}
  static string WallpaperKey(){var path=BarAppearance.Wallpaper??WallpaperSource.Current();try{return path+"|"+(path==null?0:File.GetLastWriteTimeUtc(path).Ticks);}catch{return path??"";}}
  public static void Queue(bool force=false){var settings=BarAppearance.Settings;if(!settings.discordColorSync||PaletteOptions.Previewing)return;var palette=BarAppearance.Palette;string key=SyncKey(palette,settings);lock(gate){if(stopped||(!force&&key==lastKey))return;lastKey=key;pending=true;if(running)return;running=true;}Task.Run((Action)Run);}
@@ -65,15 +80,15 @@ static class DiscordMaterialSync {
  static void Run(){while(true){lock(gate){if(stopped||!pending){running=false;return;}pending=false;}
   try{
    string script=Path.Combine(AppCatalog.Folder,@"integrations\discord\sync-material.ps1");
-   string theme=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),@"Equicord\themes\MaterialDiscord.theme.css");
-   if(!File.Exists(script)||!File.Exists(theme))continue;
+   string theme=FindTheme();
+   if(!File.Exists(script)||theme==null||!File.Exists(theme))continue;
    var settings=BarAppearance.Settings;if(!settings.discordColorSync)continue;
    string palette=Path.Combine(AppCatalog.Folder,"wallpaper-theme.json");
    string material=DiscordGlassMaterial.Prepare(settings,BarAppearance.Wallpaper??WallpaperSource.Current(),BarAppearance.Palette);
    string rounding=" -Roundedness "+settings.radius.ToString(System.Globalization.CultureInfo.InvariantCulture)+" -GlassFile \""+material+"\" -AppearanceFile \""+Path.Combine(AppCatalog.Folder,"bar-appearance.json")+"\"";
    string accent=settings.discordAccent=="secondary"?"--nord-7":"--nord-8";string extra=settings.discordAccent=="custom"&&PaletteOptions.Valid(settings.discordCustomColor)?" -AccentHex \""+settings.discordCustomColor+"\"":" -AccentKey \""+accent+"\"";
    if(BarAppearance.Palette==null&&settings.discordAccent!="custom")extra=" -SkipAccent";
-   var info=new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),@"WindowsPowerShell\v1.0\powershell.exe"),"-NoProfile -ExecutionPolicy Bypass -File \""+script+"\" -Once -PaletteFile \""+palette+"\""+extra+rounding){UseShellExecute=false,CreateNoWindow=true,WindowStyle=System.Diagnostics.ProcessWindowStyle.Hidden};
+   var info=new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),@"WindowsPowerShell\v1.0\powershell.exe"),"-NoProfile -ExecutionPolicy Bypass -File \""+script+"\" -Once -ThemeFile \""+theme+"\" -PaletteFile \""+palette+"\""+extra+rounding){UseShellExecute=false,CreateNoWindow=true,WindowStyle=System.Diagnostics.ProcessWindowStyle.Hidden};
    System.Diagnostics.Process process;
    lock(gate){if(stopped){running=false;return;}process=System.Diagnostics.Process.Start(info);}
    using(process){if(!process.WaitForExit(15000)){process.Kill();WallpaperSwitcher.Log("Discord Material sync timed out");}else if(process.ExitCode!=0)WallpaperSwitcher.Log("Discord Material sync failed: "+process.ExitCode);}

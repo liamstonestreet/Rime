@@ -28,12 +28,25 @@ static class QuickActionChecks {
    QuickActions.PaintVoiceRow(button,microphone,false);Check(label.Text==(microphone?"Mute microphone":"Deafen audio")&&System.Windows.Media.PathGeometry.CreateFromGeometry(path.Data).Figures.Count==normal,"Restoring voice state must remove the slash and restore the action label");
   }
   Task.Run(async()=>{
-   var query=DiscordVoice.Query;var started=new ManualResetEventSlim();var release=new ManualResetEventSlim();Task<DiscordVoiceState> first=null;
+   var query=DiscordVoice.Query;var running=DiscordVoice.Running;var modifiers=DiscordVoice.ModifiersDown;var press=DiscordVoice.Press;var read=DiscordVoice.ReadMuted;var confirmed=DiscordVoice.Confirmed;var find=DiscordVoice.Find;var click=DiscordVoice.Click;
+   var started=new ManualResetEventSlim();var release=new ManualResetEventSlim();Task<DiscordVoiceState> first=null;
    try{
     DiscordVoice.Query=action=>{started.Set();release.Wait();return new DiscordVoiceState{available=true,muted=true,deafened=false};};
-    first=DiscordVoice.Run("mute");Check(started.Wait(1000),"Discord worker did not start");var busy=await DiscordVoice.Run("deafen");Check(!busy.available&&!String.IsNullOrEmpty(busy.error),"Repeated Discord actions must not accumulate UIA workers");release.Set();Check((await first).muted==true,"Discord result state lost");
-    DiscordVoice.Query=action=>{throw new InvalidOperationException();};var failure=await DiscordVoice.Run("mute");Check(!failure.available&&!String.IsNullOrEmpty(failure.error),"Inaccessible Discord must produce an honest error");
-   }finally{release.Set();if(first!=null)first.GetAwaiter().GetResult();DiscordVoice.Query=query;started.Dispose();release.Dispose();}
+    first=DiscordVoice.Run("status");Check(started.Wait(1000),"Discord worker did not start");var busy=await DiscordVoice.Run("deafen");Check(!busy.available&&!String.IsNullOrEmpty(busy.error),"Repeated Discord reads must not accumulate UIA workers");
+    // Mute presses Discord's button at once and predicts the result, even while a slow read is running.
+    int presses=0,clicks=0;bool muted=false;DiscordVoice.Running=()=>true;DiscordVoice.ModifiersDown=()=>false;DiscordVoice.Find=()=>{};DiscordVoice.Click=()=>{clicks++;muted=!muted;return true;};DiscordVoice.Press=()=>presses++;DiscordVoice.ReadMuted=()=>muted;
+    var confirm=new TaskCompletionSource<DiscordVoiceState>();DiscordVoice.Confirmed=state=>confirm.TrySetResult(state);
+    var watch=System.Diagnostics.Stopwatch.StartNew();var toggled=await DiscordVoice.Run("mute");
+    Check(watch.ElapsedMilliseconds<250&&clicks==1&&presses==0&&toggled.available&&toggled.muted==true&&toggled.error==null,"Mute must send the shortcut at once and predict the new state, even while a read is running");
+    Check(await Task.WhenAny(confirm.Task,Task.Delay(2000))==confirm.Task&&confirm.Task.Result.muted==true&&confirm.Task.Result.error==null,"Mute must be confirmed from Discord's button");
+    release.Set();Check((await first).muted==true,"Discord result state lost");
+    // Hidden Discord: the button is unreachable, so the shortcut is sent. One Discord ignores (no Toggle Mute keybind) is reported, not assumed.
+    var ignored=new TaskCompletionSource<DiscordVoiceState>();DiscordVoice.Confirmed=state=>ignored.TrySetResult(state);DiscordVoice.Click=()=>false;
+    var unconfirmed=await DiscordVoice.Run("mute");Check(unconfirmed.muted==false&&presses==1,"Hidden Discord must fall back to the shortcut and predict unmuted");
+    Check(await Task.WhenAny(ignored.Task,Task.Delay(3000))==ignored.Task&&!String.IsNullOrEmpty(ignored.Task.Result.error)&&ignored.Task.Result.muted==true,"An ignored mute shortcut must produce an honest error and the real state");
+    DiscordVoice.Running=()=>false;var closed=await DiscordVoice.Run("mute");Check(!closed.available&&presses==1&&clicks==1,"Mute must not press keys or buttons when Discord is closed");
+    DiscordVoice.Query=action=>{throw new InvalidOperationException();};var failure=await DiscordVoice.Run("status");Check(!failure.available&&!String.IsNullOrEmpty(failure.error),"Inaccessible Discord must produce an honest error");
+   }finally{release.Set();if(first!=null)first.GetAwaiter().GetResult();DiscordVoice.Query=query;DiscordVoice.Running=running;DiscordVoice.ModifiersDown=modifiers;DiscordVoice.Press=press;DiscordVoice.ReadMuted=read;DiscordVoice.Confirmed=confirmed;DiscordVoice.Find=find;DiscordVoice.Click=click;started.Dispose();release.Dispose();}
   }).GetAwaiter().GetResult();
   Console.WriteLine("PASS: daily reflection naming, midnight, concurrent reopen without overwrite, encoded Obsidian URI, default-browser GitHub routing and bounded/error-safe Discord actions. No real notes/apps/voice settings changed.");
  }

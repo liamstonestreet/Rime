@@ -40,7 +40,8 @@ static class WorkspaceConfig {
     // Lock-in marks the rule lines it rewrote; regenerating them now would break its restore.
     if(original.Contains("# rime-focus-owned-"))throw new LockInActive();
     bool wantRules=action=="sync"?enabled:action=="on";
-    string next=Generate(original,Load(),wantRules);
+    var definitions=Load();
+    string next=Generate(original,definitions,wantRules);
     if(next!=original&&!WorkspaceSync.Stopping){
      File.WriteAllText(ConfigPath+".before-app-rules.bak",original);
      var utf8=new UTF8Encoding(false);
@@ -48,6 +49,8 @@ static class WorkspaceConfig {
      try{GlazeCommand.ReloadConfig();}
      catch{File.WriteAllText(ConfigPath,original,utf8);try{GlazeCommand.Command("wm-reload-config");}catch{}throw new Exception("GlazeWM rejected the generated config; the previous one was restored.");}
     }
+    // A reload leaves open workspaces where they are; put any on the wrong monitor where they belong.
+    if(!WorkspaceSync.Stopping){try{GlazeCommand.PlaceBoundWorkspaces(definitions);}catch{}}
     return wantRules;
    }finally{if(held)mutex.ReleaseMutex();}
   }

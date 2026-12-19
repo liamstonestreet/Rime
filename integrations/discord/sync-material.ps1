@@ -18,6 +18,21 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
+# The official download is Material-Discord.theme.css; accept any name in any client mod's themes folder.
+if (-not $PSBoundParameters.ContainsKey('ThemeFile') -and -not (Test-Path -LiteralPath $ThemeFile)) {
+    $found = foreach ($client in 'Equicord','Vencord','Vesktop','equibop') {
+        $folder = Join-Path $env:APPDATA "$client\themes"
+        if (Test-Path -LiteralPath $folder) {
+            Get-ChildItem -LiteralPath $folder -Filter *.css -File -ErrorAction SilentlyContinue | Where-Object {
+                ($_.Name -replace '[-_ ]','') -like 'materialdiscord*' -or
+                ((Get-Content -LiteralPath $_.FullName -TotalCount 15 -ErrorAction SilentlyContinue) -join "`n") -match '@name\s+Material[\s-]*Discord'
+            }
+        }
+    }
+    $pick = $found | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+    if ($pick) { $ThemeFile = $pick.FullName }
+}
+
 New-Item -ItemType Directory -Force (Split-Path $LogFile) | Out-Null
 
 function Log($msg) {

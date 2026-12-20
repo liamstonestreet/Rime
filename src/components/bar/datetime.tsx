@@ -26,7 +26,10 @@ function Datetime(props: { noIcon?: boolean }) {
     const r=button.getBoundingClientRect(), d=window.devicePixelRatio;
     const a=toScreen(r.left,r.top), b=toScreen(r.right,Math.floor(window.innerHeight*window.devicePixelRatio)/window.devicePixelRatio);
     anchor=barKey();
-    void glazewm()?.runCommand(`shell-exec ${packCommand('RimeControlCenter.exe')} --register ${anchor} ${Math.round((a.x+b.x)/2)} ${b.y} ${d} ${a.x} ${a.y} ${b.x} ${b.y}`);
+    const rect=`${anchor} ${Math.round((a.x+b.x)/2)} ${b.y} ${d} ${a.x} ${a.y} ${b.x} ${b.y}`;
+    // Over the open bridge this costs a message; launching the helper (which also starts Control Center
+    // when it isn't running) is only the fallback.
+    if(!sendCenter('center-register:'+rect))void glazewm()?.runCommand(`shell-exec ${packCommand('RimeControlCenter.exe')} --register ${rect}`);
   }
 
   async function hoverCenter(){

@@ -119,7 +119,7 @@ Hold **Left Alt** for the workspace indicator. Choose **Classic**, **Gallery**, 
 
 Hold **Right Ctrl** for wallpapers. Choose **Classic**, **Showcase**, or **Filmstrip**; browse categories with Up/Down and images with Left/Right or `[` / `]`. Release to apply, or Escape to cancel.
 
-The bundled **44 wallpapers** are organized into **Elden Ring, Ghibli, Nature, and Space**. **All** combines every category. Add JPG/JPEG, PNG, or BMP images to your library; top-level subfolders become categories. Configure → Wallpaper library provides **Choose folder**, **Open folder**, and **Use presets**. Existing users keep their selected folder on updates.
+The bundled **44 wallpapers** are organized into **Elden Ring, Ghibli, Nature, and Space**. **All** combines every category. Add JPG/JPEG, PNG, or BMP images to your library; top-level subfolders become categories. Configure → Wallpaper library provides **Choose folder**, **Open folder**, **Use presets**, and **Copy presets to configured folder**, which copies the bundled categories into your folder without overwriting anything (it asks for a folder first if your library is still the presets). Existing users keep their selected folder on updates.
 
 Wallpaper changes coordinate the desktop fade and theme colors. Optional lock-screen sync creates a blurred copy with configurable blur. [Wallpaper categories](docs/wallpaper-categories.md) · [Lock-screen sync](docs/lock-screen-sync.md).
 
@@ -140,6 +140,7 @@ Focus sessions support custom work/break timers and an optional goal. Distractio
 | Show workspace indicator | Hold Left Alt |
 | Switch workspace | Alt+number, using your GlazeWM bindings |
 | Previous/next workspace | Alt+[ / Alt+] |
+| Open File Explorer | Alt+Shift+Enter, unless that key was already bound |
 | Show wallpaper indicator | Hold Right Ctrl |
 | Browse wallpaper categories | Up / Down while the picker is open |
 | Browse wallpaper images | Left / Right or [ / ] while the picker is open |

@@ -28,6 +28,20 @@ static class WallpaperCategoryChecks {
     Set(picker,"holding",true);Set(picker,"open",true);picker.ChangeCategory(1);picker.Cancel();picker.Release();Check(applied==1,"Category navigation followed by Escape must not apply wallpaper");picker.Close();
    }
    var empty=WallpaperLibrary.Scan(Path.Combine(root,"missing"));Check(empty.Count==1&&empty[0].Images.Count==0,"Missing folders need a safe empty All category");
+   // Copy presets: keeps categories, copies images only, never overwrites, refuses the presets folder itself.
+   var presetSource=Path.Combine(root,"copy-presets");var library=Path.Combine(root,"copy-library");
+   Directory.CreateDirectory(Path.Combine(presetSource,"Nature"));Directory.CreateDirectory(Path.Combine(library,"Nature"));
+   File.WriteAllText(Path.Combine(presetSource,"Nature","1.jpg"),"preset");File.WriteAllText(Path.Combine(presetSource,"top.png"),"preset");File.WriteAllText(Path.Combine(presetSource,"notes.txt"),"x");
+   File.WriteAllText(Path.Combine(library,"Nature","1.jpg"),"mine");
+   var copiedPresets=WallpaperPresets.Copy(presetSource,library);
+   Check(copiedPresets[0]==1&&copiedPresets[1]==1,"Copy must add new presets and skip existing names");
+   Check(File.ReadAllText(Path.Combine(library,"Nature","1.jpg"))=="mine","Copy must never overwrite the user's image");
+   Check(File.Exists(Path.Combine(library,"top.png"))&&!File.Exists(Path.Combine(library,"notes.txt")),"Copy must keep layout and skip non-images");
+   Check(WallpaperPresets.Copy(presetSource,library)[0]==0,"A second copy must add nothing");
+   bool refusedSame=false,refusedInside=false;try{WallpaperPresets.Copy(presetSource,presetSource);}catch(InvalidOperationException){refusedSame=true;}try{WallpaperPresets.Copy(presetSource,Path.Combine(presetSource,"Nature"));}catch(InvalidOperationException){refusedInside=true;}
+   Check(refusedSame&&refusedInside,"Copy must refuse the presets folder and folders inside it");
+   Check(WallpaperPresets.IsPresets(WallpaperPresets.Folder+"\\")&&!WallpaperPresets.IsPresets(library),"Presets detection must ignore trailing slashes");
+   Console.WriteLine("PASS: copy presets keeps categories, skips existing images and non-images, refuses the presets folder.");
    Console.WriteLine("PASS: wallpaper category discovery, All/root/nested images, numeric sorting, all three styles, remembered positions, release/cancel and persistent state. Selected-image clipboard routing/error recovery verified with a fake writer; no real clipboard or wallpaper changed.");
   }finally{BarAppearance.Update(s=>s.wallpaperIndicatorStyle=previousStyle);var safe=Path.GetFullPath(root);if(safe.StartsWith(Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory)+"wallpaper-categories-check-",StringComparison.OrdinalIgnoreCase))Directory.Delete(safe,true);}
  }

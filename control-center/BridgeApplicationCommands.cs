@@ -20,6 +20,7 @@ static class BridgeApplicationCommands {
   case BridgeCommandKind.QuickAction:return QuickActions.Receive(value);case BridgeCommandKind.DiscordMenu:return QuickActions.Open(value);
   case BridgeCommandKind.CenterPin:var pin=MediaBridge.Pin;if(pin!=null)Post(()=>pin(value));return "{}";
   case BridgeCommandKind.CenterHover:var hover=MediaBridge.Hover;if(hover!=null)Post(()=>hover(value));return "{\"ok\":true}";
+  case BridgeCommandKind.CenterRegister:return ControlCenterRequests.RegisterAnchor(value)?"{\"ok\":true}":"{\"ok\":false}";
   case BridgeCommandKind.FocusOpen:var focus=MediaBridge.OpenFocus;if(focus!=null)Post(()=>focus(value));return "{}";
   case BridgeCommandKind.TrayOpen:return TrayPopup.Open(value);case BridgeCommandKind.TrayWait:return TrayPopup.Wait(value);case BridgeCommandKind.TrayClose:return TrayPopup.Close(value);
   case BridgeCommandKind.TaskOrder:return TaskPins.Order(value);case BridgeCommandKind.TaskContext:return TaskPins.Receive(value);

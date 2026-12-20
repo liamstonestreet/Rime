@@ -457,6 +457,13 @@ if ($SkipGlazeConfig) { Step 'Skipping GlazeWM config (-SkipGlazeConfig)' } else
     $config = $config.Insert($keys.Index + $keys.Length, $cycling)
     if ($config -ne $beforeCycling) { $added += 'Alt+[ / Alt+] workspace cycling' }
   }
+  # Alt+Shift+Enter opens File Explorer, beside GlazeWM's Alt+Enter terminal. Added once; never
+  # replaces a binding the user already has on that key.
+  $keys = [regex]::Match($config, '(?m)^keybindings:[ \t]*\r?\n')
+  if ($keys.Success -and $config -notmatch "(?mi)^[ \t]+bindings:.*['""]alt\+shift\+enter['""]") {
+    $nl = if ($config.Contains("`r`n")) { "`r`n" } else { "`n" }
+    $config = $config.Insert($keys.Index + $keys.Length, "  # rime File Explorer (install.ps1)$nl  - commands: ['shell-exec explorer']$nl    bindings: ['alt+shift+enter']$nl"); $added += 'Alt+Shift+Enter File Explorer'
+  }
   # GlazeWM's default 60px top gap leaves room for a bar that does not reserve screen space. Rime's
   # bar reserves its own height, so that default doubles the space below the bar. Match the side
   # gap instead. Only the untouched default is changed; "Gap below the bar" in Control Center edits it.

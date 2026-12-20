@@ -183,12 +183,33 @@ static class RiceLayout {
  static FrameworkElement WallpaperFolderControl(bool heading=true){
   var panel=new StackPanel{Margin=new Thickness(0,12,0,12)};if(heading)panel.Children.Add(new TextBlock{Text="Wallpaper library",FontSize=15});
   var path=new TextBlock{Text=WallpaperSettings.Load().ImageFolder(),FontSize=11,Foreground=B("Muted"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,8)};panel.Children.Add(path);
-  var row=new StackPanel{Orientation=Orientation.Horizontal};panel.Children.Add(row);
-  var choose=Button("Choose folder","WallpaperChooseFolder");var open=Button("Open folder","WallpaperOpenFolder");var presets=Button("Use presets","WallpaperUsePresets");row.Children.Add(choose);row.Children.Add(open);row.Children.Add(presets);
+  var row=new WrapPanel();panel.Children.Add(row);
+  var choose=Button("Choose folder","WallpaperChooseFolder");var open=Button("Open folder","WallpaperOpenFolder");var presets=Button("Use presets","WallpaperUsePresets");var copy=Button("Copy presets to configured folder","WallpaperCopyPresets");
+  foreach(var button in new[]{choose,open,presets,copy}){button.Margin=new Thickness(0,0,5,5);row.Children.Add(button);}
+  var status=new TextBlock{FontSize=11,Foreground=B("Muted"),TextWrapping=TextWrapping.Wrap,Visibility=Visibility.Collapsed};panel.Children.Add(status);
+  Action<string> report=text=>{status.Text=text;status.Visibility=Visibility.Visible;};
   Action<string> select=folder=>{try{WallpaperSettings.SetFolder(folder);path.Text=WallpaperSettings.Load().ImageFolder();}catch(Exception error){path.Text=error.Message;}};
   choose.Click+=delegate{using(var dialog=new System.Windows.Forms.FolderBrowserDialog{Description="Choose your wallpaper library. Subfolders become categories.",SelectedPath=WallpaperSettings.Load().ImageFolder()})if(dialog.ShowDialog()==System.Windows.Forms.DialogResult.OK)select(dialog.SelectedPath);};
   open.Click+=delegate{try{var folder=WallpaperSettings.Load().ImageFolder();Directory.CreateDirectory(folder);System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder){UseShellExecute=true});}catch(Exception error){path.Text=error.Message;}};
-  presets.Click+=delegate{select(Path.Combine(AppCatalog.Folder,"presets","wallpapers"));};
+  presets.Click+=delegate{select(WallpaperPresets.Folder);};
+  copy.Click+=async delegate{
+   var target=WallpaperSettings.Load().ImageFolder();bool chosen=false;
+   if(WallpaperPresets.IsPresets(target)){
+    // No folder of their own yet: ask for one, copy into it, then make it the library.
+    var pictures=Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);var suggested=Path.Combine(pictures,"Wallpapers");
+    using(var dialog=new System.Windows.Forms.FolderBrowserDialog{Description="Your library is still the bundled presets. Choose a folder to copy them into; it becomes your wallpaper library.",SelectedPath=Directory.Exists(suggested)?suggested:pictures,ShowNewFolderButton=true}){
+     if(dialog.ShowDialog()!=System.Windows.Forms.DialogResult.OK){report("Copy cancelled. Nothing changed.");return;}
+     target=dialog.SelectedPath;chosen=true;
+    }
+   }
+   copy.IsEnabled=false;report("Copying presets...");
+   try{
+    var result=await System.Threading.Tasks.Task.Run(()=>WallpaperPresets.Copy(WallpaperPresets.Folder,target));
+    if(chosen)select(target);
+    int copied=result[0],kept=result[1];
+    report(copied==0&&kept>0?"All "+kept+" presets were already in your library.":"Copied "+copied+" preset wallpaper"+(copied==1?"":"s")+(kept>0?"; kept "+kept+" that were already there.":".")+(chosen?" This folder is now your library.":""));
+   }catch(Exception error){report(error.Message);}finally{copy.IsEnabled=true;}
+  };
   panel.Children.Add(Hint("Add JPG, PNG or BMP images here. Subfolders become categories; All includes every category. Folder changes apply the next time you open the wallpaper indicator."));return panel;
  }
  /// <summary>Visual customization lives on its own tab.</summary>

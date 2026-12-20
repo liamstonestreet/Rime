@@ -9,8 +9,10 @@ static class GameWindows {
  sealed class Entry {public uint Parent;public string Name;}
  static string Name(string name){return System.IO.Path.GetFileNameWithoutExtension(name??"").ToLowerInvariant();}
  static readonly string[] Launchers={"steam","steamwebhelper","prismlauncher","prism launcher","battle.net","battle.net launcher","epicgameslauncher","eadesktop","ealauncher","ubisoftconnect","upc","crashpad_handler","crashreporter","gameoverlayui","steamerrorreporter","chrome","msedge","firefox","explorer","cmd","powershell","pwsh"};
+ // Popular games by process name. GlazeWM has no rule for these: Rime floats them only when GlazeWM tiles them.
+ internal static readonly HashSet<string> Known=new HashSet<string>{"overwatch","valorant","valorant-win64-shipping","cs2","r5apex","r5apex_dx12","rainbowsix","rainbowsix_vulkan","marvel-win64-shipping","cod","modernwarfare","bf6","bf2042","haloinfinite","deltaforceclient-win64-shipping","tf_win64","destiny2","escapefromtarkov","fortniteclient-win64-shipping","tslgame","league of legends","dota2","rocketleague","robloxplayerbeta","wow","wowclassic","diablo iv","hearthstone","pathofexile_x64","pathofexile_x64steam","pathofexilesteam","warframe.x64","genshinimpact","starrail","zenlesszonezero","osu!","fc25","fc26","gta5","gta5_enhanced","eldenring","bg3","bg3_dx11","cyberpunk2077","helldivers2","rustclient","palworld-win64-shipping","monsterhunterwilds","streetfighter6","sotgame","deadbydaylight-win64-shipping","terraria","stardew valley","hades2","among us","lethal company"};
  internal static bool Matches(string name,string path,IEnumerable<string> parents){name=Name(name);if(Launchers.Contains(name)||name.StartsWith("rime")||name=="zebar")return false;
-  if(name=="overwatch"||name=="valorant"||name=="valorant-win64-shipping")return true;
+  if(Known.Contains(name))return true;
   if((path??"").Replace('/','\\').IndexOf(@"\steamapps\common\",StringComparison.OrdinalIgnoreCase)>=0)return true;
   var ancestors=parents.Select(Name).ToArray();return ancestors.Contains("steam")||((name=="java"||name=="javaw")&&(ancestors.Contains("prismlauncher")||ancestors.Contains("prism launcher")));
  }

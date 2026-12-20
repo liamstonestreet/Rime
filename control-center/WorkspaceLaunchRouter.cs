@@ -13,7 +13,9 @@ using System.Web.Script.Serialization;
 // targeted moves followed by focus. No idle polling or config reloads.
 sealed class WorkspaceLaunchRouter:IDisposable {
  readonly WorkspaceLaunchPolicy policy=new WorkspaceLaunchPolicy(now=>SessionStartup.FollowNow);readonly CancellationTokenSource stop=new CancellationTokenSource();Task worker;bool disposed;
- public void Start(){if(!disposed&&worker==null)worker=Task.Run((Func<Task>)Run);}
+ public void Start(){if(!disposed&&worker==null){worker=Task.Run((Func<Task>)Run);
+  // Restores the complete-exclusion rule if GlazeWM's config was replaced or the list reset.
+  Task.Run(()=>{try{GlazeExclusions.Sync();}catch(Exception ex){WallpaperSwitcher.Log("glaze exclusions: "+ex.Message);}});}}
  public void Dispose(){if(disposed)return;disposed=true;stop.Cancel();if(worker!=null)worker.ContinueWith(task=>stop.Dispose());else stop.Dispose();}
  async Task Run(){while(!stop.IsCancellationRequested){try{
   using(var events=new ClientWebSocket())using(var query=new ClientWebSocket()){
@@ -30,7 +32,9 @@ sealed class WorkspaceLaunchRouter:IDisposable {
   var response=await Request(socket,"query windows").ConfigureAwait(false);var data=(Dictionary<string,object>)response["data"];
   var windows=new List<WorkspaceLaunchWindow>();foreach(Dictionary<string,object> item in (IEnumerable)data["windows"]){
    long handle=Convert.ToInt64(item["handle"]);bool game=GameWindows.IsGame(new IntPtr(handle));
-   if(game){object raw;var state=item.TryGetValue("state",out raw)?raw as Dictionary<string,object>:null;Guid gameId;
+   // Games and tiling-excluded apps keep their workspace but are floated only once GlazeWM tiles them;
+   // a full-screen window keeps GlazeWM's fullscreen state, so it is never shrunk to fit the gaps.
+   if(game||GlazeExclusions.ExcludesTiling(Convert.ToString(item["processName"]))){object raw;var state=item.TryGetValue("state",out raw)?raw as Dictionary<string,object>:null;Guid gameId;
     if(state!=null&&GameWorkspacePolicy.ShouldFloat(Convert.ToString(state["type"]))&&Guid.TryParse(Convert.ToString(item["id"]),out gameId))await Request(socket,"command --id "+gameId+" "+GameWorkspacePolicy.FloatingCommand).ConfigureAwait(false);
    }
    windows.Add(new WorkspaceLaunchWindow{Id=Convert.ToString(item["id"]),Handle=handle,Process=Convert.ToString(item["processName"]),Title=Convert.ToString(item["title"]),AppId=AppShortcuts.WindowIdentity(new IntPtr(handle)),StartedUtc=Started(new IntPtr(handle)),IsGame=game});

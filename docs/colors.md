@@ -30,4 +30,4 @@ The native suite covers draft deep copies, override isolation, family derivation
 
 The color wheel beside HEX/RGB edits hue and saturation for the selected role. Click or drag, or focus it and use Left/Right for hue and Up/Down for saturation. The Lightness slider controls brightness independently. The marker follows changes from HEX, RGB, sliders, and role selection. Edits use the existing preview / Apply / Cancel flow.
 
-App tint exclusions live in **Configure → App integration exclusions**. They only exclude named executables from the optional Windhawk wallpaper-tint effect; they do not alter tiling or workspace placement. Spotlight's /openall app list lives in **Configure > Spotlight > Launch group (/openall)**.
+App tint exclusions live in **Configure → Exclusions → App integration exclusions**. They only exclude named executables from the optional Windhawk wallpaper-tint effect; they do not alter tiling or workspace placement. Spotlight's /openall app list lives in **Configure > Spotlight > Launch group (/openall)**.

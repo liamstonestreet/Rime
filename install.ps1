@@ -289,6 +289,7 @@ $settings = @{
   'launch-apps.json' = 'spotlight\launch-apps.json'; 'focus-mode.json' = 'control-center\focus-mode.json'
   'wallpapers.json' = 'wallpapers.json'
   'indicator-keys.json' = 'indicator-keys.json'
+  'glaze-exclusions.json' = 'control-center\glaze-exclusions.json'
   'spotlight-settings.json' = 'spotlight\default-settings.json'
 }
 $existingSettings = @($settings.Keys | Where-Object { Test-Path (Join-Path $PackDir $_) })

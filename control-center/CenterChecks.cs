@@ -34,7 +34,7 @@ class CenterChecks {
   focusState.endsUtc=DateTime.UtcNow.AddSeconds(-1).ToString("o");if(focusState.Active)throw new Exception("Focus expiration failed");
   Console.WriteLine("PASS: focus config patch, exact workspace matching, restoration preserves edits, timer expiry.");
   var app=new Application();var monitorSource=new PanelPlacementChecks.Monitors{Bounds=System.Windows.Forms.Screen.PrimaryScreen.Bounds};var positionTarget=new PanelPlacementChecks.Target();var win=new RimeControlCenter(monitorSource,positionTarget);
-  BarLayoutChecks.Run();BarDockingChecks.Run();PaletteOptionsChecks.Run();AppWindowTintChecks.Run();AppServicesChecks.Run();AudioPeakSamplerChecks.Run();NotificationChecks.Run(win);PanelPlacementChecks.Run();PanelAnimationChecks.Run();
+  BarLayoutChecks.Run();BarDockingChecks.Run();PaletteOptionsChecks.Run();AppWindowTintChecks.Run();GlazeExclusionChecks.Run();AppServicesChecks.Run();AudioPeakSamplerChecks.Run();NotificationChecks.Run(win);PanelPlacementChecks.Run();PanelAnimationChecks.Run();
   var placement=(PanelPlacementController)typeof(RimeControlCenter).GetField("placement",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(win);
   ((CalendarView)typeof(RimeControlCenter).GetField("calendar",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(win)).ShowSnapshot(CalendarChecks.Fixture().Data);CalendarChecks.Run(win);
   FocusChecks.Run(win);
@@ -83,7 +83,7 @@ class CenterChecks {
   Console.WriteLine("PASS: semantic settings sections; media styling only in Appearance; Audio retains playback/lyrics; wallpaper library in Configure.");
   Action drain=()=>{var pairFrame=new System.Windows.Threading.DispatcherFrame();System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background,new Action(()=>pairFrame.Continue=false));System.Windows.Threading.Dispatcher.PushFrame(pairFrame);};var pair=RiceLayout.Pair(new StackPanel(),new StackPanel());pair.Measure(new Size(680,100));pair.Arrange(new Rect(0,0,680,100));drain();if(Grid.GetColumn(pair.Children[1])!=2)throw new Exception("Wide slider pairing failed");pair.Measure(new Size(400,100));pair.Arrange(new Rect(0,0,400,100));drain();if(Grid.GetRow(pair.Children[1])!=1)throw new Exception("Narrow slider stacking failed");
   var typed=fontPicker.Text; fontPicker.ItemsSource=new[]{"stale"};fontRow.Children.OfType<Button>().Single().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-  if(!((string[])fontPicker.ItemsSource).SequenceEqual(RiceFont.Names)||fontPicker.Text!=typed)throw new Exception("Refresh failed to rescan or preserve font text");
+  if(!((System.Collections.IEnumerable)fontPicker.ItemsSource).Cast<string>().SequenceEqual(RiceFont.Names)||fontPicker.Text!=typed)throw new Exception("Refresh failed to rescan or preserve font text");
   Console.WriteLine("PASS: font refresh rescans archive and preserves current text.");
   var savedIndicatorStyle=BarAppearance.Settings.indicatorStyle;try{foreach(var name in AppearanceSettings.IndicatorStyles){var button=Nodes(appearance).OfType<Button>().Single(b=>b.Name=="RiceWorkspaceindicator_"+name);button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));if(BarAppearance.Settings.indicatorStyle!=name||AppearanceSettings.Load().indicatorStyle!=name)throw new Exception("Workspace indicator selection did not persist");}}finally{BarAppearance.Update(s=>s.indicatorStyle=savedIndicatorStyle);}
   Console.WriteLine("PASS: Rice selector switches and persists Classic, Gallery and Ribbon workspace indicator styles.");
@@ -95,6 +95,32 @@ class CenterChecks {
   var preview=RiceLayout.BuildAppearance();var previewRoot=(StackPanel)preview.Children[0];var sections=previewRoot.Children.OfType<Expander>().ToArray();
   foreach(var section in sections)section.IsExpanded=false;
   RenderSettings(preview,win,"appearance-sections.png",680);
+  // Exclusions: GlazeWM tiling and complete exclusions beside the wallpaper-tint list (checks\configure-exclusions.png).
+  var exclusionsPreview=RiceLayout.BuildConfigure();foreach(var expander in exclusionsPreview.Children.OfType<Expander>())expander.IsExpanded=expander.Name=="ConfigureApps";
+  var exclusionBoxes=Nodes(exclusionsPreview.Children.OfType<Expander>().Single(e=>e.Name=="ConfigureApps")).OfType<TextBox>().Select(t=>t.Name).ToArray();
+  foreach(var name in new[]{"ConfigureGlazeTilingExcluded","ConfigureGlazeCompleteExcluded","ConfigureAppWindowTintExcluded"})if(!exclusionBoxes.Contains(name))throw new Exception("Exclusions must hold "+name);
+  RenderSettings(exclusionsPreview,win,"configure-exclusions.png",680);
+  // Live type-ahead: a real focused field lists this PC's running apps (checks\app-suggestions.png).
+  {
+   var field=new TextBox{Width=420,Padding=new Thickness(9,6,9,6)};var suggestHost=new Window{Content=field,Width=460,Height=120,Left=40,Top=40,WindowStyle=WindowStyle.None,ShowActivated=true,Resources=win.Resources};
+   var suggestPopup=Suggestions.AttachApps(field);suggestHost.Show();suggestHost.Activate();System.Windows.Input.Keyboard.Focus(field);
+   var until=DateTime.UtcNow.AddSeconds(8);
+   while(DateTime.UtcNow<until&&!suggestPopup.IsOpen){var wait=new System.Windows.Threading.DispatcherFrame();var tick=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(150)};tick.Tick+=delegate{tick.Stop();wait.Continue=false;};tick.Start();System.Windows.Threading.Dispatcher.PushFrame(wait);if(field.Text.Length==0&&Suggestions.Apps(null).Count>0)field.Text="e";}
+   if(!field.IsKeyboardFocused)Console.WriteLine("SKIP: app suggestions need keyboard focus, which this session could not give a window.");
+   else{
+    if(!suggestPopup.IsOpen)throw new Exception("Typing an app name must open suggestions");
+    var listed=(ListBox)((Border)suggestPopup.Child).Child;if(listed.Items.Count==0||listed.SelectedIndex!=0)throw new Exception("Suggestions must list matches with the first selected");
+    var firstPick=(AppSuggestion)((FrameworkElement)listed.Items[0]).Tag;
+    field.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,PresentationSource.FromVisual(field),0,System.Windows.Input.Key.Enter){RoutedEvent=UIElement.PreviewKeyDownEvent});
+    if(field.Text!=firstPick.Exe+", ")throw new Exception("Enter must insert the selected app: "+field.Text);
+    field.Text="e";var shown=(Border)suggestPopup.Child;suggestPopup.IsOpen=false;suggestPopup.Child=null;
+    var frameBorder=new Border{Child=shown,Width=440,Background=ControlCenterTheme.Current.Brush("Surface"),Padding=new Thickness(8)};frameBorder.Measure(new Size(440,Double.PositiveInfinity));frameBorder.Arrange(new Rect(frameBorder.DesiredSize));frameBorder.UpdateLayout();
+    var shot=new System.Windows.Media.Imaging.RenderTargetBitmap(880,(int)Math.Ceiling(frameBorder.ActualHeight)*2,192,192,System.Windows.Media.PixelFormats.Pbgra32);shot.Render(frameBorder);var encoder=new System.Windows.Media.Imaging.PngBitmapEncoder();encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(shot));
+    using(var file=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"app-suggestions.png")))encoder.Save(file);
+    Console.WriteLine("PASS: typing in an app field lists "+listed.Items.Count+" matching apps; Enter inserts "+firstPick.Exe+".");
+   }
+   suggestHost.Close();
+  }
   sections.Single(e=>e.Name=="AppearanceMedia").IsExpanded=true;
   RenderSettings(preview,win,"appearance-media.png",480);
   var discordSection=Nodes(preview).OfType<SectionExpander>().Single(e=>e.Name=="AppearanceDiscord");var discordParent=(Panel)LogicalTreeHelper.GetParent(discordSection);discordParent.Children.Remove(discordSection);discordSection.IsExpanded=true;var materialPicker=Nodes(discordSection).OfType<ComboBox>().Single(c=>c.Name=="DiscordMaterial");var materialBefore=BarAppearance.Settings.discordMaterial;materialPicker.SelectedIndex=2;

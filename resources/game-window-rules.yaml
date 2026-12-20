@@ -1,8 +1,8 @@
   # BEGIN RIME GAME FLOAT RULES
   # Games retain workspace ownership without tiling; preserve their own position.
-  - commands: ['set-floating --centered=false --shown-on-top=false']
-    match:
-      - window_process: { regex: '(?i)^(Overwatch|VALORANT|VALORANT-Win64-Shipping)$' }
+  # Other games are not listed here: floating a borderless full-screen game makes GlazeWM shrink it
+  # to fit the gaps. Rime's router floats a game only when GlazeWM tiles it (shared\GameWindows.cs),
+  # and leaves full-screen games in GlazeWM's fullscreen state, on their workspace, at full size.
   # Minecraft Java (including Prism instances) and Bedrock.
   - commands: ['set-floating --centered=false --shown-on-top=false']
     match:

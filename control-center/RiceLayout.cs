@@ -77,7 +77,7 @@ static class RiceLayout {
   var scaleSettle=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(250)};scaleSettle.Tick+=delegate{if(guiScale.IsMouseCaptureWithin)return;scaleSettle.Stop();BarAppearance.Update(s=>s.guiScale=(int)guiScale.Value);};guiScale.ValueChanged+=delegate{showScale();scaleSettle.Stop();scaleSettle.Start();};guiScale.Unloaded+=delegate{if(scaleSettle.IsEnabled){scaleSettle.Stop();BarAppearance.Update(s=>s.guiScale=(int)guiScale.Value);}};
   panel.Children.Add(scaleLabel);panel.Children.Add(guiScale);panel.Children.Add(Hint("75-125%, in 5% steps. Scales the bar, its height and the custom power screen together. Applies when you release the slider; 100% restores the 50px bar. Crowded groups scroll horizontally."));
   panel.Children.Add(new TextBlock{Text="Font",FontSize=12,Margin=new Thickness(0,0,0,4)});
-  var font=new ComboBox{Name="RiceFont",IsEditable=true,IsTextSearchEnabled=false,StaysOpenOnEdit=true,MaxDropDownHeight=240,ItemsSource=RiceFont.Names,Text=BarAppearance.Settings.fontFamily??"Rubik",Margin=new Thickness(0,0,0,7),ToolTip=RiceFont.Folder+" - Select a font, or type a family name and press Enter."};
+  var font=new ComboBox{Name="RiceFont",IsEditable=true,IsTextSearchEnabled=false,StaysOpenOnEdit=true,MaxDropDownHeight=240,Text=BarAppearance.Settings.fontFamily??"Rubik",Margin=new Thickness(0,0,0,7),ToolTip=RiceFont.Folder+" - Select a font, or type to filter and press Enter."};var setFonts=Suggestions.AttachFilter(font,RiceFont.Names);
   var preview=new FrameworkElementFactory(typeof(TextBlock));preview.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding());preview.SetBinding(TextBlock.FontFamilyProperty,new System.Windows.Data.Binding{Converter=new FontPreviewConverter()});preview.SetValue(TextBlock.FontSizeProperty,15.0);preview.SetValue(TextBlock.PaddingProperty,new Thickness(3,2,3,2));font.ItemTemplate=new DataTemplate{VisualTree=preview};
   // The normal audio picker template displays FriendlyName; this one also exposes an editor.
   font.Template=(ControlTemplate)System.Windows.Markup.XamlReader.Parse(@"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='ComboBox'><Grid><Border Background='{DynamicResource ThemeRaised}' BorderBrush='{DynamicResource ThemeBorder}' BorderThickness='1' CornerRadius='8'/><ToggleButton Width='32' HorizontalAlignment='Right' Focusable='False' IsChecked='{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}'><ToggleButton.Template><ControlTemplate TargetType='ToggleButton'><Border Background='Transparent'><Path Data='M0,0 L4,4 L8,0' Stroke='{DynamicResource ThemeMuted}' StrokeThickness='1.5' HorizontalAlignment='Center' VerticalAlignment='Center'/></Border></ControlTemplate></ToggleButton.Template></ToggleButton><TextBox x:Name='PART_EditableTextBox' Margin='10,6,34,6' Background='Transparent' Foreground='{DynamicResource ThemeText}' CaretBrush='{DynamicResource ThemeText}' BorderThickness='0' VerticalContentAlignment='Center'/><Popup x:Name='PART_Popup' Placement='Bottom' IsOpen='{TemplateBinding IsDropDownOpen}' AllowsTransparency='True' Focusable='False'><Border Background='{DynamicResource ThemeRaised}' BorderBrush='{DynamicResource ThemeBorder}' BorderThickness='1' Padding='3' MinWidth='{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}'><ScrollViewer MaxHeight='240'><ItemsPresenter/></ScrollViewer></Border></Popup></Grid></ControlTemplate>");
@@ -87,10 +87,10 @@ static class RiceLayout {
   var fontRow=new Grid{Margin=new Thickness(0,0,0,7)};fontRow.ColumnDefinitions.Add(new ColumnDefinition());fontRow.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
   font.Margin=new Thickness(0);fontRow.Children.Add(font);
   var refreshFonts=Button("Refresh","RiceFontRefresh");refreshFonts.Margin=new Thickness(6,0,0,0);refreshFonts.ToolTip="Rescan the Fonts folder";Grid.SetColumn(refreshFonts,1);fontRow.Children.Add(refreshFonts);
-  refreshFonts.Click+=delegate{var text=font.Text;RiceFont.Refresh();font.ItemsSource=RiceFont.Names;font.Text=text;BarAppearance.Update(s=>s.fontRevision=(s.fontRevision+1)&Int32.MaxValue);};
+  refreshFonts.Click+=delegate{RiceFont.Refresh();setFonts(RiceFont.Names);BarAppearance.Update(s=>s.fontRevision=(s.fontRevision+1)&Int32.MaxValue);};
   font.DropDownOpened+=delegate{FontPickerOpen=true;};font.DropDownClosed+=delegate{FontPickerOpen=false;};font.Unloaded+=delegate{FontPickerOpen=false;};
   panel.Children.Add(fontRow);
-  panel.Children.Add(new GoogleFontsView(name=>{font.ItemsSource=RiceFont.Names;font.Text=name;BarAppearance.Update(s=>{s.fontFamily=name;s.fontRevision=(s.fontRevision+1)&Int32.MaxValue;});}));
+  panel.Children.Add(new GoogleFontsView(name=>{setFonts(RiceFont.Names);font.Text=name;BarAppearance.Update(s=>{s.fontFamily=name;s.fontRevision=(s.fontRevision+1)&Int32.MaxValue;});}));
   panel.Children.Add(Hint("Choose a downloaded/local font or type a Windows font family and press Enter. Refresh rescans Rime and local font folders."));
   panel=panelsSection;var dimensions=new Grid{Margin=new Thickness(0,0,0,7)};dimensions.ColumnDefinitions.Add(new ColumnDefinition());dimensions.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(12)});dimensions.ColumnDefinitions.Add(new ColumnDefinition());var widthPanel=new StackPanel();var heightPanel=new StackPanel();Grid.SetColumn(heightPanel,2);dimensions.Children.Add(widthPanel);dimensions.Children.Add(heightPanel);panel.Children.Add(dimensions);
   var widthLabel=new TextBlock{Text="Control Center width  "+BarAppearance.Settings.centerWidth+" px",FontSize=12,Margin=new Thickness(0,4,0,4)};widthPanel.Children.Add(widthLabel);
@@ -221,9 +221,35 @@ static class RiceLayout {
   windowBehavior.Children.Add(new WorkspaceAppEditor());
   windowBehavior.Children.Add(GlazeTab.Build(false));
   Section(panel,"ConfigureWallpapers","Wallpaper library","Choose the image folder; its subfolders become picker categories.").Children.Add(WallpaperFolderControl(false));
-  Section(panel,"ConfigureApps","App integration exclusions","Choose which apps stay outside the optional wallpaper-tint integration.").Children.Add(AppWindowTintControls.BuildExclusions(false));
+  var exclusions=Section(panel,"ConfigureApps","Exclusions","Keep apps out of GlazeWM's tiling or management, or out of the wallpaper-tint integration.");
+  exclusions.Children.Add(SubHeading("GlazeWM exclusions"));exclusions.Children.Add(GlazeExclusionControls());
+  exclusions.Children.Add(SubHeading("App integration exclusions"));exclusions.Children.Add(AppWindowTintControls.BuildExclusions(false));
   panel.Children.Add(BatchAppsView.Build());
   Section(panel,"ConfigureShortcuts","Keyboard shortcuts","Indicator hold keys and the notification-center shortcut.").Children.Add(IndicatorKeyControl.Build(false));return panel;
+ }
+ static TextBlock SubHeading(string text){return new TextBlock{Text=text,FontSize=13,FontWeight=FontWeights.Medium,Foreground=B("Text"),Margin=new Thickness(0,8,0,2)};}
+ /// <summary>Two lists of executable names; each saves on Enter or when the field loses focus, if it changed.</summary>
+ static FrameworkElement GlazeExclusionControls(){
+  var panel=new StackPanel();var current=GlazeExclusions.Load();
+  Func<string,string,List<string>,TextBox> field=(name,title,values)=>{
+   panel.Children.Add(new TextBlock{Text=title,FontSize=12,Foreground=B("Text"),Margin=new Thickness(0,8,0,0)});
+   var box=new TextBox{Name=name,Text=String.Join(", ",values),Padding=new Thickness(9,6,9,6),Margin=new Thickness(0,4,0,0),Background=B("Raised"),Foreground=B("Text")};panel.Children.Add(box);Suggestions.AttachApps(box);return box;};
+  var tiling=field("ConfigureGlazeTilingExcluded","Tiling exclusion",current.tiling);
+  panel.Children.Add(Hint("Stays on the workspace it opens on, but GlazeWM never tiles or resizes it, and a full-screen window stays full screen. Games already get this automatically."));
+  var complete=field("ConfigureGlazeCompleteExcluded","Complete exclusion",current.complete);
+  panel.Children.Add(Hint("GlazeWM ignores the app entirely: no tiling, no workspace (it stays on screen when you switch), no focus border. Takes effect for open windows right away; an app you remove from this list is managed again once you reopen it."));
+  panel.Children.Add(Hint("Start typing an app's name to pick it from your running and installed apps, or enter executable names separated by commas. Press Enter or leave the field to save."));
+  var status=Hint("");panel.Children.Add(status);
+  string saved=tiling.Text+"|"+complete.Text;
+  Action save=()=>{
+   string t=tiling.Text,c=complete.Text;if(t+"|"+c==saved)return;saved=t+"|"+c;status.Text="Saving...";
+   System.Threading.Tasks.Task.Run(()=>{try{return GlazeExclusions.Save(t,c);}catch(Exception error){return error.Message;}}).ContinueWith(task=>{
+    var now=GlazeExclusions.Load();status.Text=task.Result;
+    if(!tiling.IsKeyboardFocused)tiling.Text=String.Join(", ",now.tiling);if(!complete.IsKeyboardFocused)complete.Text=String.Join(", ",now.complete);saved=tiling.Text+"|"+complete.Text;
+   },System.Threading.Tasks.TaskScheduler.FromCurrentSynchronizationContext());
+  };
+  foreach(var box in new[]{tiling,complete}){box.LostKeyboardFocus+=delegate{save();};box.PreviewKeyDown+=(sender,e)=>{if(e.Key==System.Windows.Input.Key.Enter){save();e.Handled=true;}};}
+  return panel;
  }
  public static StackPanel Section(StackPanel root,string name,string title,string description){
   var body=new StackPanel{Name=name+"Content",Margin=new Thickness(0,6,0,8)};

@@ -12,6 +12,14 @@ foreach($nl in @("`n","`r`n")) {
 }
 $commands=@([regex]::Matches($rules,"commands: \['([^']+)'\]") | ForEach-Object {$_.Groups[1].Value} | Select-Object -Unique)
 if($commands.Count -ne 1){throw 'Game rules must share one floating command'}
+# Floating a borderless full-screen game makes GlazeWM shrink it to fit the gaps, so the config may not
+# float games by name: Rime's router floats them only when GlazeWM has tiled them.
+if($rules -match '(?i)valorant|overwatch|window_process: \{ regex: ''\(\?i\)\^\((?!javaw)'){throw 'Games are floated by name in the GlazeWM config; full-screen games would be resized'}
+$known=[regex]::Match((Get-Content "$PSScriptRoot\..\shared\GameWindows.cs" -Raw),'Known=new HashSet<string>\{([^}]*)\}').Groups[1].Value
+$csNames=@([regex]::Matches($known,'"([^"]+)"') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+if($csNames.Count -lt 50){throw 'The popular game list is missing'}
+foreach($required in 'valorant','valorant-win64-shipping','overwatch'){if($csNames -notcontains $required){throw "$required is missing from the game list"}}
+Write-Output ("PASS: {0} popular games are recognized by Rime, and the GlazeWM config floats none of them by name." -f $csNames.Count)
 $runtime=Get-Content "$PSScriptRoot\..\control-center\WorkspaceLaunchPolicy.cs" -Raw
 if(!$runtime.Contains('FloatingCommand="'+$commands[0]+'"')){throw 'Runtime/config floating commands diverged'}
 $cli=Join-Path $env:ProgramFiles 'glzr.io\GlazeWM\cli\glazewm.exe'

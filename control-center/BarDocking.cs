@@ -40,7 +40,9 @@ static class BarDocking {
  static readonly BarDockingController controller=new BarDockingController(new WindowsTarget());
  static string persisted;static DateTime persistedStamp;public static event Action Changed;
  static readonly Dictionary<string,Tuple<DateTime,int?>> measurements=new Dictionary<string,Tuple<DateTime,int?>>();
- public static bool IsOurBar(IntPtr handle){var text=new StringBuilder(512);GetWindowText(handle,text,text.Capacity);string pack=new DirectoryInfo(AppCatalog.Folder).Name;return text.ToString().Equals("Zebar - "+pack+" / glazewm",StringComparison.OrdinalIgnoreCase);}
+ // Called for every top-level window by the frame's poll: compare the title's length before reading it.
+ static string barTitle;
+ public static bool IsOurBar(IntPtr handle){if(barTitle==null)barTitle="Zebar - "+new DirectoryInfo(AppCatalog.Folder).Name+" / glazewm";if(GetWindowTextLength(handle)!=barTitle.Length)return false;var text=new StringBuilder(barTitle.Length+1);GetWindowText(handle,text,text.Capacity);return text.ToString().Equals(barTitle,StringComparison.OrdinalIgnoreCase);}
  public static Rectangle Ensure(IntPtr handle,Rectangle current,Rectangle monitor,double dpi,int height){
   var info=new MonitorInfo{size=Marshal.SizeOf(typeof(MonitorInfo))};if(!GetMonitorInfo(MonitorFromWindow(handle,2),ref info))throw new InvalidOperationException("Windows could not read the monitor working area.");
   var work=Rectangle.FromLTRB(info.work.left,info.work.top,info.work.right,info.work.bottom);
@@ -84,4 +86,5 @@ static class BarDocking {
  [DllImport("user32.dll")]static extern IntPtr MonitorFromWindow(IntPtr h,uint flags);
  [DllImport("user32.dll")]static extern bool GetMonitorInfo(IntPtr h,ref MonitorInfo info);
  [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetWindowText(IntPtr h,StringBuilder text,int count);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetWindowTextLength(IntPtr h);
 }

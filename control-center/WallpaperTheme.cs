@@ -13,11 +13,13 @@ using System.Web.Script.Serialization;
 static class WallpaperSource {
  public static string Current(){return WallpaperEngine()??Windows();}
 
+ static readonly ProcessWatch wallpaperEngine=new ProcessWatch(TimeSpan.FromSeconds(5),false,"wallpaper64","wallpaper32");
  static string WallpaperEngine(){
   try{
-   var process=Process.GetProcessesByName("wallpaper64").Concat(Process.GetProcessesByName("wallpaper32")).FirstOrDefault();
-   if(process==null)return null;
-   string folder;using(process)folder=Path.GetDirectoryName(process.MainModule.FileName);
+   // Theme sync asks every few seconds: the watch answers from remembered ids, not a process snapshot.
+   var ids=wallpaperEngine.Ids();if(ids.Length==0)return null;
+   var exe=ProcessList.Path(ids[0]);if(exe.Length==0)return null;
+   string folder=Path.GetDirectoryName(exe);
    var config=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(Path.Combine(folder,"config.json")));
    // config.json: { <user>: { general: { wallpaperconfig: { selectedwallpapers: { Monitor0: { file } } } } } }
    foreach(var user in config.Values){

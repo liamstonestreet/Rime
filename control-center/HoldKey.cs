@@ -34,8 +34,11 @@ sealed class HoldKey:IDisposable {
 
  IntPtr Hook(int code,IntPtr w,IntPtr l){
   if(!disposed&&code>=0){
-   if(GameWindows.ForegroundGame!=IntPtr.Zero){if(holding){holding=shown=copyDown=false;Post(Cancelled);}return CallNextHookEx(hook,code,w,l);}
    var k=(KBDLLHOOKSTRUCT)Marshal.PtrToStructure(l,typeof(KBDLLHOOKSTRUCT));
+   // Every keystroke on the system passes through here: only the hold key, or keys pressed while it is
+   // held, need the (costlier) game check. Games never see the strip or lose a key to it.
+   if(!holding&&!copyDown&&(key==0||k.vk!=key))return CallNextHookEx(hook,code,w,l);
+   if(GameWindows.ForegroundGame!=IntPtr.Zero){if(holding){holding=shown=copyDown=false;Post(Cancelled);}return CallNextHookEx(hook,code,w,l);}
    bool down=w==(IntPtr)0x100||w==(IntPtr)0x104,injected=(k.flags&0x10)!=0;
    if(!injected){
     if(k.vk==0x43&&copyDown&&!down){copyDown=false;return (IntPtr)1;}

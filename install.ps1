@@ -570,8 +570,11 @@ Step 'Zebar startup'
 $zebarSettings = Join-Path $env:USERPROFILE '.glzr\zebar\settings.json'
 $zs = if (Test-Path $zebarSettings) { Get-Content $zebarSettings -Raw | ConvertFrom-Json } else { [pscustomobject]@{ startupConfigs = @() } }
 if (-not $zs.PSObject.Properties['startupConfigs']) { $zs | Add-Member startupConfigs @() }
-$others = @($zs.startupConfigs | Where-Object { $_.pack -ne $pack.name -and -not ($_.pack -in 'nord-rice','nord','quangbhdang.nord' -and $_.widget -eq 'glazewm') })
-$replaced = @($zs.startupConfigs).Count - $others.Count
+# Zebar's bundled starter bars sit hidden under Rime's bar but still cost a full WebView2 environment.
+$starter = @($zs.startupConfigs | Where-Object { $_.pack -eq 'glzr-io.starter' })
+$others = @($zs.startupConfigs | Where-Object { $_.pack -ne $pack.name -and $_.pack -ne 'glzr-io.starter' -and -not ($_.pack -in 'nord-rice','nord','quangbhdang.nord' -and $_.widget -eq 'glazewm') })
+$replaced = @($zs.startupConfigs).Count - $others.Count - $starter.Count
+if ($starter.Count) { Note "Stopped Zebar's starter bar ($(($starter | ForEach-Object { $_.widget }) -join ', ')); it was hidden under Rime's bar" }
 $zs.startupConfigs = @($others) + @([pscustomobject]@{ pack = $pack.name; widget = 'glazewm'; preset = 'default' })
 if (Test-Path $zebarSettings) { New-Item -ItemType Directory -Force (Join-Path $BackupDir 'zebar-configs') | Out-Null; Copy-Item $zebarSettings (Join-Path $BackupDir "zebar-configs\settings-before-rime-$stamp.json") }
 Write-Utf8 $zebarSettings (ConvertTo-Json $zs -Depth 10)

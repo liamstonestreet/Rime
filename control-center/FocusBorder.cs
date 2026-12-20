@@ -81,7 +81,7 @@ static class FocusBorder {
   int cloaked;if(DwmGetWindowAttribute(window,14,out cloaked,4)==0&&cloaked!=0)return false; // DWMWA_CLOAKED (other workspaces)
   if((GetWindowLong(window,-20)&0x80)!=0)return false; // tool windows
   uint pid;GetWindowThreadProcessId(window,out pid);
-  try{using(var p=Process.GetProcessById((int)pid))return !Array.Exists(Ignored,ignoredName=>String.Equals(ignoredName,p.ProcessName,StringComparison.OrdinalIgnoreCase));}catch{return false;}
+  var processName=ProcessList.Name(pid);return processName.Length>0&&!Array.Exists(Ignored,ignoredName=>String.Equals(ignoredName,processName,StringComparison.OrdinalIgnoreCase));
  }
  /// <summary>Full-screen windows cover their monitor exactly: no border there.</summary>
  static bool FullScreen(IntPtr window){
@@ -101,7 +101,7 @@ static class FocusBorder {
  /// <summary>minimize.log: which window minimized, when, and what had focus, to trace unexpected minimizes.</summary>
  static void LogMinimize(IntPtr window){
   try{
-   uint pid;GetWindowThreadProcessId(window,out pid);string name="?";try{using(var p=Process.GetProcessById((int)pid))name=p.ProcessName;}catch{}
+   uint pid;GetWindowThreadProcessId(window,out pid);string name=ProcessList.Name(pid);if(name.Length==0)name="?";
    var title=new StringBuilder(80);GetWindowText(window,title,80);
    var path=System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"minimize.log");
    if(System.IO.File.Exists(path)&&new System.IO.FileInfo(path).Length>65536)System.IO.File.Delete(path);

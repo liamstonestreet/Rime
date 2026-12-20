@@ -115,13 +115,14 @@ static class DiscordVoice {
   }catch{lock(cache){if(cachedMute==mute)cachedMute=cachedDeafen=null;}}
   return false;
  }
+ // Remembers Discord's process ids, so a status poll costs id lookups instead of a process snapshot.
+ static readonly ProcessWatch discord=new ProcessWatch("Discord","DiscordPTB","DiscordCanary");
  static bool IsRunning(){
-  foreach(var name in new[]{"Discord","DiscordPTB","DiscordCanary"}){var found=Process.GetProcessesByName(name);bool any=found.Length>0;foreach(var p in found)p.Dispose();if(any)return true;}
-  return false;
+  return discord.Running;
  }
  // Finds Discord's mute and deafen buttons. Names are fetched in the same call as the buttons.
  static void Locate(){
-  var processes=new HashSet<uint>();foreach(var name in new[]{"Discord","DiscordPTB","DiscordCanary"})foreach(var p in Process.GetProcessesByName(name))using(p)processes.Add((uint)p.Id);
+  var processes=new HashSet<uint>(discord.Ids());
   var windows=new List<IntPtr>();EnumWindows((h,l)=>{uint pid;GetWindowThreadProcessId(h,out pid);if(processes.Contains(pid)&&IsWindowVisible(h))windows.Add(h);return true;},IntPtr.Zero);
   var request=new CacheRequest();request.Add(AutomationElement.NameProperty);request.AutomationElementMode=AutomationElementMode.Full;
   foreach(var window in windows){

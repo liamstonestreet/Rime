@@ -97,7 +97,7 @@ sealed class NotificationPopupWindow:Window,IDisposable {
   var visual=new DrawingVisual();using(var drawing=visual.RenderOpen())drawing.DrawRectangle(material,null,new Rect(0,0,8,8));
   var bitmap=new System.Windows.Media.Imaging.RenderTargetBitmap(8,8,96,96,PixelFormats.Pbgra32);bitmap.Render(visual);var pixels=new byte[256];bitmap.CopyPixels(pixels,32,0);int alphaMin=255;for(int i=3;i<pixels.Length;i+=4)alphaMin=Math.Min(alphaMin,pixels[i]);
   uint color,flags;byte alpha;bool layered=GetLayeredWindowAttributes(new WindowInteropHelper(this).Handle,out color,out alpha,out flags);
-  uint pid;GetWindowThreadProcessId(GetForegroundWindow(),out pid);string foreground="unknown";try{using(var process=System.Diagnostics.Process.GetProcessById((int)pid))foreground=process.ProcessName;}catch{}
+  uint pid;GetWindowThreadProcessId(GetForegroundWindow(),out pid);string foreground="unknown";var name=ProcessList.Name(pid);if(name.Length>0)foreground=name;
   WallpaperSwitcher.Log("notification material: frost="+backingAvailable+" materialAlphaMin="+alphaMin+" windowOpacity="+Opacity.ToString(CultureInfo.InvariantCulture)+" nativeAlpha="+(layered?alpha.ToString():"per-pixel")+" nativeFlags="+flags+" foreground="+foreground+" scale="+anchor.Scale.ToString(CultureInfo.InvariantCulture));
  }catch(Exception error){WallpaperSwitcher.Log("notification material diagnostic: "+error.Message);}}
  [DllImport("user32.dll")]static extern bool GetLayeredWindowAttributes(IntPtr h,out uint color,out byte alpha,out uint flags);

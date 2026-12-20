@@ -545,7 +545,10 @@ sealed class AltMenuGuard : IDisposable
     public void Dispose() { if (hook != IntPtr.Zero) UnhookWindowsHookEx(hook); hook = IntPtr.Zero; }
     IntPtr Handle(int code, IntPtr message, IntPtr data) {
         if(code>=0){
-            var key=(KeyData)Marshal.PtrToStructure(data,typeof(KeyData));bool suppressed=Suppressed||GameFocused();
+            var key=(KeyData)Marshal.PtrToStructure(data,typeof(KeyData));
+            // Every keystroke passes through here; only Alt and keys held with it need the game check.
+            // The trigger key's own press is checked in ObserveAlt, so a game never shows the indicator.
+            bool suppressed=Suppressed||((key.vk==0xA4||leftAlt)&&GameFocused());
             ObserveAlt(key.vk,key.flags,key.extra.ToUInt64());
             // Preserve this pass-through gesture even after Alt+number changes foreground away from the game.
             if(suppressed||Suppressed){leftAlt=workspaceChord=false;return CallNextHookEx(hook,code,message,data);}

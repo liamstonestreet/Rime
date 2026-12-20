@@ -261,7 +261,7 @@ class RimeSpotlight : Window {
         double scale = source.CompositionTarget.TransformToDevice.M11;
         var foreground = GetForegroundWindow();
         uint pid; GetWindowThreadProcessId(foreground,out pid);
-        try { if (Process.GetProcessById((int)pid).ProcessName == "zebar") barWindow = foreground; } catch { }
+        if (ProcessList.Name(pid) == "zebar") barWindow = foreground;
         var cursor = System.Windows.Forms.Cursor.Position;
         var screen = dropdown && barWindow != IntPtr.Zero ? System.Windows.Forms.Screen.FromHandle(barWindow) : System.Windows.Forms.Screen.FromHandle(foreground);
         var area = screen.WorkingArea;

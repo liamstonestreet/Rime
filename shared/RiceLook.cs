@@ -80,11 +80,22 @@ static class RiceFont {
  public static readonly string Folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),"99 - Archive","Fonts");
  static System.Collections.Generic.Dictionary<string,FontFamily> families=new System.Collections.Generic.Dictionary<string,FontFamily>(StringComparer.OrdinalIgnoreCase);
  static readonly System.Windows.Threading.DispatcherTimer timer=new System.Windows.Threading.DispatcherTimer();
- static string lastName;static FontFamily current;static int revision;
+ static string lastName;static FontFamily current;static int revision;static FileSystemWatcher watcher;
+ // Windows get the font as they load, and again when bar-appearance.json changes (Control Center writes
+ // it from any process); a short debounce lets a replace-by-rename finish. No polling while idle.
  static RiceFont(){
   Refresh();
-  timer.Interval=TimeSpan.FromMilliseconds(500);timer.Tick+=delegate{var font=Current;var app=Application.Current;if(app!=null)foreach(Window window in app.Windows)if(window.FontFamily!=font)window.FontFamily=font;};timer.Start();
+  timer.Interval=TimeSpan.FromMilliseconds(150);timer.Tick+=delegate{timer.Stop();ApplyAll();};
+  EventManager.RegisterClassHandler(typeof(Window),FrameworkElement.LoadedEvent,new RoutedEventHandler((sender,e)=>{var window=sender as Window;if(window!=null&&window.FontFamily!=Current)window.FontFamily=Current;}));
+  var dispatcher=timer.Dispatcher;
+  try{
+   watcher=new FileSystemWatcher(AppDomain.CurrentDomain.BaseDirectory,"bar-appearance.json"){NotifyFilter=NotifyFilters.LastWrite|NotifyFilters.FileName|NotifyFilters.Size};
+   FileSystemEventHandler changed=(s,e)=>dispatcher.BeginInvoke(new Action(()=>{timer.Stop();timer.Start();}));
+   watcher.Changed+=changed;watcher.Created+=changed;watcher.Renamed+=(s,e)=>changed(s,e);watcher.EnableRaisingEvents=true;
+  }catch{}
+  dispatcher.BeginInvoke(new Action(ApplyAll));
  }
+ static void ApplyAll(){var font=Current;var app=Application.Current;if(app!=null)foreach(Window window in app.Windows)if(window.FontFamily!=font)window.FontFamily=font;}
  public static readonly string DownloadFolder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Rime","Fonts");
  public static void Refresh(){
   var found=new System.Collections.Generic.Dictionary<string,FontFamily>(StringComparer.OrdinalIgnoreCase);

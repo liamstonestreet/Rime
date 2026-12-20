@@ -127,7 +127,7 @@ class RimeControlCenter : Window,IDisposable {
  delegate bool WindowVisitor(IntPtr hwnd,IntPtr data);
  [DllImport("user32.dll")] static extern bool EnumWindows(WindowVisitor visitor,IntPtr data);
  [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd,int attribute,ref uint value,int size);
- void RemoveBarBorder(){bars.Clear();var ids=new HashSet<int>(System.Diagnostics.Process.GetProcessesByName("zebar").Select(p=>p.Id));EnumWindows(delegate(IntPtr h,IntPtr d){uint pid;GetWindowThreadProcessId(h,out pid);if(ids.Contains((int)pid)&&BarDocking.IsOurBar(h)){uint none=0xfffffffe;DwmSetWindowAttribute(h,34,ref none,4);WindowRect r;if(IsWindowVisible(h)&&GetWindowRect(h,out r)&&r.bottom-r.top>30)bars.Add(r);}return true;},IntPtr.Zero);}
+ void RemoveBarBorder(){bars.Clear();EnumWindows(delegate(IntPtr h,IntPtr d){uint pid;GetWindowThreadProcessId(h,out pid);if(BarDocking.IsOurBar(h)&&ProcessList.Name(pid)=="zebar"){uint none=0xfffffffe;DwmSetWindowAttribute(h,34,ref none,4);WindowRect r;if(IsWindowVisible(h)&&GetWindowRect(h,out r)&&r.bottom-r.top>30)bars.Add(r);}return true;},IntPtr.Zero);}
  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
  void ReadPosition(string[] position=null){try{
   var values=position??File.ReadAllText(Request).Split(' ');var c=System.Globalization.CultureInfo.InvariantCulture;
@@ -145,7 +145,7 @@ class RimeControlCenter : Window,IDisposable {
  [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h,uint flags);
  // True only when the window under the cursor is a Zebar bar, i.e. the clock is actually visible
  // (not covered by a full-screen video or game).
- static bool OverBar(Point p){try{var top=GetAncestor(WindowFromPoint(p),2);uint pid;GetWindowThreadProcessId(top,out pid);using(var process=System.Diagnostics.Process.GetProcessById((int)pid))return process.ProcessName=="zebar";}catch{return false;}}
+ static bool OverBar(Point p){try{var top=GetAncestor(WindowFromPoint(p),2);uint pid;GetWindowThreadProcessId(top,out pid);return ProcessList.Name(pid)=="zebar";}catch{return false;}}
  void CheckHover(){
   if(GameWindows.ForegroundGame!=IntPtr.Zero){if(IsVisible)Conceal();return;}
   if(calendar.ModalActive){outsideSince=DateTime.MinValue;return;}

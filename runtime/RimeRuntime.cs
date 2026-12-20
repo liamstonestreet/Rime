@@ -10,7 +10,7 @@ sealed class RimeRuntime : ApplicationContext {
  readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer{Interval=5000};
  readonly string folder=AppDomain.CurrentDomain.BaseDirectory;
  readonly SpotifyRepair spotifyRepair;
- readonly string zebar;readonly int session=Process.GetCurrentProcess().SessionId;
+ readonly string zebar;
  volatile bool suspended,ending;DateTime ready=DateTime.MinValue;
  public RimeRuntime(){
   var config=Path.Combine(folder,"runtime-zebar.txt");zebar=File.Exists(config)?File.ReadAllText(config).Trim():Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"glzr.io","Zebar","zebar.exe");
@@ -20,8 +20,9 @@ sealed class RimeRuntime : ApplicationContext {
  }
  void Power(object sender,PowerModeChangedEventArgs e){suspended=e.Mode==PowerModes.Suspend;if(e.Mode==PowerModes.Resume)ready=DateTime.UtcNow.AddSeconds(3);}
  void Ending(object sender,SessionEndingEventArgs e){ending=true;timer.Stop();spotifyRepair.Stop();}
- [System.Runtime.InteropServices.DllImport("kernel32.dll")]static extern bool ProcessIdToSessionId(uint pid,out uint value);
- bool Running(string name){foreach(var p in Process.GetProcessesByName(name))using(p){uint value;if(ProcessIdToSessionId((uint)p.Id,out value)&&value==session)return true;}return false;}
+ // One watch per program: while the process it found is alive, a check is an id lookup, not a snapshot.
+ readonly System.Collections.Generic.Dictionary<string,ProcessWatch> watches=new System.Collections.Generic.Dictionary<string,ProcessWatch>(StringComparer.OrdinalIgnoreCase);
+ bool Running(string name){ProcessWatch watch;if(!watches.TryGetValue(name,out watch))watches[name]=watch=new ProcessWatch(TimeSpan.Zero,true,name);return watch.Running;}
  void Start(string path,string args){string name=Path.GetFileNameWithoutExtension(path);if(Running(name)||!File.Exists(path))return;try{
   Process.Start(new ProcessStartInfo(path,args){UseShellExecute=false,CreateNoWindow=true,WindowStyle=ProcessWindowStyle.Hidden,WorkingDirectory=folder}).Dispose();Log("Started "+name);
  }catch(Exception e){Log(name+": "+e.Message);}}

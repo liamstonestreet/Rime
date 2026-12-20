@@ -39,7 +39,7 @@ sealed class SpotifyRepair {
   }
  }
  static bool RunningSpotify(){return RunningInSession("Spotify");}
- static bool RunningInSession(string name){int session;using(var current=Process.GetCurrentProcess())session=current.SessionId;foreach(var process in Process.GetProcessesByName(name))using(process){try{if(process.SessionId==session)return true;}catch{}}return false;}
+ static bool RunningInSession(string name){return ProcessList.Ids(true,name).Count>0;}
 }
 sealed class SpotifyRepairState {
  public string Command,Signature,Reason;public bool Registered,NeedsRepair;

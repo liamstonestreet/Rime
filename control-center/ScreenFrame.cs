@@ -93,10 +93,8 @@ static class ScreenFrame {
  static List<System.Drawing.Rectangle> Bars(){
   var result=new List<System.Drawing.Rectangle>();
   var bounds=new List<System.Drawing.Rectangle>();var liveBars=new HashSet<IntPtr>();
-  var ids=new HashSet<uint>();
-  foreach(var process in Process.GetProcessesByName("zebar"))using(process)ids.Add((uint)process.Id);
   EnumWindows((h,l)=>{uint pid;GetWindowThreadProcessId(h,out pid);RECT r;
-   if(ids.Contains(pid)&&BarDocking.IsOurBar(h)&&IsWindowVisible(h)&&GetWindowRect(h,out r)&&r.bottom-r.top>30&&r.bottom-r.top<Math.Ceiling(100*GetDpiForWindow(h)/96.0)+4){
+   if(BarDocking.IsOurBar(h)&&IsWindowVisible(h)&&ProcessList.Name(pid)=="zebar"&&GetWindowRect(h,out r)&&r.bottom-r.top>30&&r.bottom-r.top<Math.Ceiling(100*GetDpiForWindow(h)/96.0)+4){
     liveBars.Add(h);var screen=System.Windows.Forms.Screen.FromRectangle(new System.Drawing.Rectangle(r.left,r.top,r.right-r.left,r.bottom-r.top));var monitor=screen.Bounds;observedMonitors.Add(screen.DeviceName);
     var host=new System.Drawing.Rectangle(r.left,r.top,r.right-r.left,r.bottom-r.top);double dpi=GetDpiForWindow(h)/96.0;
     try{host=BarDocking.Ensure(h,host,monitor,dpi,BarAppearance.Settings.BarHeight);}catch(Exception e){WallpaperSwitcher.Log("bar docking: "+e.Message);}

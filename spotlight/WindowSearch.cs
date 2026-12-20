@@ -33,10 +33,11 @@ static class SpotlightWindows {
    if(!IsWindowVisible(handle)||GetWindow(handle,4)!=IntPtr.Zero)return true;
    var title=new StringBuilder(512);GetWindowText(handle,title,title.Capacity);if(title.Length==0||title.ToString()=="Program Manager")return true;
    uint pid;GetWindowThreadProcessId(handle,out pid);
-   try{using(var process=Process.GetProcessById((int)pid)){
-    if(new[]{"RimeSpotlight","RimeControlCenter","RimeWorkspaceIndicator","Lightshot","zebar"}.Contains(process.ProcessName,StringComparer.OrdinalIgnoreCase))return true;
-    var item=SpotlightSearch.Result(title.ToString(),process.ProcessName+" \u00b7 Running window","window",handle.ToInt64().ToString());item.Handle=handle.ToInt64();item.ProcessId=pid;result.Add(item);
-   }}catch{}return true;
+   // One id lookup per window (Process.ProcessName would snapshot every process for each one).
+   var processName=ProcessList.Name(pid);if(processName.Length==0)return true;
+   if(new[]{"RimeSpotlight","RimeControlCenter","RimeWorkspaceIndicator","Lightshot","zebar"}.Contains(processName,StringComparer.OrdinalIgnoreCase))return true;
+   var item=SpotlightSearch.Result(title.ToString(),processName+" \u00b7 Running window","window",handle.ToInt64().ToString());item.Handle=handle.ToInt64();item.ProcessId=pid;result.Add(item);
+   return true;
   },IntPtr.Zero);return result.ToArray();
  }
  public static void Focus(SpotlightResult result){

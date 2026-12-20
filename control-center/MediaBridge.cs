@@ -34,7 +34,7 @@ static class TaskIcons {
  png="";try{
  System.Drawing.Icon icon=resource==null?null:System.Drawing.Icon.ExtractAssociatedIcon(resource);
  if(icon==null)foreach(int size in new[]{2,0,1}){IntPtr h;SendMessageTimeout(hwnd,0x7f,new IntPtr(size),IntPtr.Zero,2,40,out h);if(h!=IntPtr.Zero&&h.ToInt64()!=1){icon=(System.Drawing.Icon)System.Drawing.Icon.FromHandle(h).Clone();break;}}
- if(icon==null){using(var process=System.Diagnostics.Process.GetProcessById((int)pid))icon=System.Drawing.Icon.ExtractAssociatedIcon(process.MainModule.FileName);}
+ if(icon==null){var path=ProcessList.Path((uint)pid);if(path.Length>0)icon=System.Drawing.Icon.ExtractAssociatedIcon(path);}
  if(icon!=null)using(icon)using(var bitmap=icon.ToBitmap())using(var stream=new MemoryStream()){bitmap.Save(stream,System.Drawing.Imaging.ImageFormat.Png);png="data:image/png;base64,"+Convert.ToBase64String(stream.ToArray());}
  }catch{}
  lock(cache){if(cache.Count>256)cache.Clear();if(!String.IsNullOrEmpty(png))cache[key]=new CachedIcon{Png=png,Loaded=DateTime.UtcNow};}return Reply(value,png);

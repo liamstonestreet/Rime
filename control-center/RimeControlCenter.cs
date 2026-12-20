@@ -158,7 +158,7 @@ class RimeControlCenter : Window,IDisposable {
   double visibleBottom=r.top+(Edge+surface.ActualHeight)*(r.bottom-r.top)/Math.Max(1,Height);
   bool insidePanel=p.x>=r.left&&p.x<=r.right&&p.y>=r.top&&p.y<=visibleBottom;
   bool insideAnchor=p.x>=anchorLeft-4&&p.x<=anchorRight+4&&p.y>=anchorTop&&p.y<=anchorBottom+5;
-  if(insidePanel||insideAnchor||audio.DevicePickerOpen||RiceLayout.FontPickerOpen){outsideSince=DateTime.MinValue;return;}
+  if(insidePanel||insideAnchor||audio.DevicePickerOpen||RiceLayout.FontPickerOpen||Suggestions.AnyOpen){outsideSince=DateTime.MinValue;return;}
   if((GetAsyncKeyState(1)&0x8000)!=0||(GetAsyncKeyState(2)&0x8000)!=0){Conceal();return;}
   if(pinned){outsideSince=DateTime.MinValue;return;}
   if(outsideSince==DateTime.MinValue)outsideSince=DateTime.UtcNow;

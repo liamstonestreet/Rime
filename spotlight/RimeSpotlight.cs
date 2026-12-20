@@ -117,7 +117,9 @@ class RimeSpotlight : Window {
                 e.Handled = true;
             }
         };
-        results.PreviewMouseLeftButtonUp += delegate { if (results.SelectedItem != null) Launch(); };
+        // Open the row that was clicked. The bar's dropdown never takes focus, so a click does not always
+        // move the selection first, and launching the selection opened the top result instead.
+        results.PreviewMouseLeftButtonUp += (sender, e) => { var clicked = ClickedResult(e.OriginalSource as DependencyObject); if (clicked != null) results.SelectedItem = clicked; if (results.SelectedItem != null) Launch(); e.Handled = true; };
         Deactivated += delegate { if (!dropdown) Conceal(); };
         SpotlightTheme.Start();ThemeTransition.Began+=delegate{if(IsVisible)Frost();};ThemeTransition.Frame+=delegate{if(IsVisible)GlassTint();};
         SourceInitialized += delegate {
@@ -176,6 +178,7 @@ class RimeSpotlight : Window {
         if(dropdown)SearchBridge.Broadcast(serializer.Serialize(new{completion=true,query=value,source=requestSource}));
         else query.Focus();
     }
+    internal static object ClickedResult(DependencyObject source){while(source!=null&&!(source is ListBoxItem))source=source is Visual||source is System.Windows.Media.Media3D.Visual3D?VisualTreeHelper.GetParent(source):LogicalTreeHelper.GetParent(source);var item=source as ListBoxItem;return item==null?null:item.DataContext;}
     void CompleteSelected(){var selected=results.SelectedItem as SpotlightResult;if(selected!=null&&selected.Kind=="query")CompleteQuery(selected.Value);}
     void CopySelected(){var selected=results.SelectedItem as SpotlightResult;if(selected==null||String.IsNullOrEmpty(selected.Value))return;try{Clipboard.SetText(selected.Kind=="app"&&!String.IsNullOrEmpty(selected.App.Executable)?selected.App.Executable:selected.Value);status.Text="Copied to clipboard";}catch{status.Text="Clipboard is busy. Try again.";}}
     void OpenWeb(){if(query.Text.Trim().Length==0)return;try{Process.Start(new ProcessStartInfo(SpotlightSearch.Web(query.Text.Trim()).Value){UseShellExecute=true});Conceal();}catch{status.Text="Could not open your browser.";}}

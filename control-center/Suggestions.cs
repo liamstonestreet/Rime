@@ -93,6 +93,9 @@ static class Suggestions {
   string result=before+lead+exe+tail+after;newCaret=(before+lead+exe+tail).Length;return result;
  }
 
+ static int openLists;
+ /// <summary>Whether a suggestion list is showing; Control Center does not hide for the mouse leaving its panel then.</summary>
+ internal static bool AnyOpen {get{return openLists>0;}}
  static Brush B(string role){return ControlCenterTheme.Current.Brush(role);}
 
  /// <summary>Adds app suggestions to a text field that holds executable names. Attach before the field's own Enter handler.</summary>
@@ -102,6 +105,8 @@ static class Suggestions {
   var popup=new Popup{PlacementTarget=box,Placement=PlacementMode.Bottom,StaysOpen=true,AllowsTransparency=true,Focusable=false,
    Child=new Border{Child=list,Background=B("Surface"),BorderBrush=B("Border"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(8),Padding=new Thickness(4),Margin=new Thickness(0,4,0,0)}};
   bool suppress=false;
+  // Control Center stays open while a list may hang below its panel and the mouse is on it.
+  popup.Opened+=delegate{openLists++;};popup.Closed+=delegate{openLists=Math.Max(0,openLists-1);};
   Action refresh=null;
   refresh=()=>{
    if(!box.IsKeyboardFocused){popup.IsOpen=false;return;}
@@ -122,6 +127,7 @@ static class Suggestions {
   // On focus, suggest only for a fresh entry; a list ending in a finished name stays quiet until typed in.
   box.GotKeyboardFocus+=delegate{int start,end;Token(box.Text,box.CaretIndex,out start,out end);if(box.Text.Substring(start,end-start).Trim().Length==0)refresh();};
   box.LostKeyboardFocus+=delegate{popup.IsOpen=false;};
+  CloseOnClickAway(box,()=>popup.IsOpen,()=>popup.IsOpen=false);
   box.PreviewKeyDown+=(sender,e)=>{
    if(!popup.IsOpen||list.Items.Count==0)return;
    if(e.Key==Key.Down){list.SelectedIndex=(list.SelectedIndex+1)%list.Items.Count;list.ScrollIntoView(list.SelectedItem);e.Handled=true;}
@@ -166,9 +172,29 @@ static class Suggestions {
    }finally{filtering=false;}
   }));
   combo.DropDownClosed+=delegate{view.Filter=null;};
+  CloseOnClickAway(combo,()=>combo.IsDropDownOpen,()=>combo.IsDropDownOpen=false);
   return next=>{var text=combo.Text;items=next.ToList();view=new ListCollectionView(items);combo.ItemsSource=view;combo.Text=text;};
  }
 
+ /// <summary>
+ /// Closes a list when the user clicks or scrolls anywhere else in the window, switches to another
+ /// window, or the owner hides. The list itself is its own window, so clicks inside it never reach here.
+ /// </summary>
+ internal static void CloseOnClickAway(FrameworkElement owner,Func<bool> isOpen,Action close){
+  Window host=null;
+  MouseButtonEventHandler down=(sender,e)=>{if(isOpen()&&!Inside(owner,e.OriginalSource as DependencyObject))close();};
+  MouseWheelEventHandler wheel=(sender,e)=>{if(isOpen()&&!Inside(owner,e.OriginalSource as DependencyObject))close();};
+  EventHandler away=(sender,e)=>{if(isOpen())close();};
+  Action detach=()=>{if(host==null)return;host.PreviewMouseDown-=down;host.PreviewMouseWheel-=wheel;host.Deactivated-=away;host.LocationChanged-=away;host=null;};
+  Action attach=()=>{var next=Window.GetWindow(owner);if(next==host)return;detach();host=next;if(host==null)return;host.PreviewMouseDown+=down;host.PreviewMouseWheel+=wheel;host.Deactivated+=away;host.LocationChanged+=away;};
+  owner.Loaded+=delegate{attach();};owner.Unloaded+=delegate{if(isOpen())close();detach();};
+  owner.IsVisibleChanged+=delegate{if(!owner.IsVisible&&isOpen())close();};
+  if(owner.IsLoaded)attach();
+ }
+ internal static bool Inside(DependencyObject owner,DependencyObject source){
+  while(source!=null){if(source==owner)return true;source=source is Visual||source is System.Windows.Media.Media3D.Visual3D?VisualTreeHelper.GetParent(source):LogicalTreeHelper.GetParent(source);}
+  return false;
+ }
  delegate bool EnumProc(IntPtr h,IntPtr p);
  [DllImport("user32.dll")]static extern bool EnumWindows(EnumProc proc,IntPtr p);
  [DllImport("user32.dll")]static extern bool IsWindowVisible(IntPtr h);

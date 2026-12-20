@@ -102,7 +102,7 @@ class CenterChecks {
   RenderSettings(exclusionsPreview,win,"configure-exclusions.png",680);
   // Live type-ahead: a real focused field lists this PC's running apps (checks\app-suggestions.png).
   {
-   var field=new TextBox{Width=420,Padding=new Thickness(9,6,9,6)};var suggestHost=new Window{Content=field,Width=460,Height=120,Left=40,Top=40,WindowStyle=WindowStyle.None,ShowActivated=true,Resources=win.Resources};
+   var field=new TextBox{Width=420,Padding=new Thickness(9,6,9,6)};var awayLabel=new TextBlock{Text="Elsewhere in Control Center",Height=40};var suggestRoot=new StackPanel();suggestRoot.Children.Add(field);suggestRoot.Children.Add(awayLabel);var suggestHost=new Window{Content=suggestRoot,Width=460,Height=120,Left=40,Top=40,WindowStyle=WindowStyle.None,ShowActivated=true,Resources=win.Resources};
    var suggestPopup=Suggestions.AttachApps(field);suggestHost.Show();suggestHost.Activate();System.Windows.Input.Keyboard.Focus(field);
    var until=DateTime.UtcNow.AddSeconds(8);
    while(DateTime.UtcNow<until&&!suggestPopup.IsOpen){var wait=new System.Windows.Threading.DispatcherFrame();var tick=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(150)};tick.Tick+=delegate{tick.Stop();wait.Continue=false;};tick.Start();System.Windows.Threading.Dispatcher.PushFrame(wait);if(field.Text.Length==0&&Suggestions.Apps(null).Count>0)field.Text="e";}
@@ -113,11 +113,15 @@ class CenterChecks {
     var firstPick=(AppSuggestion)((FrameworkElement)listed.Items[0]).Tag;
     field.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,PresentationSource.FromVisual(field),0,System.Windows.Input.Key.Enter){RoutedEvent=UIElement.PreviewKeyDownEvent});
     if(field.Text!=firstPick.Exe+", ")throw new Exception("Enter must insert the selected app: "+field.Text);
-    field.Text="e";var shown=(Border)suggestPopup.Child;suggestPopup.IsOpen=false;suggestPopup.Child=null;
+    field.Text="e";if(!suggestPopup.IsOpen)throw new Exception("Typing again must reopen suggestions");
+    Func<UIElement,System.Windows.Input.MouseButtonEventArgs> press=target=>new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0,System.Windows.Input.MouseButton.Left){RoutedEvent=UIElement.PreviewMouseDownEvent,Source=target};
+    field.RaiseEvent(press(field));if(!suggestPopup.IsOpen)throw new Exception("Clicking inside the field must keep suggestions open");
+    awayLabel.RaiseEvent(press(awayLabel));if(suggestPopup.IsOpen)throw new Exception("Clicking elsewhere in the window must close suggestions");
+    field.Text="";field.Text="e";var shown=(Border)suggestPopup.Child;suggestPopup.IsOpen=false;suggestPopup.Child=null;
     var frameBorder=new Border{Child=shown,Width=440,Background=ControlCenterTheme.Current.Brush("Surface"),Padding=new Thickness(8)};frameBorder.Measure(new Size(440,Double.PositiveInfinity));frameBorder.Arrange(new Rect(frameBorder.DesiredSize));frameBorder.UpdateLayout();
     var shot=new System.Windows.Media.Imaging.RenderTargetBitmap(880,(int)Math.Ceiling(frameBorder.ActualHeight)*2,192,192,System.Windows.Media.PixelFormats.Pbgra32);shot.Render(frameBorder);var encoder=new System.Windows.Media.Imaging.PngBitmapEncoder();encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(shot));
     using(var file=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"app-suggestions.png")))encoder.Save(file);
-    Console.WriteLine("PASS: typing in an app field lists "+listed.Items.Count+" matching apps; Enter inserts "+firstPick.Exe+".");
+    Console.WriteLine("PASS: typing in an app field lists "+listed.Items.Count+" matching apps; Enter inserts "+firstPick.Exe+"; clicking elsewhere closes the list.");
    }
    suggestHost.Close();
   }

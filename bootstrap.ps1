@@ -25,7 +25,8 @@
     [switch]$ConfigureTaskbar,
     [switch]$ResetSettings,
     [switch]$Windhawk,
-    [switch]$Btop
+    [switch]$Btop,
+    [switch]$Cursor
   )
   $ErrorActionPreference = 'Stop'
   $ProgressPreference = 'SilentlyContinue'
@@ -90,6 +91,7 @@
     if ($ResetSettings) { $arguments += '-ResetSettings' }
     if ($Windhawk) { $arguments += '-Windhawk' }
     if ($Btop) { $arguments += '-Btop' }
+    if ($Cursor) { $arguments += '-Cursor' }
     $process = Start-Process -FilePath $powershell -ArgumentList ($arguments -join ' ') -NoNewWindow -Wait -PassThru
     if ($process.ExitCode -ne 0) { throw "Rime installation failed (exit $($process.ExitCode)). Run the same command again to retry; your settings are kept." }
   } else {

@@ -43,7 +43,9 @@ param(
   # Install Windhawk (Windows customization mods) with WinGet if it is missing.
   [switch]$Windhawk,
   # Install btop4win with WinGet if it is missing, for the CPU and memory widgets.
-  [switch]$Btop
+  [switch]$Btop,
+  # Install the Bibata Modern Classic cursors for this user and apply them. The old pointers are backed up.
+  [switch]$Cursor
 )
 $ErrorActionPreference = 'Stop'
 $installMutex = New-Object Threading.Mutex($false, 'Local\RimeInstall')
@@ -644,6 +646,16 @@ if ($ConfigureTaskbar) {
     $changed = Set-RimeTaskbar $taskbarBackup
     Note "Taskbar: $(if (@($changed).Count) { $changed -join ', ' } else { 'already set up' }) (backup: $taskbarBackup)"
   } catch { Warn "The Windows taskbar was not changed: $($_.Exception.Message)" }
+}
+
+if ($Cursor) {
+  Step 'Bibata cursors'
+  try {
+    . (Join-Path $repo 'scripts\cursor.ps1')
+    $cursorBackup = Join-Path $BackupDir "windows-cursor\cursor-before-rime-$stamp.json"
+    $changed = @(Set-RimeCursor $cursorBackup)
+    Note "Cursor: $(if ($changed.Count) { ($changed -join ', ') + " (backup: $cursorBackup)" } else { 'Bibata Modern Classic already applied' })"
+  } catch { Warn "The Bibata cursors were not installed: $($_.Exception.Message)" }
 }
 
 if ($NoRestart) { Step 'Done (not restarted: -NoRestart)' } else {

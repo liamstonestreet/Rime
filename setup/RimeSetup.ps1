@@ -33,6 +33,7 @@ param(
   [switch]$ResetSettings,
   [switch]$Windhawk,
   [switch]$Btop,
+  [switch]$Cursor,
   # Development: replace install.ps1 with another script (for example a simulated installer).
   [string]$InstallScript,
   # Development: click through every page, save a PNG of each to this folder, then exit.
@@ -239,6 +240,7 @@ $CheckWorker = {
     $btopFound = @(Get-Command btop4win.exe -ErrorAction SilentlyContinue) + @(Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages') -Directory -Filter '*btop4win*' -ErrorAction SilentlyContinue) +
       @("$env:USERPROFILE\Apps\btop4win\btop4win.exe", "$env:LOCALAPPDATA\Programs\btop4win\btop4win.exe", "$env:USERPROFILE\scoop\apps\btop4win\current\btop4win.exe" | Where-Object { Test-Path -LiteralPath $_ })
     $sync.Facts.btopInstalled = [bool]$btopFound.Count
+    $sync.Facts.cursorApplied = [string](Get-ItemProperty -LiteralPath 'HKCU:\Control Panel\Cursors' -ErrorAction SilentlyContinue).'(default)' -eq 'Bibata Modern Classic'
     try { $sync.Facts.notificationsInstalled = [bool](Get-AppxPackage -Name 'NordRice.Notifications' -ErrorAction Stop | Select-Object -First 1) } catch { $sync.Facts.notificationsInstalled = $false }
     try {
       $bar = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StuckRects3' -Name Settings -ErrorAction Stop).Settings
@@ -264,7 +266,7 @@ $InstallWorker = {
   function Phase([string]$id, [string]$detail) { Emit 'phase' @{ id = $id; detail = $detail }; Log "--- $detail" }
   function Assert-NotCancelled { if ($sync.Cancel) { throw 'Setup was cancelled.' } }
   function Get-PhaseFor([string]$step) {
-    if ($step -match '^Installing$|^Windows app packaging|^Windows taskbar|^Installing Windhawk|^Installing btop4win|^GlazeWM config|^Skipping GlazeWM|^Session recovery|^Zebar startup|^Spicetify') { return 'configure' }
+    if ($step -match '^Installing$|^Windows app packaging|^Windows taskbar|^Installing Windhawk|^Installing btop4win|^Bibata cursors|^GlazeWM config|^Skipping GlazeWM|^Session recovery|^Zebar startup|^Spicetify') { return 'configure' }
     if ($step -match '^Checking prerequisites|^Installing |^Creating the initial') { return 'prereq' }
     if ($step -match '^Build dependencies|^Bridge tokens|^Building') { return 'build' }
     if ($step -match '^Starting|^Done') { return 'start' }
@@ -290,6 +292,7 @@ $InstallWorker = {
       '^Windows app packaging' { return 'Downloading Microsoft''s app packaging tools' }
       '^Installing Windhawk' { return 'Installing Windhawk (Windows may ask for approval)' }
       '^Installing btop4win' { return 'Installing btop4win' }
+      '^Bibata cursors' { return 'Installing the Bibata cursors' }
       '^Windows taskbar' { return 'Setting up the Windows taskbar (Explorer may restart)' }
       '^Starting' { return 'Starting Rime' }
     }
@@ -379,6 +382,7 @@ $InstallWorker = {
     if ($opt.ResetSettings) { $invoke += ' -ResetSettings' }
     if ($opt.Windhawk) { $invoke += ' -Windhawk' }
     if ($opt.Btop) { $invoke += ' -Btop' }
+    if ($opt.Cursor) { $invoke += ' -Cursor' }
     $wrapper = "[Console]::OutputEncoding = New-Object Text.UTF8Encoding `$false; `$global:ProgressPreference = 'SilentlyContinue'; try { $invoke; exit 0 } catch { Write-Host ('##RIME-ERROR## ' + `$_.Exception.Message); exit 1 }"
     Log "Running: $invoke"
     $info = New-Object Diagnostics.ProcessStartInfo
@@ -454,12 +458,12 @@ $InstallWorker = {
   }
 }
 
-function New-InstallOptions([bool]$startAtSignIn, [bool]$spicetifyOn, [bool]$notificationsOn, [bool]$noRestartOn, [bool]$taskbarOn, [bool]$resetOn, [bool]$windhawkOn, [bool]$btopOn) {
+function New-InstallOptions([bool]$startAtSignIn, [bool]$spicetifyOn, [bool]$notificationsOn, [bool]$noRestartOn, [bool]$taskbarOn, [bool]$resetOn, [bool]$windhawkOn, [bool]$btopOn, [bool]$cursorOn) {
   return @{
     IsLocal = $isLocal; SourceDir = $SourceDir; Repository = $Repository; Ref = $Ref; VersionLabel = $VersionLabel
     PackDir = $PackDir; LogPath = $logPath; PowerShell = $powershellExe; InstallScript = $InstallScript
     BackupDir = $(if ($isLocal) { $null } else { Join-Path $rimeData 'backups' })
-    StartAtSignIn = $startAtSignIn; Spicetify = $spicetifyOn; Notifications = $notificationsOn; NoRestart = $noRestartOn; Taskbar = $taskbarOn; ResetSettings = $resetOn; Windhawk = $windhawkOn; Btop = $btopOn
+    StartAtSignIn = $startAtSignIn; Spicetify = $spicetifyOn; Notifications = $notificationsOn; NoRestart = $noRestartOn; Taskbar = $taskbarOn; ResetSettings = $resetOn; Windhawk = $windhawkOn; Btop = $btopOn; Cursor = $cursorOn
   }
 }
 
@@ -480,7 +484,7 @@ function Invoke-ConsoleSetup {
     Write-Host ("  [{0}] {1}: {2}" -f $mark, $check.title, $result.detail) -ForegroundColor $color
   }
   if ($blocked) { throw 'Fix the items marked FAIL, then run setup again.' }
-  $worker = Start-Worker $InstallWorker @($sync, $queue, (New-InstallOptions $false $Spicetify.IsPresent $Notifications.IsPresent $NoRestart.IsPresent $ConfigureTaskbar.IsPresent $ResetSettings.IsPresent $Windhawk.IsPresent $Btop.IsPresent))
+  $worker = Start-Worker $InstallWorker @($sync, $queue, (New-InstallOptions $false $Spicetify.IsPresent $Notifications.IsPresent $NoRestart.IsPresent $ConfigureTaskbar.IsPresent $ResetSettings.IsPresent $Windhawk.IsPresent $Btop.IsPresent $Cursor.IsPresent))
   $outcome = $null
   while (-not $outcome) {
     $item = $null
@@ -990,6 +994,8 @@ function Build-Options {
   else { Add-OptionRow $ui.IntegrationOptions 'windhawk' 'Windhawk' 'Installs Windhawk with WinGet, for mods that customize Windows, such as the taskbar, Start menu and File Explorer. Windows asks for administrator approval.' $false $true $true }
   if ($facts.btopInstalled) { Add-OptionRow $ui.IntegrationOptions 'btop' 'btop4win system monitor' 'Clicking the CPU or memory widget opens btop4win, in a CPU or a memory view. Already on this PC.' $true $false $true 'Installed' }
   else { Add-OptionRow $ui.IntegrationOptions 'btop' 'btop4win system monitor' 'Installs btop4win with WinGet. Clicking the CPU or memory widget then opens it in a CPU or a memory view instead of Task Manager.' $false $true $true }
+  if ($facts.cursorApplied) { Add-OptionRow $ui.IntegrationOptions 'cursor' 'Bibata cursors' 'Already applied. Change pointers any time in Settings > Bluetooth & devices > Mouse > Mouse pointer.' $true $false $true 'Done' }
+  else { Add-OptionRow $ui.IntegrationOptions 'cursor' 'Bibata cursors' 'Downloads the Bibata Modern Classic cursors (about 11 MB) and applies them, for a softer, rounded pointer. No administrator approval. Your current pointers are backed up, and Windows'' mouse pointer settings can switch back any time.' $false $true $true }
   Update-Changes
 }
 function Update-Changes {
@@ -1010,6 +1016,7 @@ function Update-Changes {
   if ($toggles['signin'] -and $toggles['signin'].IsEnabled -and $toggles['signin'].IsChecked) { [void]$items.Add(@([char]0xE7E8, 'Add GlazeWM to your startup apps')) }
   if ($toggles['taskbar'] -and $toggles['taskbar'].IsEnabled -and $toggles['taskbar'].IsChecked) { [void]$items.Add(@([char]0xE75B, 'Set the Windows taskbar to bottom, auto-hide and no animation, then restart Explorer')) }
   if ($toggles['windhawk'] -and $toggles['windhawk'].IsEnabled -and $toggles['windhawk'].IsChecked) { [void]$items.Add(@([char]0xE896, 'Install Windhawk with WinGet (administrator approval)')) }
+  if ($toggles['cursor'] -and $toggles['cursor'].IsEnabled -and $toggles['cursor'].IsChecked) { [void]$items.Add(@([char]0xE7C9, 'Download the Bibata Modern Classic cursors and apply them. Your current pointers are backed up.')) }
   if ($toggles['btop'] -and $toggles['btop'].IsEnabled -and $toggles['btop'].IsChecked) { [void]$items.Add(@([char]0xE896, 'Install btop4win with WinGet for the CPU and memory widgets')) }
   if ($toggles['spicetify'] -and $toggles['spicetify'].IsChecked) { [void]$items.Add(@([char]0xE8D6, $(if ($facts.spicetifyInstalled) { 'Repair Spotify link copying and re-apply Spicetify' } else { 'Install the Spotify link extension and apply Spicetify' }))) }
   if ($facts.notificationsInstalled -and $toggles['notifications'] -and $toggles['notifications'].IsChecked) { [void]$items.Add(@([char]0xE7EF, 'Reinstall the Windows notifications companion')) }
@@ -1076,9 +1083,9 @@ function Start-Install {
   Reset-Phases
   $ui.InstallTitle.Text = if ($existingInstall) { 'Updating Rime' } else { 'Installing Rime' }
   $ui.InstallStatus.Text = 'Starting'
-  $opt = New-InstallOptions ([bool]($toggles['signin'].IsEnabled -and $toggles['signin'].IsChecked)) ([bool]$toggles['spicetify'].IsChecked) ([bool]$toggles['notifications'].IsChecked) (-not [bool]$toggles['launch'].IsChecked) ([bool]($toggles['taskbar'].IsEnabled -and $toggles['taskbar'].IsChecked)) ([bool]($toggles['reset'] -and $toggles['reset'].IsChecked)) ([bool]($toggles['windhawk'].IsEnabled -and $toggles['windhawk'].IsChecked)) ([bool]($toggles['btop'].IsEnabled -and $toggles['btop'].IsChecked))
+  $opt = New-InstallOptions ([bool]($toggles['signin'].IsEnabled -and $toggles['signin'].IsChecked)) ([bool]$toggles['spicetify'].IsChecked) ([bool]$toggles['notifications'].IsChecked) (-not [bool]$toggles['launch'].IsChecked) ([bool]($toggles['taskbar'].IsEnabled -and $toggles['taskbar'].IsChecked)) ([bool]($toggles['reset'] -and $toggles['reset'].IsChecked)) ([bool]($toggles['windhawk'].IsEnabled -and $toggles['windhawk'].IsChecked)) ([bool]($toggles['btop'].IsEnabled -and $toggles['btop'].IsChecked)) ([bool]($toggles['cursor'].IsEnabled -and $toggles['cursor'].IsChecked))
   $phaseRows['start'].FindName('Title').Text = if ($opt.NoRestart) { 'Finish up' } else { 'Start Rime' }
-  Write-SetupLog ("options: signin={0} spicetify={1} notifications={2} noRestart={3} taskbar={4} resetSettings={5} windhawk={6} btop={7}" -f $opt.StartAtSignIn, $opt.Spicetify, $opt.Notifications, $opt.NoRestart, $opt.Taskbar, $opt.ResetSettings, $opt.Windhawk, $opt.Btop)
+  Write-SetupLog ("options: signin={0} spicetify={1} notifications={2} noRestart={3} taskbar={4} resetSettings={5} windhawk={6} btop={7} cursor={8}" -f $opt.StartAtSignIn, $opt.Spicetify, $opt.Notifications, $opt.NoRestart, $opt.Taskbar, $opt.ResetSettings, $opt.Windhawk, $opt.Btop, $opt.Cursor)
   $state.Worker = Start-Worker $InstallWorker @($sync, $queue, $opt)
   Show-Page 3
 }

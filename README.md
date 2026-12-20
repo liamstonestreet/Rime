@@ -159,6 +159,7 @@ Rime runs without Spotify, Discord, Obsidian, Google services, or Windhawk.
 - **Google calendars:** use multiple private iCal feeds for read-only events without Google Cloud, or configure desktop OAuth for Google Calendar and Tasks. Accounts are never connected automatically. [Guide](docs/google-calendar.md).
 - **Wallpaper-tinted app backgrounds:** optional Windhawk Translucent Windows integration with exclusions and rollback. Support varies by app. [Guide](docs/app-window-tint.md).
 - **System monitor:** without btop4win, the CPU and memory widgets open Task Manager. Turn on **btop4win system monitor** in setup (or pass `-Btop`) to install it with WinGet. The CPU widget then opens btop with the CPU graph and process list, and the memory widget with memory and the process list. These are btop presets; install.ps1 finds them in `btop.conf` next to btop4win.exe and appends any that are missing, changing nothing else.
+- **Cursors:** turn on **Bibata cursors** in setup (or pass `-Cursor`) to download the [Bibata Modern Classic](https://github.com/ful1e5/Bibata_Cursor) pointers and apply them for your account, with no administrator approval. Your previous pointers are saved under `backups\windows-cursor`, and Settings > Bluetooth & devices > Mouse > Mouse pointer switches back any time.
 
 ## Troubleshooting and development
 

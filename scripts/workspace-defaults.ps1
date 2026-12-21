@@ -7,7 +7,7 @@
 #   4 Code          Visual Studio Code, IntelliJ IDEA
 #   5 Terminal      Windows Terminal
 #   6 Games         Steam
-# Workspaces 7-9 and 0 start empty; 9 and 0 are bound to the second monitor. Apps that are not installed are left out; the workspace editor
+# Workspaces 7-9 and 0 start empty; 1-8 are bound to the main monitor, 9 and 0 to the second. Apps that are not installed are left out; the workspace editor
 # in Control Center adds them later.
 
 $script:RimeWorkspaceCategories = @(
@@ -70,12 +70,13 @@ function New-RimeWorkspaceDefaults($StartApps, $Browser) {
       }
       [void]$apps.Add([pscustomobject]$rule)
     }
-    $label = if ($category) { $category.label } else { $name }
+    $label = if ($category) { $category.label } elseif ($name -eq '0') { '2nd Monitor' } else { $name }
     $entry = [ordered]@{ name = $name; label = $label }
-    # 9 and 0 belong to the second monitor. GlazeWM gives a monitor a workspace bound to it first,
-    # so the second screen opens on 9 rather than taking 2 from the main screen. With one monitor
-    # the binding has no effect.
-    if ($name -in '9', '0') { $entry.monitor = 2 }
+    # 1-8 belong to the main monitor, 9 and 0 to the second. An unbound workspace opens on whichever
+    # monitor has focus, so 5 could land on the second screen. GlazeWM also gives a monitor a workspace
+    # bound to it first, so the second screen opens on 9 rather than taking 2 from the main screen.
+    # With one monitor the bindings have no effect.
+    $entry.monitor = if ($name -in '9', '0') { 2 } else { 1 }
     $entry.apps = @($apps)
     [void]$workspaces.Add([pscustomobject]$entry)
   }

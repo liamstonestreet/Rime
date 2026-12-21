@@ -10,7 +10,7 @@
     },
     {
       "name": "2",
-      "label": "Media",
+      "label": "Chat & Media",
       "monitor": 1,
       "apps": [
         { "id": "spotify", "catalogPattern": "^Spotify$", "processPattern": "^Spotify$" },
@@ -85,7 +85,7 @@
     },
     {
       "name": "0",
-      "label": "Monitor 2",
+      "label": "2nd Monitor",
       "monitor": 2,
       "keepAlive": true,
       "apps": [

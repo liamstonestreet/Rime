@@ -36,7 +36,7 @@ Setup installs the latest published release, or the newest commit on `main` when
 %USERPROFILE%\.glzr\zebar\rime
 ```
 
-Existing Rime settings and bridge tokens are preserved. GlazeWM configuration changes are backed up. Fresh installs start with workspace categories (1 Work, 2 Chat & Media, 3 AI, 4 Code, 5 Terminal, 6 Games) that route your installed apps there: your default browser, Spotify and chat apps, Claude/ChatGPT, VS Code/IntelliJ, Windows Terminal and Steam. Workspaces 9 and 0 are bound to the second monitor, so it opens on 9. They also use the bundled wallpaper library. Git and Visual Studio are not required.
+Existing Rime settings and bridge tokens are preserved. GlazeWM configuration changes are backed up. Fresh installs start with workspace categories (1 Work, 2 Chat & Media, 3 AI, 4 Code, 5 Terminal, 6 Games) that route your installed apps there: your default browser, Spotify and chat apps, Claude/ChatGPT, VS Code/IntelliJ, Windows Terminal and Steam. Workspaces 1-8 are bound to the main monitor and 9 and 0 to the second, so it opens on 9. The bar starts floating, with a gradient outline. They also use the bundled wallpaper library. Git and Visual Studio are not required.
 
 **Requirements:** 64-bit Windows 10/11 with .NET Framework 4.8 and its compiler, an internet connection, and permission to install missing applications. Windows may request administrator approval for dependencies. Portable/custom app locations and managed Windows policies may require manual setup.
 

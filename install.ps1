@@ -482,17 +482,20 @@ if ($SkipGlazeConfig) { Step 'Skipping GlazeWM config (-SkipGlazeConfig)' } else
     }
   }
   # GlazeWM's default 60px top gap leaves room for a bar that does not reserve screen space. Rime's
-  # bar reserves its own height, so that default doubles the space below the bar. Match the side
-  # gap instead. Only the untouched default is changed; "Gap below the bar" in Control Center edits it.
+  # bar reserves its own height, so that default doubles the space below the bar. While it is still
+  # there, use Rime's 12px gap at every edge. Side gaps someone changed from GlazeWM's 20px are kept,
+  # and the top then matches them. Control Center edits both.
   $outer = [regex]::Match($config, "(?m)^[ \t]+outer_gap:[ \t]*\r?\n((?:[ \t]+(?:#.*|\w+:.*)\r?\n?)+)")
   if ($outer.Success) {
     $block = $outer.Groups[1]
     $top = [regex]::Match($block.Value, "(?m)^([ \t]+top:[ \t]*)'60px'")
     $side = [regex]::Match($block.Value, "(?m)^[ \t]+left:[ \t]*'(\d+)px'")
     if ($top.Success) {
-      $gap = if ($side.Success) { [int]$side.Groups[1].Value } else { 20 }
-      $config = $config.Remove($block.Index + $top.Index, $top.Length).Insert($block.Index + $top.Index, "$($top.Groups[1].Value)'$($gap)px'")
-      $added += "top gap $($gap)px (matches the sides; the bar reserves its own space)"
+      $gap = if ($side.Success -and [int]$side.Groups[1].Value -ne 20) { [int]$side.Groups[1].Value } else { 12 }
+      $edges = [regex]::Replace($block.Value, "(?m)^([ \t]+(?:left|right|bottom):[ \t]*)'20px'", "`$1'12px'")
+      $edges = [regex]::Replace($edges, "(?m)^([ \t]+top:[ \t]*)'60px'", "`${1}'$($gap)px'")
+      $config = $config.Remove($block.Index, $block.Length).Insert($block.Index, $edges)
+      $added += "window gaps at the screen edges ($($gap)px on top; the bar reserves its own space)"
     }
   }
   if ($config -ne $original) {

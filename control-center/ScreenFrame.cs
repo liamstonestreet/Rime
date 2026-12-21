@@ -43,7 +43,7 @@ static class ScreenFrame {
 
  public static void Start(){
   StartBarIndicator();
-  if(started)return;started=true;++generation;PersistBarHeight();observedMonitors.Clear();appliedThickness=BarAppearance.Settings.frame; // the gaps already include it
+  if(started)return;started=true;++generation;PersistBarHeight();observedMonitors.Clear();appliedThickness=BarAppearance.Settings.FrameWidth; // the gaps already include it
   BarAppearance.Changed+=Changed;BarDocking.Changed+=QueueRedraw;
   repaint=()=>Rebuild(false);ControlCenterTheme.Current.Changed+=repaint;FrostMaterial.Rendered+=repaint; // repaint with everything else
   poll=new DispatcherTimer{Interval=TimeSpan.FromSeconds(2)};poll.Tick+=delegate{PersistBarHeight();Rebuild(false);};poll.Start();
@@ -62,7 +62,7 @@ static class ScreenFrame {
 
  /// <summary>Grows (or shrinks) GlazeWM's left, right and bottom outer gaps by the change in frame thickness.</summary>
  static void SyncGaps(){
-  int next=BarAppearance.Settings.frame,delta=next-appliedThickness;if(delta==0)return;
+  int next=BarAppearance.Settings.FrameWidth,delta=next-appliedThickness;if(delta==0)return;
   try{
    var changes=new Dictionary<string,string>();
    foreach(var side in new[]{"left","right","bottom"}){var path="gaps/outer_gap/"+side;changes[path]="'"+Math.Max(0,Px(GlazeConfig.Get(path))+delta)+"px'";}
@@ -75,12 +75,12 @@ static class ScreenFrame {
   if(!started||rebuilding)return;rebuilding=true;try{
   var s=BarAppearance.Settings;var bars=Bars();
   // Windows follow the layout (thickness, monitors, bars); everything else repaints the existing windows.
-  var layout=s.frame+"|"+String.Join(";",bars.Select(b=>b.ToString()));
+  var layout=s.FrameWidth+"|"+String.Join(";",bars.Select(b=>b.ToString()));
   bool geometryChanged=layout!=layoutKey;
   if(force||geometryChanged){
    layoutKey=layout;lookKey=null;
    foreach(var pane in panes)pane.Close();panes.Clear();
-   if(s.frame>0)foreach(var bar in bars)panes.Add(new Pane(bar,s.frame));
+   if(s.FrameWidth>0)foreach(var bar in bars)panes.Add(new Pane(bar,s.FrameWidth));
   }
   var look=s.radius+"|"+s.edgeStyle+"|"+s.grain+"|"+ControlCenterTheme.Current.Revision+"|"+FrostStamp();
   foreach(var pane in panes)pane.EnsurePlacement();

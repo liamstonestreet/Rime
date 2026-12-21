@@ -239,7 +239,7 @@ The source tree is the workshop. The installed pack normally lives at `%USERPROF
 | `public/rice-widgets.json` → installed `rice-widgets.json` | Widget visibility, three-zone order, groups and explicit spacers (with legacy two-lane migration). |
 | `control-center/control-center-layout.json` | CC tab-motion timing settings. |
 | `control-center/control-center-styles.xaml` | Native control templates and styles. |
-| Installed `bar-appearance.json` | Fonts, tint, frost, radius, motion, CC dimensions, player/ribbon settings and lock-screen preferences. |
+| Installed `bar-appearance.json` | Fonts, tint, frost, radius, motion, bar style and margins, workspace number style, CC dimensions, player/ribbon settings and lock-screen preferences. |
 | `indicator-keys.json` | Workspace/wallpaper indicator hold keys. |
 | `wallpapers.json` | Wallpaper library path and timed-cycle bindings. |
 | Installed `wallpaper-browser.json` | Last wallpaper category and per-category selected paths. |

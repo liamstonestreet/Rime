@@ -3,6 +3,7 @@
 // its own colors. Frost is the blurred wallpaper, rendered by the control center: each monitor's
 // top strip arrives as a data URL, and the bar shows the one under it beneath its tint.
 import { toScreen } from './screen';
+import {createSignal} from 'solid-js';
 import {applyTheme, applyFrost, type ThemeTransition} from './theme-transition';
 import {normalizeGuiScale} from './gui-scale';
 import {edgeMetrics} from './edge-metrics';
@@ -23,9 +24,21 @@ export interface Appearance {
   frame?: number;
   motion?: number;
   motionStyle?: string;
+  barStyle?: string;
+  barMarginLeft?: number;
+  barMarginRight?: number;
+  barMarginTop?: number;
+  workspaceShape?: string;
+  workspaceShow?: string;
+  workspaceSize?: number;
+  workspaceGap?: number;
   palette?: Record<string, string> | null;
   transition?: ThemeTransition | null;
 }
+
+// Which workspace numbers the bar shows: standard (1-5 and the one on screen), occupied or all.
+const [workspaceShowSignal, setWorkspaceShow] = createSignal('standard');
+export const workspaceShow = workspaceShowSignal;
 
 const style = document.createElement('style');
 let applied = '';
@@ -74,16 +87,25 @@ export function applyAppearance(appearance: Appearance) {
   const round = Math.min(200, Math.max(0, appearance.radius ?? 100)) / 100;
   const speed = Math.min(200, Math.max(0, appearance.motion ?? 100)) / 100;
   document.documentElement.dataset.motion = speed > 0 ? 'on' : 'off';
+  document.documentElement.dataset.wsShape = ['pill', 'square', 'underline'].includes(appearance.workspaceShape ?? '') ? appearance.workspaceShape : 'circle';
+  setWorkspaceShow(['occupied', 'all'].includes(appearance.workspaceShow ?? '') ? appearance.workspaceShow! : 'standard');
+  const wsScale = Math.min(140, Math.max(80, appearance.workspaceSize ?? 100)) / 100, wsGap = Math.min(12, Math.max(0, appearance.workspaceGap ?? 4));
+  const workspaceVars = `;--ws-scale:${wsScale};--ws-gap:${wsGap}px`;
   const motionVars = speed > 0 ? `;--motion-time:${1 / speed}` + (appearance.motionStyle === 'springy' ? ';--motion-ease:cubic-bezier(.34,1.56,.64,1)' : '') : '';
   // Screen frame: the edge line stops at the frame and curves down into the frame's own line, which
   // continues the same circle below the bar (control-center/ScreenFrame.cs: 16px inner corner at 100%).
   const frame = Math.min(24, Math.max(0, appearance.frame ?? 0));
+  // Floating bar: rounded and inset. Margins are 0 for the edge-to-edge bar, which ignores them.
+  const floating = appearance.barStyle === 'floating';
+  document.documentElement.dataset.bar = floating ? 'floating' : 'attached';
+  const margin = (value?: number) => floating ? Math.min(32, Math.max(0, value ?? 6)) : 0;
+  const barVars = `;--bar-left:${margin(appearance.barMarginLeft)}px;--bar-right:${margin(appearance.barMarginRight)}px;--bar-top:${margin(appearance.barMarginTop)}px;--bar-radius:${Math.min(16 * round, 25 * guiScale)}px`;
   // The WebView's current drawable viewport is authoritative during resizes.
   // A previous native snapshot must not pull this edge back to the old height.
   const frameRadius=frame>0?16*round:0;
   const edge = edgeMetrics(window.innerHeight,d,undefined,frameRadius);
   const frameVars = `;--frame:${frame}px;--frame-radius:${frameRadius}px;--edge-line:${edge.line}px;--edge-dpr:${d};--edge-snap:${edge.offset}px;--edge-source-height:${edge.sourceHeight}px;--edge-source-bottom:${edge.bottom}px`;
-  style.textContent = `:root{--bar-opacity:${opacity};--gui-scale:${guiScale};--round:${round}${contrastVars}${motionVars}${grainVars}${frostVars}${frameVars}}`;
+  style.textContent = `:root{--bar-opacity:${opacity};--gui-scale:${guiScale};--round:${round}${contrastVars}${workspaceVars}${barVars}${motionVars}${grainVars}${frostVars}${frameVars}}`;
   // While matching is enabled, an incomplete reconnect snapshot must retain the last good theme.
   if(!appearance.wallpaperColors)applyTheme(null,null);
   else if(appearance.palette&&Object.keys(appearance.palette).length)

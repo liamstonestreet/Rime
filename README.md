@@ -147,6 +147,8 @@ Focus sessions support custom work/break timers and an optional goal. Distractio
 | Apply/cancel wallpaper | Release the hold key / Escape |
 | Toggle Notifications | Win+Shift+N or click the bell |
 
+The bar can span the screen edge to edge or float with rounded corners: set the style and its left, right and top margins in **Appearance > Bar style & margins**.
+
 Indicator hold keys and the notification shortcut are editable in **Configure > Keyboard shortcuts**. These are separate from GlazeWM's workspace bindings.
 
 ## Optional integrations

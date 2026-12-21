@@ -113,10 +113,10 @@ sealed class NotificationPopupWindow:Window,IDisposable {
   var settings=BarAppearance.Settings;double scale=anchor.Scale,line=Math.Floor(3*scale+1e-6)/scale;
   // The native bar surface is authoritative for both bell and keyboard opens.
   int barBottom=ScreenFrame.BarBottom(monitor,scale);
-  var area=NotificationStripGeometry.AttachedBounds(monitor,barBottom,scale,settings.frame);
-  contentWidth=Math.Min(480,Math.Max(240,monitor.Width/scale-24));Width=contentWidth+(settings.frame>0?NotificationStripGeometry.Wing:0);MaxHeight=Double.PositiveInfinity;
+  var area=NotificationStripGeometry.AttachedBounds(monitor,barBottom,scale,settings.FrameWidth);
+  contentWidth=Math.Min(480,Math.Max(240,monitor.Width/scale-24));Width=contentWidth+(settings.FrameWidth>0?NotificationStripGeometry.Wing:0);MaxHeight=Double.PositiveInfinity;
   var content=(StackPanel)surface.Child;var tools=content.Children[0];surface.Width=contentWidth;double innerWidth=Math.Max(1,contentWidth-surface.Padding.Left-surface.Padding.Right);tools.Measure(new Size(innerWidth,Double.PositiveInfinity));
-  drawerHeight=Height=area.Height/scale;surface.Margin=new Thickness(0,settings.frame>0?NotificationStripGeometry.Join:0,0,0);view.FitList(Math.Max(0,Height-surface.Margin.Top-settings.frame-surface.Padding.Top-surface.Padding.Bottom-tools.DesiredSize.Height),innerWidth,true);
+  drawerHeight=Height=area.Height/scale;surface.Margin=new Thickness(0,settings.FrameWidth>0?NotificationStripGeometry.Join:0,0,0);view.FitList(Math.Max(0,Height-surface.Margin.Top-settings.FrameWidth-surface.Padding.Top-surface.Padding.Bottom-tools.DesiredSize.Height),innerWidth,true);
   var point=new System.Drawing.Point(area.Left,area.Top);hostX=point.X;hostY=point.Y;root.Width=Width;root.Height=Height;root.Clip=new RectangleGeometry(new Rect(0,0,Width,Height));
   var handle=new WindowInteropHelper(this).Handle;if(handle!=IntPtr.Zero)SetWindowPos(handle,IntPtr.Zero,point.X,point.Y,(int)Math.Ceiling(Width*scale),(int)Math.Ceiling(Height*scale),0x0014);
   var backing=FrostFile.Behind(point.X,point.Y,Width*scale,Height*scale);backingAvailable=backing!=null;material=backing==null?B("Panel"):FrostFile.Under(backing,B("Panel"));shell.Stroke=settings.edgeStyle=="none"?Brushes.Transparent:settings.edgeStyle=="gradient"?ControlCenterTheme.Current.Gradient("Accent","Partner",new Point(0,0),new Point(monitor.Width/scale,0)):B("Edge");shell.StrokeThickness=line;
@@ -124,13 +124,13 @@ sealed class NotificationPopupWindow:Window,IDisposable {
 
  }finally{placing=false;}}
  void UpdateShape(bool force){if(disposed||anchor==null)return;double depth=Math.Max(0,Math.Min(contentWidth,Math.Round((contentWidth+slide.X)*anchor.Scale)/anchor.Scale));if(!force&&Math.Abs(depth-drawnDepth)<.05)return;drawnDepth=depth;
-  double radius=16*BarAppearance.Settings.radius/100.0;int frame=BarAppearance.Settings.frame;
+  double radius=16*BarAppearance.Settings.radius/100.0;int frame=BarAppearance.Settings.FrameWidth;
   var shape=NotificationStripGeometry.AttachedOutline(drawerHeight,depth,shell.StrokeThickness,radius,frame);
   var fillShape=NotificationStripGeometry.AttachedOutline(drawerHeight,depth,0,radius,frame);
   // Paint the material in a full-host rectangle, just like ScreenFrame. A Path
   // fill uses its geometry bounds, which changes texture mapping at the wings.
   shell.Fill=null;frost.Fill=material;frost.Clip=fillShape;shell.Data=shape;grain.Clip=fillShape;contentClip.Clip=fillShape;glow.Clip=fillShape;((System.Windows.Shapes.Path)((Grid)glow).Children[0]).Data=shape;
-  if(IsVisible){bool joined=BarAppearance.Settings.frame>0&&depth>shell.StrokeThickness;int right=hostX+(int)Math.Ceiling((depth+NotificationStripGeometry.Wing)*anchor.Scale);NotificationPopup.SetBarGap(hostX,right,hostY,joined);ScreenFrame.SetNotificationGap(joined?(System.Drawing.Rectangle?)new System.Drawing.Rectangle(monitor.Left,hostY,right-monitor.Left,(int)Math.Ceiling(Height*anchor.Scale)):null);}
+  if(IsVisible){bool joined=BarAppearance.Settings.FrameWidth>0&&depth>shell.StrokeThickness;int right=hostX+(int)Math.Ceiling((depth+NotificationStripGeometry.Wing)*anchor.Scale);NotificationPopup.SetBarGap(hostX,right,hostY,joined);ScreenFrame.SetNotificationGap(joined?(System.Drawing.Rectangle?)new System.Drawing.Rectangle(monitor.Left,hostY,right-monitor.Left,(int)Math.Ceiling(Height*anchor.Scale)):null);}
 
  }
  TimeSpan lastSlideFrame=TimeSpan.MinValue;

@@ -93,8 +93,8 @@ static class GlazeTab {
   Slider(panel,"Fade unfocused windows",fade,60,v=>apply(new Dictionary<string,string>{{"window_effects/other_windows/transparency/enabled",v>0?"true":"false"},{"window_effects/other_windows/transparency/opacity","'"+(100-v)+"%'"}}));
   Slider(panel,"Gap between windows",Number(get("gaps/inner_gap"),20),40,v=>apply(new Dictionary<string,string>{{"gaps/inner_gap","'"+v+"px'"}}),"px");
   // With a screen frame, the config's edge gaps include its thickness (ScreenFrame); the slider shows the gap inside it.
-  int frame=BarAppearance.Settings.frame;
-  Slider(panel,"Gap at screen edges",Math.Max(0,Number(get("gaps/outer_gap/left"),20)-frame),40,v=>{var g="'"+(v+BarAppearance.Settings.frame)+"px'";apply(new Dictionary<string,string>{{"gaps/outer_gap/left",g},{"gaps/outer_gap/right",g},{"gaps/outer_gap/bottom",g}});},"px");
+  int frame=BarAppearance.Settings.FrameWidth;
+  Slider(panel,"Gap at screen edges",Math.Max(0,Number(get("gaps/outer_gap/left"),20)-frame),40,v=>{var g="'"+(v+BarAppearance.Settings.FrameWidth)+"px'";apply(new Dictionary<string,string>{{"gaps/outer_gap/left",g},{"gaps/outer_gap/right",g},{"gaps/outer_gap/bottom",g}});},"px");
   Slider(panel,"Gap below the bar",Number(get("gaps/outer_gap/top"),12),40,v=>apply(new Dictionary<string,string>{{"gaps/outer_gap/top","'"+v+"px'"}}),"px");
   }return panel;
  }

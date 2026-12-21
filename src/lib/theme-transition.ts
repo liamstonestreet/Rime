@@ -17,7 +17,7 @@ export function applyFrost(image:string,height:number,transition?:ThemeTransitio
   if(!previous||!image||!transition||transition.duration<=0||Date.now()>=transition.startsAt+transition.duration||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const bar=document.querySelector('.rime-frost-bar');if(!bar)return;
   frostLayer=document.createElement('div');frostLayer.className='rime-theme-frost';frostLayer.setAttribute('aria-hidden','true');
-  frostLayer.style.background=`linear-gradient(color-mix(in srgb, var(--nord-0) calc(var(--bar-opacity) * 100%), transparent),color-mix(in srgb, var(--nord-0) calc(var(--bar-opacity) * 100%), transparent)),url(${previous}) 0 0/100vw ${previousHeight}px no-repeat`;
+  frostLayer.style.background=`linear-gradient(color-mix(in srgb, var(--nord-0) calc(var(--bar-opacity) * 100%), transparent),color-mix(in srgb, var(--nord-0) calc(var(--bar-opacity) * 100%), transparent)),url(${previous}) calc(-1 * var(--bar-left,0px)) calc(-1 * var(--bar-top,0px))/100vw ${previousHeight}px no-repeat`;
   if(interrupted)frostLayer.appendChild(interrupted);
   bar.prepend(frostLayer);
   const layer=frostLayer;

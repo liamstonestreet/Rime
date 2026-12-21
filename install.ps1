@@ -368,6 +368,8 @@ $widget = $pack.widgets | Where-Object name -eq 'glazewm'
 $guiScale=100
 try{$savedAppearance=Get-Content (Join-Path $PackDir 'bar-appearance.json') -Raw|ConvertFrom-Json;if($savedAppearance.guiScale -is [ValueType]){$guiScale=[Math]::Round([Math]::Max(75,[Math]::Min(125,[int]$savedAppearance.guiScale))/5,[MidpointRounding]::AwayFromZero)*5}}catch{}
 $barHeight=[Math]::Round(50*$guiScale/100,[MidpointRounding]::AwayFromZero)
+# A floating bar's top margin is part of its window (AppearanceSettings.BarHeight).
+if($savedAppearance -and $savedAppearance.barStyle -eq 'floating'){$barHeight+=if($savedAppearance.barMarginTop -is [ValueType]){[Math]::Max(0,[Math]::Min(32,[int]$savedAppearance.barMarginTop))}else{6}}
 foreach($preset in $widget.presets){if($preset.name -eq 'default'){$preset.height="$($barHeight)px"}}
 
 $widget.privileges.shellCommands = @(
@@ -466,6 +468,18 @@ if ($SkipGlazeConfig) { Step 'Skipping GlazeWM config (-SkipGlazeConfig)' } else
   if ($keys.Success -and $config -notmatch "(?mi)^[ \t]+bindings:.*['""]alt\+shift\+enter['""]") {
     $nl = if ($config.Contains("`r`n")) { "`r`n" } else { "`n" }
     $config = $config.Insert($keys.Index + $keys.Length, "  # rime File Explorer (install.ps1)$nl  - commands: ['shell-exec explorer']$nl    bindings: ['alt+shift+enter']$nl"); $added += 'Alt+Shift+Enter File Explorer'
+  }
+  # GlazeWM's own keybindings stop at workspace 9. Give Rime's workspace 0 the same two: Alt+0 shows
+  # it, Alt+Shift+0 moves the focused window there. Never replaces a binding already on either key.
+  $hasZero = $false
+  try { $hasZero = @((Get-Content $workspacesFile -Raw | ConvertFrom-Json).workspaces | Where-Object { $_.name -eq '0' }).Count -gt 0 } catch {}
+  if ($hasZero) {
+    foreach ($bind in @(@('alt+shift+0', "'move --workspace 0', 'focus --workspace 0'"), @('alt+0', "'focus --workspace 0'"))) {
+      $keys = [regex]::Match($config, '(?m)^keybindings:[ \t]*\r?\n')
+      if (-not $keys.Success -or $config -match "(?mi)^[ \t]+bindings:.*['""]$([regex]::Escape($bind[0]))['""]") { continue }
+      $nl = if ($config.Contains("`r`n")) { "`r`n" } else { "`n" }
+      $config = $config.Insert($keys.Index + $keys.Length, "  # rime workspace 0 (install.ps1)$nl  - commands: [$($bind[1])]$nl    bindings: ['$($bind[0])']$nl"); $added += "$($bind[0]) for workspace 0"
+    }
   }
   # GlazeWM's default 60px top gap leaves room for a bar that does not reserve screen space. Rime's
   # bar reserves its own height, so that default doubles the space below the bar. Match the side

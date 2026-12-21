@@ -34,7 +34,7 @@ sealed class ThemeCoordinator:IDisposable {
  public string FontSnapshot(){return publisher.FontSnapshot(Settings);}
  public string Snapshot(){AppearanceSettings now;Dictionary<string,string> colors;ThemeTransitionData fade;long revision;
   lock(gate){now=(previewSettings??settings).Copy();colors=now.wallpaperColors?Copy(palette):null;fade=Copy(transition);revision=appearanceRevision;}
-  return new JavaScriptSerializer{MaxJsonLength=8*1024*1024}.Serialize(new{appearance=new{revision,barHeight=now.BarHeight,now.guiScale,now.fontFamily,now.transparency,now.surfaceContrast,now.wallpaperColors,now.radius,now.edgeStyle,now.frame,now.motion,now.motionStyle,grainOpacity=now.grain/100.0*.3,bars=host.BarBounds,frost=now.frost?host.FrostStrips:null,palette=colors,transition=fade}});
+  return new JavaScriptSerializer{MaxJsonLength=8*1024*1024}.Serialize(new{appearance=new{revision,barHeight=now.BarHeight,now.guiScale,now.fontFamily,now.transparency,now.surfaceContrast,now.wallpaperColors,now.radius,now.edgeStyle,frame=now.FrameWidth,now.barStyle,now.barMarginLeft,now.barMarginRight,now.barMarginTop,now.motion,now.motionStyle,now.workspaceShape,now.workspaceShow,now.workspaceSize,now.workspaceGap,grainOpacity=now.grain/100.0*.3,bars=host.BarBounds,frost=now.frost?host.FrostStrips:null,palette=colors,transition=fade}});
  }
  void PublishState(){publisher.Publish(()=>Settings,Snapshot);}
  bool Current(long generation){lock(gate)return !disposed&&generation==Interlocked.Read(ref requested);}

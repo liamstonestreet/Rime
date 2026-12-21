@@ -134,7 +134,7 @@ html[data-edge="none"]:not(.locked-in) .rime-horizontal-edge {display:none;}
 .duration-300 {transition-duration:calc(300ms * var(--motion-time, 1));}
 html[data-motion="off"] * {transition:none !important;animation:none !important;}
 /* Frosted glass: the tint over this monitor's blurred-wallpaper strip. Lock-in keeps its opaque look. */
-html.frost:not(.locked-in) .rime-frost-bar {background:linear-gradient(color-mix(in srgb, var(--nord-0) calc(var(--bar-opacity) * 100%), transparent),color-mix(in srgb, var(--nord-0) calc(var(--bar-opacity) * 100%), transparent)),var(--frost-image) 0 0/100vw var(--frost-height) no-repeat;}
+html.frost:not(.locked-in) .rime-frost-bar {background:linear-gradient(color-mix(in srgb, var(--nord-0) calc(var(--bar-opacity) * 100%), transparent),color-mix(in srgb, var(--nord-0) calc(var(--bar-opacity) * 100%), transparent)),var(--frost-image) calc(-1 * var(--bar-left,0px)) calc(-1 * var(--bar-top,0px))/100vw var(--frost-height) no-repeat;}
 .rime-frost-bar::before {content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--grain-image,none) 0 0/var(--grain-size,128px) repeat;image-rendering:pixelated;opacity:var(--grain-opacity,0);}
 .locked-in .rime-frost-bar::before {display:none;}
 /* Edge style (Rice tab). The glow is an inner shadow on the bar, not on the line, so it survives the
@@ -363,3 +363,29 @@ html:is(.center-gap,.notification-gap) .rime-frost-bar::after {mask-image:var(--
 .rime-scaled-content .rime-row-region {overflow:hidden;}
 .rime-scaled-content .rime-row-content {white-space:nowrap;}
 .rime-scaled-content .rime-clock-button {white-space:nowrap;flex-shrink:0;}
+
+/* Workspace numbers (Control Center > Appearance > Bar workspaces). Size scales the number and its
+   outline; spacing is the gap between buttons; the shape is set on the root as data-ws-shape. */
+.rime-workspaces { gap: var(--ws-gap, 4px); }
+.rime-frost-bar .workspace-circle { width: calc(24px * var(--ws-scale, 1)); height: calc(24px * var(--ws-scale, 1)); font-size: calc(14px * var(--ws-scale, 1)); }
+[data-ws-shape="pill"] .rime-frost-bar .workspace-circle { width: calc(36px * var(--ws-scale, 1)); }
+[data-ws-shape="square"] .rime-frost-bar .workspace-circle { border-radius: calc(6px * var(--ws-scale, 1) * var(--round, 1)); }
+[data-ws-shape="underline"] .rime-frost-bar .workspace-circle { border-radius: 0; background: transparent !important; box-shadow: none; }
+[data-ws-shape="underline"] .rime-frost-bar .rime-workspace-button.focused .workspace-circle { color: var(--workspace-accent); font-weight: 600; box-shadow: inset 0 -2px 0 var(--workspace-accent); }
+[data-ws-shape="underline"] .rime-frost-bar .rime-workspace-button:not(.focused):not(:disabled):hover .workspace-circle { color: var(--nord-6); }
+[data-ws-shape="square"] .rime-alt-ring { border-radius: calc(8px * var(--round, 1)); }
+[data-ws-shape="underline"] .rime-alt-ring { border-radius: calc(4px * var(--round, 1)); }
+
+/* Floating bar (Control Center > Appearance > Bar style & margins). The window stays docked across the
+   whole screen and is taller by the top margin; the bar is drawn inset inside it. Its outline takes the
+   place of the bottom line, on the same pixel rows, so the control center still joins it. */
+html[data-bar="floating"] .rime-frost-bar.rime-layout-v2 {position:absolute;left:var(--bar-left);right:var(--bar-right);top:var(--bar-top);width:auto;height:calc(100vh - var(--bar-top) - var(--edge-snap,0px)) !important;border-radius:var(--bar-radius);}
+html[data-bar="floating"] .rime-frost-bar::before,html[data-bar="floating"] .rime-theme-frost {border-radius:inherit;}
+html[data-bar="floating"] .rime-scaled-content {height:calc((100vh - var(--bar-top)) / var(--gui-scale,1));padding:0 max(8px,calc(var(--bar-radius) * .6 / var(--gui-scale,1)));}
+html[data-bar="floating"] .rime-frost-bar::after {display:none;}
+html[data-bar="floating"] .rime-horizontal-edge rect {
+ x:calc(var(--bar-left) + var(--edge-line,3px) / 2);y:calc(var(--bar-top) + var(--edge-line,3px) / 2);
+ width:calc(100% - var(--bar-left) - var(--bar-right) - var(--edge-line,3px));height:calc(100% - var(--bar-top) - var(--edge-snap,0px) - var(--edge-line,3px));
+ rx:max(0px,calc(var(--bar-radius) - var(--edge-line,3px) / 2));fill:none;stroke:url(#rime-horizontal-gradient);stroke-width:var(--edge-line,3px);shape-rendering:geometricPrecision;}
+/* Only the bottom line opens for the control center; the outline above it stays whole. */
+html[data-bar="floating"].center-gap .rime-frost-bar .rime-horizontal-edge {mask-image:linear-gradient(#000,#000),var(--cc-edge-mask);mask-size:100% calc(100% - var(--edge-snap,0px) - var(--edge-line,3px)),100% 100%;mask-repeat:no-repeat;mask-composite:add;}

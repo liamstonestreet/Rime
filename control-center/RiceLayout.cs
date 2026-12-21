@@ -69,6 +69,8 @@ static class RiceLayout {
   var shapeSection=Section(root,"AppearanceShape","Corners & screen frame","Roundedness, outlines and screen-frame thickness.");
   var motionSection=Section(root,"AppearanceMotion","Animation","Timing, easing and separate panel transitions.");
   var panelsSection=Section(root,"AppearancePanels","Panels & indicators","Control Center size and workspace/wallpaper picker styles.");
+  var barSection=Section(root,"AppearanceBar","Bar style & margins","An edge-to-edge bar, or a rounded one that floats inside its margins.");
+  var workspacesSection=Section(root,"AppearanceWorkspaces","Bar workspaces","Shape, size and spacing of the workspace numbers, and which ones the bar shows.");
   var mediaSection=Section(root,"AppearanceMedia","Media player & visualizer","Player height and how strongly the ribbons respond to audio.");
   var appsSection=Section(root,"AppearanceApps","App windows & themes","Window styling, optional wallpaper tint and Discord Material sync.");
   var lockSection=Section(root,"AppearanceLockScreen","Lock screen","Wallpaper sync and lock-screen blur.");
@@ -133,6 +135,24 @@ static class RiceLayout {
   panel.Children.Add(new TextBlock{Text="Classic: all workspaces. Gallery: neighboring cards. Ribbon: rolling number and rail. Zebar: an outline around the bar workspace numbers. Changes apply on the next open.",FontSize=10,Foreground=B("Muted"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,-2,0,7)});
   choice("Wallpaper indicator",AppearanceSettings.WallpaperIndicatorStyles,s=>s.wallpaperIndicatorStyle,(s,v)=>s.wallpaperIndicatorStyle=v);
   panel.Children.Add(new TextBlock{Text="Classic: thumbnail strip. Showcase: a large cover carousel. Filmstrip: a compact numbered contact strip. Applies on the next indicator open.",FontSize=10,Foreground=B("Muted"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,-2,0,7)});
+  panel=workspacesSection;choice("Workspace shape",AppearanceSettings.WorkspaceShapes,s=>s.workspaceShape,(s,v)=>s.workspaceShape=v);
+  panel.Children.Add(Hint("Circle: the original look. Pill: wider, rounded ends. Square: softly rounded corners. Underline: plain numbers with a line under the one on screen."));
+  choice("Workspaces shown",AppearanceSettings.WorkspaceShows,s=>s.workspaceShow,(s,v)=>s.workspaceShow=v);
+  panel.Children.Add(Hint("Standard: 1-5, plus the one on screen. Occupied: only workspaces with windows, plus the one on screen. All: every workspace, 1-0."));
+  Func<string,string,int,int,int,Func<int,string>,Action<AppearanceSettings,int>,StackPanel> stepper=(text,name,min,max,value,unit,set)=>{
+   var cell=new StackPanel();var label=new TextBlock{FontSize=12,Margin=new Thickness(0,4,0,4)};cell.Children.Add(label);
+   var slider=new Slider{Name=name,Minimum=min,Maximum=max,TickFrequency=name=="RiceWorkspaceSize"?5:1,IsSnapToTickEnabled=true,Value=value};cell.Children.Add(slider);
+   Action show=()=>label.Text=text+"  "+unit((int)slider.Value);show();
+   slider.ValueChanged+=delegate{show();int next=(int)slider.Value;BarAppearance.Update(s=>set(s,next));};return cell;};
+  var workspaceSize=stepper("Size","RiceWorkspaceSize",80,140,BarAppearance.Settings.workspaceSize,v=>v+"%",(s,v)=>s.workspaceSize=v);workspaceSize.Children.Add(Hint("Scales the numbers and their outlines."));
+  var workspaceGap=stepper("Spacing","RiceWorkspaceGap",0,12,BarAppearance.Settings.workspaceGap,v=>v+" px",(s,v)=>s.workspaceGap=v);workspaceGap.Children.Add(Hint("Space between workspace numbers."));
+  panel.Children.Add(Pair(workspaceSize,workspaceGap));
+  // The bar itself. Margins only apply to the floating bar, so they show with it.
+  var margins=new StackPanel();Action<string> showMargins=style=>margins.Visibility=style=="floating"?Visibility.Visible:Visibility.Collapsed;showMargins(BarAppearance.Settings.barStyle);
+  panel=barSection;choice("Bar style",AppearanceSettings.BarStyles,s=>s.barStyle,(s,v)=>{s.barStyle=v;showMargins(v);});
+  panel.Children.Add(Hint("Attached: spans the top of the screen. Floating: rounded corners with space around it; corners follow the corner radius, and the screen frame is hidden."));panel.Children.Add(margins);
+  margins.Children.Add(Pair(stepper("Left margin","RiceBarMarginLeft",0,32,BarAppearance.Settings.barMarginLeft,v=>v+" px",(s,v)=>s.barMarginLeft=v),stepper("Right margin","RiceBarMarginRight",0,32,BarAppearance.Settings.barMarginRight,v=>v+" px",(s,v)=>s.barMarginRight=v)));
+  margins.Children.Add(stepper("Top margin","RiceBarMarginTop",0,32,BarAppearance.Settings.barMarginTop,v=>v+" px",(s,v)=>s.barMarginTop=v));
   // 0-100% sliders that apply as they move.
   StackPanel pendingSlider=null;
   Action<string,string,int,Action<AppearanceSettings,int>,int> percent=(text,name,value,set,max)=>{
@@ -165,7 +185,7 @@ static class RiceLayout {
   plus.Click+=delegate{frameSlider.Value=Math.Min(24,frameSlider.Value+1);};
   off.Click+=delegate{frameSlider.Value=0;};
   showFrame();
-  panel.Children.Add(Hint("Sets the screen-edge frame thickness. Off removes the frame; tiled-window gaps follow its size."));
+  panel.Children.Add(Hint("Sets the screen-edge frame thickness. Off removes the frame; tiled-window gaps follow its size. A floating bar hides the frame."));
   mediaSection.Children.Add(RibbonControl());lockSection.Children.Add(LockScreenControl(false));
   colorsSection.Children.Add(source);showSource();
   // The wallpaper is read in the background; refresh the caption once it is known.
@@ -257,7 +277,7 @@ static class RiceLayout {
  }
  public static StackPanel SectionHeader(string title,string description){var header=new StackPanel();header.Children.Add(new TextBlock{Text=title,FontSize=15,FontWeight=FontWeights.Medium,Foreground=B("Text")});header.Children.Add(new TextBlock{Text=description,FontSize=10,TextWrapping=TextWrapping.Wrap,Foreground=B("Muted"),Margin=new Thickness(0,3,12,0)});return header;}
 
- static string ChoiceLabel(string text){switch(text){case "Edge":return "Panel outline";case "Motion":return "Animation easing";case "CC animation":return "Control Center transition";case "Notification animation":return "Notifications transition";case "Workspace indicator":return "Workspace switcher style";case "Wallpaper indicator":return "Wallpaper picker style";default:return text;}}
+ static string ChoiceLabel(string text){switch(text){case "Edge":return "Panel outline";case "Motion":return "Animation easing";case "CC animation":return "Control Center transition";case "Notification animation":return "Notifications transition";case "Workspace indicator":return "Workspace switcher style";case "Wallpaper indicator":return "Wallpaper picker style";case "Workspace shape":return "Number style";default:return text;}}
 
 
  /// <summary>The Layout tab: which bar widgets show, and where.</summary>

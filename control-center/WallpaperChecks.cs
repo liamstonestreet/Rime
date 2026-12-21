@@ -18,6 +18,28 @@ static class WallpaperChecks {
   }var bitmap=new RenderTargetBitmap(640,360,96,96,PixelFormats.Pbgra32);bitmap.Render(visual);bitmap.Freeze();return bitmap;
  }
  static void Set(object target,string name,object value){target.GetType().GetField(name,BindingFlags.NonPublic|BindingFlags.Instance).SetValue(target,value);}
+ static void Wait(int ms){var frame=new System.Windows.Threading.DispatcherFrame();var timer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(ms)};timer.Tick+=delegate{timer.Stop();frame.Continue=false;};timer.Start();System.Windows.Threading.Dispatcher.PushFrame(frame);}
+ // Up/Down between categories: direction, wrapping, interruption, settling, and mid-scroll pictures (checks\wallpaper-scroll-*.png).
+ static void CategoryScrolls(Window owner,List<string> files,Action<string,Image,int> load){
+  var previous=BarAppearance.Settings.wallpaperIndicatorStyle;var state=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"wallpaper-scroll-state-"+Guid.NewGuid().ToString("N")+".json");bool animated=SystemParameters.ClientAreaAnimation&&Motion.Ms(320)>0;
+  try{foreach(var style in AppearanceSettings.WallpaperIndicatorStyles){
+   BarAppearance.Update(s=>s.wallpaperIndicatorStyle=style);var picker=new WallpaperPicker{LoadThumbnail=load,PrepareWallpaper=path=>{},BrowserStatePath=state};
+   var groups=new List<WallpaperCategory>{new WallpaperCategory{Key="a",Name="First",Images=files.Take(9).ToList()},new WallpaperCategory{Key="b",Name="Second",Images=files.Skip(20).Take(9).ToList()},new WallpaperCategory{Key="c",Name="Third",Images=files.Skip(43).Take(9).ToList()}};
+   Set(picker,"categories",groups);Set(picker,"browserState",new WallpaperBrowserState());Set(picker,"holding",true);
+   typeof(WallpaperPicker).GetMethod("Fill",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(picker,new object[]{groups[0].Images,groups[0].Images[4],style});Set(picker,"open",true);
+   var frame=(FrameworkElement)picker.Content;System.Windows.Documents.TextElement.SetFontFamily(frame,owner.FontFamily);System.Windows.Documents.TextElement.SetForeground(frame,ControlCenterTheme.Current.Brush("Text"));
+   Action<string> shoot=name=>{frame.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));frame.Arrange(new Rect(frame.DesiredSize));frame.UpdateLayout();if(name==null)return;var image=new RenderTargetBitmap((int)Math.Ceiling(frame.ActualWidth),(int)Math.Ceiling(frame.ActualHeight),96,96,PixelFormats.Pbgra32);image.Render(frame);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(image));using(var file=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"wallpaper-scroll-"+style+"-"+name+".png")))png.Save(file);};
+   Action settled=()=>{Wait((int)Motion.Ms(320)+250);Check(!picker.CategoryScrolling&&picker.IncomingOffset==0&&picker.OutgoingOffset==0,"Category scroll must settle and drop its picture: "+style);};
+   shoot(null);if(!animated){picker.ChangeCategory(1);Check(!picker.CategoryScrolling,"Animation off must switch categories at once");picker.Close();continue;}
+   picker.ChangeCategory(1);Wait(90);shoot("down");Check(picker.CategoryScrolling&&picker.IncomingOffset>0&&picker.OutgoingOffset<0&&picker.CategoryName=="Second","Down must bring the next category up from below: "+style);
+   picker.ChangeCategory(1);Check(picker.CategoryScrolling&&picker.CategoryTail>0&&picker.CategoryName=="Third","A press mid-scroll must carry on scrolling: "+style);Wait(60);shoot("interrupted");for(int press=0;press<12;press++){picker.ChangeCategory(press<8?1:-1);Wait(15);}Check(picker.CategoryTail<=300&&picker.CategoryName=="First","Rapid presses must keep the outgoing picture bounded: "+style);settled();picker.ChangeCategory(-1);settled();
+   picker.ChangeCategory(1);Wait(90);Check(picker.CategoryName=="First"&&picker.IncomingOffset>0,"Down past the last category must keep scrolling down: "+style);settled();
+   picker.ChangeCategory(-1);Wait(90);shoot("up");Check(picker.CategoryName=="Third"&&picker.IncomingOffset<0&&picker.OutgoingOffset>0,"Up must bring the previous category down from above: "+style);settled();shoot("settled");
+   picker.ChooseCategory(0);Wait(60);Check(picker.IncomingOffset<0,"Clicking an earlier category must scroll up: "+style);
+   picker.Cancel();picker.Close();Check(!picker.CategoryScrolling,"Closing must drop the outgoing picture");
+  }}finally{BarAppearance.Update(s=>s.wallpaperIndicatorStyle=previous);File.Delete(state);File.Delete(state+".bak");}
+  Console.WriteLine("PASS: wallpaper categories scroll with the arrow pressed, keep direction when wrapping, continue when interrupted, and settle clean in all three styles.");
+ }
  internal static void Run(Window owner){
   var samples=Enumerable.Range(0,8).Select(Landscape).ToArray();var files=Enumerable.Range(0,80).Select(i=>Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Wallpaper "+i.ToString("00")+".png")).ToList();int requests=0;
   Action<string,Image,int> load=(path,image,width)=>{requests++;int number=int.Parse(Path.GetFileNameWithoutExtension(path).Split(' ').Last());image.Source=samples[number%samples.Length];};
@@ -48,6 +70,7 @@ static class WallpaperChecks {
    var narrow=new RenderTargetBitmap((int)Math.Ceiling(frame.ActualWidth*1.25),(int)Math.Ceiling(frame.ActualHeight*1.25),120,120,PixelFormats.Pbgra32);narrow.Render(frame);var narrowPng=new PngBitmapEncoder();narrowPng.Frames.Add(BitmapFrame.Create(narrow));using(var file=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"wallpaper-native-text-"+style+".png")))narrowPng.Save(file);
    picker.Cancel();picker.Close();
   }
+  CategoryScrolls(owner,files,load);
   Console.WriteLine("PASS: Classic/Showcase/Filmstrip browsing and release/cancel behavior, unknown-current safety, carousel wraparound, small libraries, bounded thumbnail pools, rapid-change settling and fit-to-monitor scaling. Native-size, effect-free labels at narrow widths and fractional-DPI rendering verified. Synthetic previews only; no wallpaper changed.");
  }
 }

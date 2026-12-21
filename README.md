@@ -117,7 +117,7 @@ File-name search covers Desktop, Documents, and Downloads with a bounded backgro
 
 Hold **Left Alt** for the workspace indicator. Choose **Classic**, **Gallery**, **Ribbon**, or **Zebar**. Zebar keeps the indicator around the bar's workspace numbers with a white outline that stretches and slides between selections. Indicator popups are suppressed while a detected game is focused; workspace shortcuts remain available.
 
-Hold **Right Ctrl** for wallpapers. Choose **Classic**, **Showcase**, or **Filmstrip**; browse categories with Up/Down and images with Left/Right or `[` / `]`. Release to apply, or Escape to cancel.
+Hold **Right Ctrl** for wallpapers. Choose **Classic**, **Showcase**, or **Filmstrip**; browse categories with Up/Down (the previews scroll that way) and images with Left/Right or `[` / `]`. Release to apply, or Escape to cancel.
 
 The bundled **44 wallpapers** are organized into **Elden Ring, Ghibli, Nature, and Space**. **All** combines every category. Add JPG/JPEG, PNG, or BMP images to your library; top-level subfolders become categories. Configure → Wallpaper library provides **Choose folder**, **Open folder**, **Use presets**, and **Copy presets to configured folder**, which copies the bundled categories into your folder without overwriting anything (it asks for a folder first if your library is still the presets). Existing users keep their selected folder on updates.
 

@@ -60,8 +60,50 @@ sealed class WallpaperPicker : Window {
  void SaveBrowser(){saveBrowser.Stop();if(browserState!=null)try{browserStore.Save(BrowserStatePath,browserState);}catch(Exception ex){WallpaperSwitcher.Log("wallpaper browser state: "+ex.Message);}}
  void ConfigureLibrary(List<string> list){var root=Path.GetFullPath(LibraryFolder());var scanned=library.Scan(root);var available=new HashSet<string>(list,StringComparer.OrdinalIgnoreCase);foreach(var group in scanned)group.Images=group.Images.Where(available.Contains).ToList();scanned.RemoveAll(g=>g.Key!="all"&&g.Images.Count==0);scanned[0].Images=new List<string>(list);categories=scanned;if(browserState==null||!String.Equals(browserState.root,root,StringComparison.OrdinalIgnoreCase))browserState=browserStore.Load(BrowserStatePath,root);categoryIndex=categories.FindIndex(g=>g.Key==browserState.category);if(categoryIndex<0)categoryIndex=0;RenderCategories();}
  void RenderCategories(){categoryStrip.Children.Clear();for(int i=0;i<categories.Count;i++){int choice=i;var group=categories[i];var button=new Button{Template=categoryTemplate,Content=group.Name+"  "+group.Images.Count,FontSize=11,Padding=new Thickness(10,5,10,5),Margin=new Thickness(0,0,5,0),BorderThickness=new Thickness(0),Background=B(i==categoryIndex?"Selected":"Raised"),Foreground=B(i==categoryIndex?"Text":"Muted"),Focusable=false,ToolTip="Browse "+group.Name};button.Click+=delegate{ChooseCategory(choice);};categoryStrip.Children.Add(button);}if(categoryIndex<categoryStrip.Children.Count){var selected=(FrameworkElement)categoryStrip.Children[categoryIndex];Dispatcher.BeginInvoke(new Action(()=>{if(selected.IsLoaded)selected.BringIntoView();}),DispatcherPriority.Loaded);}}
- public void ChangeCategory(int delta){if(!open||categories.Count<2)return;ChooseCategory((categoryIndex+delta%categories.Count+categories.Count)%categories.Count);}
- internal void ChooseCategory(int choice){if(choice<0||choice>=categories.Count||choice==categoryIndex)return;Remember();categoryIndex=choice;string previous=originalWallpaper;var group=categories[choice];string saved=null;browserState.positions.TryGetValue(group.Key,out saved);Fill(group.Images,saved??previous);originalWallpaper=previous;opened=images.FindIndex(p=>SamePath(p,previous));hasStepped=true;resumePosition=true;RenderCategories();Select(true);Remember();settle.Stop();if(!holding)settle.Start();Center();}
+ public void ChangeCategory(int delta){if(!open||categories.Count<2)return;ChooseCategory((categoryIndex+delta%categories.Count+categories.Count)%categories.Count,Math.Sign(delta));}
+ /// <summary>direction: 1 scrolls down, -1 up. The arrow keys pass theirs, so wrapping past either end keeps scrolling the same way; a clicked category follows its place in the row.</summary>
+ internal void ChooseCategory(int choice,int direction=0){if(choice<0||choice>=categories.Count||choice==categoryIndex)return;if(direction==0)direction=choice>categoryIndex?1:-1;var outgoing=CategorySnapshot(direction);Remember();categoryIndex=choice;string previous=originalWallpaper;var group=categories[choice];string saved=null;browserState.positions.TryGetValue(group.Key,out saved);Fill(group.Images,saved??previous);originalWallpaper=previous;opened=images.FindIndex(p=>SamePath(p,previous));hasStepped=true;resumePosition=true;RenderCategories();Select(true);ScrollCategory(outgoing,direction);Remember();settle.Stop();if(!holding)settle.Start();Center();}
+
+ // Category scroll: a picture of the outgoing previews slides out while the new ones slide in behind it.
+ // A press mid-scroll carries on: the picture then also holds the part of the previews still on its way in
+ // (CategoryTail pixels past the edge), and the next category follows after it.
+ const double CategoryGap=18;readonly Grid stage=new Grid();readonly TranslateTransform stageSlide=new TranslateTransform(),ghostSlide=new TranslateTransform();
+ readonly Image ghost=new Image{Stretch=Stretch.Fill,Visibility=Visibility.Collapsed};readonly Canvas ghostLayer=new Canvas{IsHitTestVisible=false};int scrollRevision;double ghostTop,ghostTail;
+ internal bool CategoryScrolling {get{return ghost.Source!=null;}}
+ internal double IncomingOffset {get{return stageSlide.Y;}}
+ internal double OutgoingOffset {get{return ghostSlide.Y;}}
+ internal double CategoryTail {get{return ghostTail;}}
+ BitmapSource CategorySnapshot(int direction){
+  double width=viewportHost.ActualWidth,height=viewportHost.ActualHeight;
+  if(!open||width<1||height<1||!SystemParameters.ClientAreaAnimation||Motion.Ms(320)<=0)return null;
+  double scale=Math.Max(.25,Math.Min(3,VisualTreeHelper.GetDpi(this).DpiScaleX*(fit.ActualWidth>0?fit.ActualWidth/width:1)));
+  double incoming=stageSlide.Y,leaving=ghostTop+ghostSlide.Y,tail=0;
+  if(ghost.Source!=null){
+   if(Math.Abs(incoming)<height)tail=Math.Max(tail,direction*incoming);
+   if(leaving<height&&leaving+ghost.Height>0)tail=Math.Max(tail,direction>0?leaving+ghost.Height-height:-leaving);
+   tail=Math.Min(height,tail);
+  }
+  double top=direction>0?0:-tail,total=height+tail;
+  try{
+   var drawing=new DrawingVisual();using(var context=drawing.RenderOpen()){
+    context.PushTransform(new TranslateTransform(0,-top));
+    if(ghost.Source!=null)context.DrawImage(ghost.Source,new Rect(0,leaving,ghost.Width,ghost.Height));
+    context.DrawRectangle(new VisualBrush((Visual)stage.Children[0]){Stretch=Stretch.Fill,ViewboxUnits=BrushMappingMode.Absolute,Viewbox=new Rect(0,0,width,height)},null,new Rect(0,incoming,width,height));
+    context.Pop();
+   }
+   var picture=new RenderTargetBitmap((int)Math.Ceiling(width*scale),(int)Math.Ceiling(total*scale),96*scale,96*scale,PixelFormats.Pbgra32);picture.Render(drawing);picture.Freeze();nextTail=tail;return picture;
+  }catch(Exception error){WallpaperSwitcher.Log("category scroll: "+error.Message);return null;}
+ }
+ double nextTail;
+ void ScrollCategory(BitmapSource outgoing,int direction){
+  EndCategoryScroll();if(outgoing==null)return;
+  int stamp=scrollRevision;ghostTail=nextTail;ghostTop=direction>0?0:-ghostTail;double distance=viewportHost.ActualHeight+ghostTail+CategoryGap;
+  ghost.Width=viewportHost.ActualWidth;ghost.Height=viewportHost.ActualHeight+ghostTail;Canvas.SetTop(ghost,ghostTop);ghost.Source=outgoing;ghost.Visibility=Visibility.Visible;
+  Func<double,double,DoubleAnimation> slide=(from,to)=>new DoubleAnimation(from,to,TimeSpan.FromMilliseconds(Motion.Ms(320))){EasingFunction=Motion.Arrive()};
+  var arrive=slide(direction*distance,0);arrive.Completed+=delegate{if(stamp==scrollRevision)EndCategoryScroll();};
+  ghostSlide.BeginAnimation(TranslateTransform.YProperty,slide(0,-direction*distance));stageSlide.BeginAnimation(TranslateTransform.YProperty,arrive);
+ }
+ void EndCategoryScroll(){++scrollRevision;stageSlide.BeginAnimation(TranslateTransform.YProperty,null);ghostSlide.BeginAnimation(TranslateTransform.YProperty,null);stageSlide.Y=ghostSlide.Y=ghostTop=ghostTail=0;ghost.Source=null;ghost.Visibility=Visibility.Collapsed;}
 
  static double ViewWidth {get{return Visible*CardWidth+(Visible-1)*Gap;}}
 
@@ -77,7 +119,7 @@ sealed class WallpaperPicker : Window {
   strip.RenderTransform=scroll;Canvas.SetTop(strip,4);viewport.Children.Add(strip);
   var header=new DockPanel{Margin=new Thickness(4,0,4,12),LastChildFill=true};
   DockPanel.SetDock(count,Dock.Right);header.Children.Add(count);header.Children.Add(name);
-  categoryScroll.Content=categoryStrip;categoryScroll.PreviewMouseWheel+=(sender,e)=>{categoryScroll.ScrollToHorizontalOffset(categoryScroll.HorizontalOffset-e.Delta);e.Handled=true;};body.Children.Add(categoryScroll);viewportHost.Children.Add(viewport);body.Children.Add(header);fit.Child=viewportHost;body.Children.Add(fit);navigationHint.Foreground=B("Muted");navigationHint.TextWrapping=TextWrapping.Wrap;body.Children.Add(navigationHint);
+  categoryScroll.Content=categoryStrip;categoryScroll.PreviewMouseWheel+=(sender,e)=>{categoryScroll.ScrollToHorizontalOffset(categoryScroll.HorizontalOffset-e.Delta);e.Handled=true;};body.Children.Add(categoryScroll);stage.Children.Add(viewport);stage.RenderTransform=stageSlide;ghost.RenderTransform=ghostSlide;viewportHost.ClipToBounds=true;viewportHost.Children.Add(stage);ghostLayer.Children.Add(ghost);viewportHost.Children.Add(ghostLayer);body.Children.Add(header);fit.Child=viewportHost;body.Children.Add(fit);navigationHint.Foreground=B("Muted");navigationHint.TextWrapping=TextWrapping.Wrap;body.Children.Add(navigationHint);
   // Frosted glass under the theme tint (Panel: Surface at the bar's transparency, opaque in lock-in).
   frame=new Border{Margin=new Thickness(18),CornerRadius=new CornerRadius(20),BorderBrush=B("Edge"),BorderThickness=new Thickness(1.5),
    Child=new Border{Child=body,Padding=new Thickness(20,16,20,18),CornerRadius=new CornerRadius(19),Background=B("Panel")}};
@@ -91,7 +133,7 @@ sealed class WallpaperPicker : Window {
   SizeChanged+=delegate{Center();};
   DpiChanged+=delegate{Dispatcher.BeginInvoke(new Action(Center),DispatcherPriority.Background);};
   Action frostRendered=()=>{if(open)Frost();};FrostMaterial.Rendered+=frostRendered;
-  Closed+=delegate{pickerDisposed=true;open=false;++fadeRevision;SaveBrowser();settle.Stop();saveBrowser.Stop();FrostMaterial.Rendered-=frostRendered;ReleasePreviews();lock(thumbnails){thumbnails.Clear();thumbnailOrder.Clear();thumbnailBytes=0;}};
+  Closed+=delegate{pickerDisposed=true;open=false;++fadeRevision;EndCategoryScroll();SaveBrowser();settle.Stop();saveBrowser.Stop();FrostMaterial.Rendered-=frostRendered;ReleasePreviews();lock(thumbnails){thumbnails.Clear();thumbnailOrder.Clear();thumbnailBytes=0;}};
  }
 
  readonly Border frame;
@@ -127,9 +169,9 @@ sealed class WallpaperPicker : Window {
 
  void Build(){
   strip.Children.Clear();cards.Clear();
-  viewportHost.Children.Clear();
-  if(style!="classic"){variants=new WallpaperVariants(style,images,LoadThumbnail);body.Width=viewportHost.Width=variants.Width;viewportHost.Height=variants.Height;viewportHost.Children.Add(variants);return;}
-  variants=null;body.Width=viewportHost.Width=ViewWidth;viewportHost.Height=CardHeight+8;viewportHost.Children.Add(classicViewport);
+  stage.Children.Clear();
+  if(style!="classic"){variants=new WallpaperVariants(style,images,LoadThumbnail);body.Width=viewportHost.Width=variants.Width;viewportHost.Height=variants.Height;stage.Children.Add(variants);return;}
+  variants=null;body.Width=viewportHost.Width=ViewWidth;viewportHost.Height=CardHeight+8;stage.Children.Add(classicViewport);
   for(int i=0;i<images.Count;i++){
    var picture=new Image{Stretch=Stretch.UniformToFill};
    var face=new Grid{Clip=new RectangleGeometry(new Rect(0,0,CardWidth-6,CardHeight-6),9,9)};
@@ -164,7 +206,7 @@ sealed class WallpaperPicker : Window {
  /// <summary>Builds the strip on the current wallpaper, centres it on the monitor under the cursor and fades it in.</summary>
  void Open(List<string> list,string current){
   navigationHint.Text="\u2191 / \u2193 categories   \u00b7   \u2190 / \u2192 or [ / ] images   \u00b7   "+(holding?"Release to apply":"Applies when browsing stops")+"   \u00b7   C to copy image   \u00b7   Esc to cancel";
-  ControlCenterTheme.Current.Apply(FocusMode.State);
+  EndCategoryScroll();ControlCenterTheme.Current.Apply(FocusMode.State);
   ConfigureLibrary(list);string saved=null;browserState.positions.TryGetValue(categories[categoryIndex].Key,out saved);resumePosition=saved!=null&&categories[categoryIndex].Images.Any(p=>SamePath(p,saved));Fill(categories[categoryIndex].Images,resumePosition?saved:current);originalWallpaper=current;opened=images.FindIndex(p=>SamePath(p,current));open=true;fadeRevision++;Roundness.Apply(this,BarAppearance.Settings.radius/100.0);
   POINT cursor;GetCursorPos(out cursor);
   var monitor=System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(cursor.x,cursor.y)).WorkingArea;
@@ -212,7 +254,7 @@ sealed class WallpaperPicker : Window {
  }
  void Raise(){fadeRevision++;BeginAnimation(OpacityProperty,new DoubleAnimation(1,TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation?Motion.Ms(100):0)));}
  /// <summary>Fades to transparent; the window stays up (click-through) so the next open is instant.</summary>
- void FadeOut(int ms=220){SaveBrowser();Interactive(false);open=false;settle.Stop();int version=++fadeRevision;var fade=new DoubleAnimation(0,TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation?Motion.Ms(ms):0));fade.Completed+=delegate{if(version==fadeRevision&&!open){if(variants!=null)variants.Settle();frame.Background=null;ReleasePreviews();if(applying==0)DesktopWallpaper.DiscardUnused();}};BeginAnimation(OpacityProperty,fade);}
+ void FadeOut(int ms=220){SaveBrowser();Interactive(false);open=false;settle.Stop();int version=++fadeRevision;var fade=new DoubleAnimation(0,TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation?Motion.Ms(ms):0));fade.Completed+=delegate{if(version==fadeRevision&&!open){EndCategoryScroll();if(variants!=null)variants.Settle();frame.Background=null;ReleasePreviews();if(applying==0)DesktopWallpaper.DiscardUnused();}};BeginAnimation(OpacityProperty,fade);}
 
  /// <summary>Thumbnails decode off the UI thread at card size and are kept for the session.</summary>
  void Thumbnail(string path,Image target,int width){

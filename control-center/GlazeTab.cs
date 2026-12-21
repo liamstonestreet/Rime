@@ -72,7 +72,7 @@ static class GlazeTab {
   var corner=get(Windows[0]+"/corner_style/enabled")!="true"?"Default":new Dictionary<string,string>{{"'square'","Square"},{"'small_rounded'","Small"},{"'rounded'","Rounded"}}.Where(kv=>kv.Key==get(Windows[0]+"/corner_style/style")).Select(kv=>kv.Value).FirstOrDefault()??"Default";
   Action<string> showCorner;
   var corners=Choice(panel,"Window corners",new[]{"Default","Square","Small","Rounded"},corner,v=>apply(GlazeCorners.Changes(v)),out showCorner);
-  var match=RiceLayout.Button("Match the rice's corner radius","GlazeSyncCorners");match.Margin=new Thickness(0,-4,0,10);panel.Children.Add(match);panel.Children.Add(RiceLayout.Hint("Automatically matches app-window corners to Appearance > Corners & screen frame instead of a manual style."));
+  var match=RiceLayout.Button("Match the rice's corner radius","GlazeSyncCorners");match.Margin=new Thickness(0,-4,0,10);panel.Children.Add(match);panel.Children.Add(RiceLayout.Hint("Automatically matches app-window corners to Appearance > Bar & Corners instead of a manual style."));
   Action paintMatch=()=>{bool on=BarAppearance.Settings.syncCorners;match.Background=B(on?"Selected":"Raised");match.Foreground=B(on?"Text":"Muted");corners.IsEnabled=!on;if(on)showCorner(GlazeCorners.Style(BarAppearance.Settings.radius));};
   match.Click+=delegate{BarAppearance.Update(s=>s.syncCorners=!s.syncCorners);paintMatch();GlazeCorners.Sync();};
   Action appearanceChanged=()=>{paintMatch();};panel.Loaded+=delegate{BarAppearance.Changed-=appearanceChanged;BarAppearance.Changed+=appearanceChanged;paintMatch();};panel.Unloaded+=delegate{BarAppearance.Changed-=appearanceChanged;};

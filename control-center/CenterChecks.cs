@@ -79,12 +79,13 @@ class CenterChecks {
   var rice=(StackPanel)typeof(RimeControlCenter).GetMethod("BuildRice",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(win,null);
   var appearance=(StackPanel)((StackPanel)menuContents[RimeControlCenter.AppearanceTab]).Children[0];var fontRow=Nodes(appearance).OfType<Grid>().First(g=>g.Children.OfType<ComboBox>().Any(c=>c.Name=="RiceFont"));var fontPicker=fontRow.Children.OfType<ComboBox>().Single();
   var appearanceSections=appearance.Children.OfType<Expander>().ToArray();var configureSections=rice.Children.OfType<Expander>().ToArray();
-  if(appearanceSections.Length!=11||configureSections.Length!=6||appearanceSections.Concat(configureSections).Any(section=>section.IsExpanded))throw new Exception("Settings sections/default expansion are missing");
+  if(appearanceSections.Length!=9||configureSections.Length!=6||appearanceSections.Concat(configureSections).Any(section=>section.IsExpanded))throw new Exception("Settings sections/default expansion are missing");
   var mediaSection=appearanceSections.Single(e=>e.Name=="AppearanceMedia");
   if(Nodes(appearance).OfType<Slider>().Any(slider=>slider.Name=="RiceBarHeight"))throw new Exception("Independent bar height control must be removed");
   foreach(var name in new[]{"AudioRibbonSensitivity","AudioPlayerHeight"})if(Nodes(mediaSection).OfType<Slider>().Count(s=>s.Name==name)!=1||Nodes(audioPanel).OfType<Slider>().Any(s=>s.Name==name)||Nodes(rice).OfType<Slider>().Any(s=>s.Name==name))throw new Exception("Media styling must live once in Appearance, outside Audio and Configure: "+name);
   if(!(audioPanel.Children[1] is LyricsView))throw new Exception("Expandable lyrics must follow media");
-  foreach(var name in new[]{"AppearanceTypography","AppearanceSurfaces","AppearanceShape","AppearanceMotion","AppearancePanels","AppearanceBar","AppearanceWorkspaces","AppearanceApps","AppearanceLockScreen"})if(!appearanceSections.Any(e=>e.Name==name))throw new Exception("Missing appearance category: "+name);
+  foreach(var name in new[]{"AppearanceTypography","AppearanceSurfaces","AppearanceMotion","AppearancePanels","AppearanceBar","AppearanceApps","AppearanceLockScreen"})if(!appearanceSections.Any(e=>e.Name==name))throw new Exception("Missing appearance category: "+name);
+  var barAndCorners=appearanceSections.Single(e=>e.Name=="AppearanceBar");foreach(var name in new[]{"RiceBarstyle_floating","RiceBarMarginLeft","RiceEdge_none","RiceRadius","RiceFrame","RiceWorkspaceshape_circle","RiceWorkspaceSize"})if(!Nodes(barAndCorners).OfType<FrameworkElement>().Any(e=>e.Name==name))throw new Exception("Bar & Corners must hold "+name);
   foreach(var name in new[]{"ConfigureWindows","ConfigureWallpapers","ConfigureApps","ConfigureShortcuts"})if(!configureSections.Any(e=>e.Name==name))throw new Exception("Missing behavior category: "+name);
   if(Nodes(appearance).OfType<Button>().Any(b=>b.Name=="WallpaperChooseFolder")||!Nodes(configureSections.Single(e=>e.Name=="ConfigureWallpapers")).OfType<Button>().Any(b=>b.Name=="WallpaperChooseFolder"))throw new Exception("Wallpaper library must live in Configure");
   var appStyles=appearanceSections.Single(e=>e.Name=="AppearanceApps");var windowBehavior=configureSections.Single(e=>e.Name=="ConfigureWindows");
@@ -141,6 +142,14 @@ class CenterChecks {
   RenderSettings(discordSection,win,"discord-material-controls.png",680);
   var spotlightSection=(SectionExpander)BatchAppsView.Build();spotlightSection.IsExpanded=true;RenderSettings(spotlightSection,win,"spotlight-controls.png",680);
   foreach(var expander in previewRoot.Children.OfType<Expander>())expander.IsExpanded=expander.Name=="AppearanceTypography";RenderSettings(preview,win,"appearance-scale-height.png",680);
+  foreach(var expander in previewRoot.Children.OfType<Expander>())expander.IsExpanded=expander.Name=="AppearanceBar";RenderSettings(preview,win,"appearance-bar-corners.png",680);
+  var savedBarStyle=BarAppearance.Settings.barStyle;var savedFrame=BarAppearance.Settings.frame;try{
+   var frameSlider=Nodes(preview).OfType<Slider>().Single(s=>s.Name=="RiceFrame");var frameHint=Nodes(preview).OfType<TextBlock>().Single(t=>t.Name=="RiceFrameHint");Action<string> pick=style=>Nodes(preview).OfType<Button>().Single(b=>b.Name=="RiceBarstyle_"+style).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+   pick("attached");frameSlider.Value=5;pick("floating");if(frameSlider.IsEnabled||!frameHint.Text.StartsWith("Not available with a floating bar")||BarAppearance.Settings.frame!=5)throw new Exception("A floating bar must disable the screen frame control and keep its thickness");
+   RenderSettings(preview,win,"appearance-bar-floating.png",680);
+   pick("attached");if(!frameSlider.IsEnabled||frameSlider.Value!=5)throw new Exception("The attached bar must bring the screen frame control back");
+  }finally{BarAppearance.Update(s=>{s.barStyle=savedBarStyle;s.frame=savedFrame;});}
+  Console.WriteLine("PASS: a floating bar disables the screen frame control, says why and keeps the thickness.");
 
   // Preview of the Rice tab (checks\rice.png) for visual review.
   var frame=new Border{Child=rice,Width=430,Padding=new Thickness(16),Background=ControlCenterTheme.Current.Brush("Surface"),Resources=win.Resources};

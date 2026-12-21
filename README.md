@@ -82,7 +82,7 @@ GlazeWM owns the workspaces and launches the recovery runtime. Start GlazeWM to 
 | --- | --- |
 | **Menu** | Sunday-first month calendar, selectable dates, daily event/task timeline, and a compact calendar/timeline layout. |
 | **Audio** | Media playback, expandable Spotify lyrics inside the media controls, clickable artwork for copying Spotify links, master volume, stereo balance, input/output devices with mute toggles, and per-app volumes. |
-| **Appearance** | Theme colors, typography, glass/texture, corners/screen frame, animations, panel/indicator styles, media-player/visualizer styling, app-window themes, and lock-screen styling. |
+| **Appearance** | Theme colors, typography, glass/texture, bar style/corners/screen frame, animations, panel/indicator styles, media-player/visualizer styling, app-window themes, and lock-screen styling. |
 | **Configure** | Bar widgets/layout, workspace editor and visibility behavior, wallpaper library, exclusions (GlazeWM tiling or complete exclusion, and app tint), Spotlight search settings and launch group, and keyboard shortcuts. |
 | **Focus** | Optional goal, custom work/break durations, pause/resume, extra time, session counts, and reversible distraction hiding. |
 
@@ -147,7 +147,7 @@ Focus sessions support custom work/break timers and an optional goal. Distractio
 | Apply/cancel wallpaper | Release the hold key / Escape |
 | Toggle Notifications | Win+Shift+N or click the bell |
 
-The bar can span the screen edge to edge or float with rounded corners: set the style and its left, right and top margins in **Appearance > Bar style & margins**.
+The bar can span the screen edge to edge or float with rounded corners: set the style and its left, right and top margins in **Appearance > Bar & Corners**. The screen frame needs the attached bar; it is unavailable while the bar floats.
 
 Indicator hold keys and the notification shortcut are editable in **Configure > Keyboard shortcuts**. These are separate from GlazeWM's workspace bindings.
 

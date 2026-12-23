@@ -62,7 +62,11 @@ sealed class AppearanceSettings {
  public string workspaceShow {get;set;}  // standard (1-5 and the one on screen), occupied or all
  public int workspaceSize {get;set;}     // 80-140, % of the designed workspace number size
  public int workspaceGap {get;set;}      // 0-12 px between workspace numbers
- public AppearanceSettings(){discordMaterial="material";discordGlassTint=55;discordGlassBlur=55;discordGlassGrain=15;guiScale=100;notificationShortcut="win+shift+n";fontFamily="Rubik";blur=50;brightness=50;radius=100;edgeStyle="flat";edgeWidth=3;motion=100;motionStyle="smooth";indicatorStyle="classic";wallpaperIndicatorStyle="classic";borderWidth=1;centerWidth=759;centerMaxHeight=50;ribbonSensitivity=200;mediaPlayerHeight=100;lockScreenSync=true;lockScreenBlur=45;barLook="frost";barStyle="attached";barMarginLeft=barMarginRight=barMarginTop=6;workspaceShape="circle";workspaceShow="standard";workspaceSize=100;workspaceGap=4;}
+ public int notchShadowStrength {get;set;} // 0-100 %, the shadow of the icons beside a notch (0 = none)
+ public int notchShadowBlur {get;set;}    // 0-16 px
+ public int notchShadowDrop {get;set;}    // 0-10 px, downward
+ public int notchShadowSide {get;set;}    // -10 (left) to 10 (right) px
+ public AppearanceSettings(){discordMaterial="material";discordGlassTint=55;discordGlassBlur=55;discordGlassGrain=15;guiScale=100;notificationShortcut="win+shift+n";fontFamily="Rubik";blur=50;brightness=50;radius=100;edgeStyle="flat";edgeWidth=3;motion=100;motionStyle="smooth";indicatorStyle="classic";wallpaperIndicatorStyle="classic";borderWidth=1;centerWidth=759;centerMaxHeight=50;ribbonSensitivity=200;mediaPlayerHeight=100;lockScreenSync=true;lockScreenBlur=45;barLook="frost";barStyle="attached";barMarginLeft=barMarginRight=barMarginTop=6;workspaceShape="circle";workspaceShow="standard";workspaceSize=100;workspaceGap=4;notchShadowStrength=60;notchShadowBlur=3;notchShadowDrop=1;}
  public static readonly string[] WallpaperIndicatorStyles={"classic","showcase","filmstrip"};
  public static readonly string[] IndicatorStyles={"classic","gallery","ribbon","zebar"};
  public static readonly string[] BarLooks={"frost","islands","notch"};
@@ -88,6 +92,7 @@ sealed class AppearanceSettings {
   if(Array.IndexOf(BarLooks,barLook)<0)barLook="frost";if(Array.IndexOf(BarStyles,barStyle)<0)barStyle="attached";Func<int,int> margin=v=>Math.Max(0,Math.Min(32,v));barMarginLeft=margin(barMarginLeft);barMarginRight=margin(barMarginRight);barMarginTop=margin(barMarginTop);
   if(Array.IndexOf(WorkspaceShapes,workspaceShape)<0)workspaceShape="circle";if(Array.IndexOf(WorkspaceShows,workspaceShow)<0)workspaceShow="standard";
   workspaceSize=workspaceSize==0?100:Math.Max(80,Math.Min(140,workspaceSize));workspaceGap=Math.Max(0,Math.Min(12,workspaceGap));
+  notchShadowStrength=pct(notchShadowStrength);notchShadowBlur=Math.Max(0,Math.Min(16,notchShadowBlur));notchShadowDrop=Math.Max(0,Math.Min(10,notchShadowDrop));notchShadowSide=Math.Max(-10,Math.Min(10,notchShadowSide));
  }
  internal static int BarHeightForScale(int scale,int height=50){return (int)Math.Round(height*NormalizeGuiScale(scale)/100.0,MidpointRounding.AwayFromZero);}
  internal static int NormalizeGuiScale(int value){return (int)(Math.Round(Math.Max(75,Math.Min(125,value))/5.0,MidpointRounding.AwayFromZero)*5);}

@@ -43,6 +43,7 @@ sealed class AppServices:IDisposable {
    new AppServiceStep("lock-screen sync",()=>{},LockScreenWallpaper.Stop),
    new AppServiceStep("power overlays",()=>{},PowerMenu.Stop),
    new AppServiceStep("wallpaper indicator",WallpaperSwitcher.Start,WallpaperSwitcher.Stop),
+   new AppServiceStep("setup indicator",SetupSwitcher.Start,SetupSwitcher.Stop),
    new AppServiceStep("focus overlay",FocusBorder.Start,FocusBorder.Stop),
    new AppServiceStep("game presentation",GamePresentation.Start,GamePresentation.Stop),
    new AppServiceStep("window corners",GlazeCorners.Start,GlazeCorners.Stop),

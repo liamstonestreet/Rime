@@ -94,3 +94,14 @@ function Test-RimeNeutralWorkspaces([string]$Path) {
   }
   return $true
 }
+
+# The bar layout and appearance that v0.1 installed, without whitespace. A file that still matches was
+# never customized, so setup may replace it with this version's defaults.
+$script:RimeEarlierDefaults = @{
+  'rice-widgets.json' = '{"notifications":true,"volume":true,"spotify":true,"helium":true,"tray":true,"rules":true,"search":true,"quickActions":false}'
+  'bar-appearance.json' = '{"fontFamily":"Sora","frost":true,"blur":45,"brightness":30,"surfaceContrast":70,"transparency":40,"wallpaperColors":true,"grain":10,"radius":135,"edgeStyle":"none","motion":90,"motionStyle":"smooth","indicatorStyle":"gallery","wallpaperIndicatorStyle":"showcase","borderWidth":2,"mediaPlayerHeight":75,"ribbonSensitivity":90,"centerWidth":840,"centerMaxHeight":45,"frame":0,"syncCorners":false,"calendarCompact":true,"centerAnimation":"fade","notificationAnimation":"fade"}'
+}
+function Test-RimeEarlierDefault([string]$Path, [string]$Name) {
+  if (-not (Test-Path -LiteralPath $Path)) { return $false }
+  return ([IO.File]::ReadAllText($Path) -replace '\s', '') -ceq $script:RimeEarlierDefaults[$Name]
+}

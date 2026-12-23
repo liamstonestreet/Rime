@@ -36,7 +36,7 @@ Setup installs the latest published release, or the newest commit on `main` when
 %USERPROFILE%\.glzr\zebar\rime
 ```
 
-Existing Rime settings and bridge tokens are preserved. GlazeWM configuration changes are backed up. Fresh installs start with workspace categories (1 Work, 2 Chat & Media, 3 AI, 4 Code, 5 Terminal, 6 Games) that route your installed apps there: your default browser, Spotify and chat apps, Claude/ChatGPT, VS Code/IntelliJ, Windows Terminal and Steam. Workspaces 1-8 are bound to the main monitor and 9 and 0 to the second, so it opens on 9. The bar starts floating, with a gradient outline. They also use the bundled wallpaper library. Git and Visual Studio are not required.
+Existing Rime settings and bridge tokens are preserved. GlazeWM configuration changes are backed up. Fresh installs start with workspace categories (1 Work, 2 Chat & Media, 3 AI, 4 Code, 5 Terminal, 6 Games) that route your installed apps there: your default browser, Spotify and chat apps, Claude/ChatGPT, VS Code/IntelliJ, Windows Terminal and Steam. Workspaces 1-8 are bound to the main monitor and 9 and 0 to the second, so it opens on 9. The bar starts as floating frosted glass without an outline, with its taskbar icons and quick actions in their own groups. They also use the bundled wallpaper library. Git and Visual Studio are not required.
 
 **Requirements:** 64-bit Windows 10/11 with .NET Framework 4.8 and its compiler, an internet connection, and permission to install missing applications. Windows may request administrator approval for dependencies. Portable/custom app locations and managed Windows policies may require manual setup.
 
@@ -71,7 +71,7 @@ GlazeWM owns the workspaces and launches the recovery runtime. Start GlazeWM to 
 - Arrange widgets in Left, Center, and Right zones using a draggable preview, explicit spacers, and configurable groups. Clock and workspace apps move too; fit estimates help with narrower monitors.
 - Pin apps to workspaces; drag taskbar icons to reorder them. Orders persist.
 - Spotify and browser media widgets, CPU/memory meters, volume, VPN status, tray access, and power controls.
-- Optional quick actions for Discord microphone mute, GitHub, and an Obsidian reflection note. Personal quick actions are disabled on clean installs. Discord mute requires a one-time global keybind in Discord, and the Obsidian path currently needs customization in source. [Quick action setup](docs/quick-actions.md).
+- Optional quick actions for Discord microphone mute, GitHub, and an Obsidian reflection note. The reflection button appears only on PCs that have its notes folder. Discord mute requires a one-time global keybind in Discord, and the Obsidian path currently needs customization in source. [Quick action setup](docs/quick-actions.md).
 - Wallpaper-derived colors, a configurable screen frame, and mixed-DPI monitor support.
 
 ### Control Center
@@ -83,7 +83,7 @@ GlazeWM owns the workspaces and launches the recovery runtime. Start GlazeWM to 
 | **Menu** | Sunday-first month calendar, selectable dates, daily event/task timeline, and a compact calendar/timeline layout. |
 | **Audio** | Media playback, expandable Spotify lyrics inside the media controls, clickable artwork for copying Spotify links, master volume, stereo balance, input/output devices with mute toggles, and per-app volumes. |
 | **Appearance** | Theme colors, typography, glass/texture, bar style/corners/screen frame, animations, panel/indicator styles, media-player/visualizer styling, app-window themes, and lock-screen styling. |
-| **Configure** | Bar widgets/layout, workspace editor and visibility behavior, wallpaper library, exclusions (GlazeWM tiling or complete exclusion, and app tint), Spotlight search settings and launch group, and keyboard shortcuts. |
+| **Configure** | Setups (save, switch and share your whole bar), bar widgets/layout, workspace editor and visibility behavior, wallpaper library, exclusions (GlazeWM tiling or complete exclusion, and app tint), Spotlight search settings and launch group, and keyboard shortcuts. |
 | **Focus** | Optional goal, custom work/break durations, pause/resume, extra time, session counts, and reversible distraction hiding. |
 
 Appearance and Configure use animated expandable sections that start collapsed, with highlighted open headers and outlined content. **Appearance → Typography & scale** includes **Zebar GUI scale** (75-125%, in 5% steps). It scales bar widgets, spacing, text, click targets and the custom power screen. Bar height follows that same scale (50 px at 100%, 53 px at 105%). Changes apply on release, resizing the existing bar and updating its Windows reserved area together. CC connectors, Notifications and the frame follow its measured edge. There is no separate height setting. Crowded groups remain horizontally scrollable. Visual changes generally save immediately; palette edits use **Apply colors**, layout edits use **Apply**, and Discord has its own **Apply Discord settings** button.
@@ -112,6 +112,17 @@ Use `/help` to explore commands. `/openall` launches the list you configure in C
 
 File-name search covers Desktop, Documents, and Downloads with a bounded background index; it is not a full-disk or file-content search. [Search details and keyboard controls](docs/spotlight.md).
 
+
+### Setups
+
+A setup is your whole bar in one file: its look, widgets and layout, plus your wallpaper if you choose to include it. **Configure > Setups** keeps them:
+
+- **Save current** stores the bar as it is now. **Use** switches to a setup, **Update** replaces it with the current bar.
+- **Share** saves a `.rimesetup` file to send to someone. They add it with **Import a file**, then press **Use**.
+
+Hold **Right Alt** anywhere to flip through setups with Left/Right or `[` / `]`; release to switch, Escape to cancel. Pressing another key closes it, so Right Alt shortcuts keep working. If the bar has changes no setup holds, they are kept as **Unsaved changes** before switching.
+
+A setup never contains app lists, folder locations, shortcuts, accounts, lock-screen or Discord settings, and applying one leaves yours alone. Imported files are checked, and only known settings are read. A font is included by name only. If a setup's wallpaper is already in your library, your copy is used; otherwise the wallpaper indicator shows it under **From a setup**.
 
 ### Workspace and wallpaper indicators
 
@@ -145,9 +156,12 @@ Focus sessions support custom work/break timers and an optional goal. Distractio
 | Browse wallpaper categories | Up / Down while the picker is open |
 | Browse wallpaper images | Left / Right or [ / ] while the picker is open |
 | Apply/cancel wallpaper | Release the hold key / Escape |
+| Show setup switcher | Hold Right Alt |
 | Toggle Notifications | Win+Shift+N or click the bell |
 
-The bar has three styles, picked in **Appearance > Bar & Corners**: **Frost** (one glass bar, spanning the screen or floating with rounded corners), **Islands** (each group of widgets is its own piece) and **Notch** (the clock and what is playing hang from the top edge, and Control Center pours out of them into a panel of its own; the other widgets sit on the wallpaper). Colors, glass, outline, corners and layout carry over between them, switching slides one style out and the next in, and the margins are set there too. **Outline thickness** (1-6 px) is there too. The screen frame needs the attached bar; it is unavailable while the bar floats and in Islands and Notch.
+The bar has three styles, picked in **Appearance > Bar & Corners**: **Frost** (one glass bar, spanning the screen or floating with rounded corners), **Islands** (each group of widgets is its own piece) and **Notch** (the clock and what is playing hang from the top edge, and Control Center pours out of them into a panel of its own; the other widgets sit on the wallpaper). Colors, glass, outline, corners and layout carry over between them, switching slides one style out and the next in, and the margins are set there too. **Outline thickness** (1-6 px) is there too. In **Notch**, **Icon shadow** sets the strength, blur, drop and side offset of the shadow behind the icons beside the notch. The screen frame needs the attached bar; it is unavailable while the bar floats and in Islands and Notch.
+
+Drag a section in **Appearance** or **Configure** by its header to reorder the tab, or press Ctrl+Up / Ctrl+Down on a focused header. The order is kept across restarts and updates until you click **Reset section order** at the bottom of the tab.
 
 Indicator hold keys and the notification shortcut are editable in **Configure > Keyboard shortcuts**. These are separate from GlazeWM's workspace bindings.
 

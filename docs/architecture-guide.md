@@ -142,6 +142,7 @@ These files live in `control-center/`. A C# file may contain several related cla
 | `WorkspaceLaunchPolicy.cs` | Pure first-open-window policy: baseline/reconnect safety, other-window exclusion, tray-app support, web-app identity and bounded initial identity settling. |
 | `WorkspaceLaunchRouter.cs` | Lifecycle subscription and read-only snapshots over two GlazeWM sockets; targets only an eligible new window by ID, with no idle polling or focus commands. |
 | `WorkspaceConfig.cs` | Validates workspace definitions, generates the owned Glaze config sections, preserves other config, and watches workspace JSON changes through `WorkspaceSync`. Generated configuration removes unconditional native assignments. Startup-only routing is controlled by the app-rules marker; unsafe broad task-pin duplicates are omitted from the runtime rule set. |
+| `SectionOrder.cs` | Dragging settings sections to reorder a tab; saved in `section-order.json`. |
 | `QuickActions.cs` | Reflection note creation/opening, GitHub opening and Discord action dispatch. Older Discord popup code remains as compatibility functionality. |
 | `DiscordVoice.cs` | Discovers Discord's accessible voice controls and invokes/reads mute/deafen state with bounded asynchronous work. |
 | `BarAudio.cs` | Static bridge compatibility facade and instance command/cache handler; uses the shared Windows audio adapter for master volume and explicit mute/unmute. |
@@ -168,6 +169,10 @@ These files live in `control-center/`. A C# file may contain several related cla
 | `FocusView.cs` | Goal, durations, countdown/ring, session buttons and distraction-app settings. Built lazily. |
 | `WallpaperLibrary.cs` | `WallpaperLibraryService` scanning boundary, category grouping/sorting, compatibility helpers and browser-state model. |
 | `WallpaperBrowserStateStore.cs` | Atomic category/position JSON loading/saving with prior-file backup. |
+| `Setups.cs` | Setup files (`.rimesetup`): the settings they may carry, validation, the saved library and applying one. A new appearance setting must be listed there as shared or private. |
+| `SetupsView.cs` | Configure > Setups: save, use, share, import, update and delete. |
+| `SetupPreview.cs` | The small drawing of a setup used by the page and the switcher. |
+| `SetupPicker.cs` | Hold-key setup switcher. |
 | `WallpaperPicker.cs` | Hold/timed wallpaper browser, category chips/navigation, selection, bounded thumbnail cache and release/cancel behavior. |
 | `WallpaperVariants.cs` | Showcase/Filmstrip retained carousel/card layouts and selection animations. |
 | `WallpaperSwitcher.cs` | Indicator hotkeys, shutdown hooks, `DesktopWallpaper` facade and native `CoverWindow`. |
@@ -240,7 +245,8 @@ The source tree is the workshop. The installed pack normally lives at `%USERPROF
 | `control-center/control-center-layout.json` | CC tab-motion timing settings. |
 | `control-center/control-center-styles.xaml` | Native control templates and styles. |
 | Installed `bar-appearance.json` | Fonts, tint, frost, radius, motion, bar style and margins, workspace number style, CC dimensions, player/ribbon settings and lock-screen preferences. |
-| `indicator-keys.json` | Workspace/wallpaper indicator hold keys. |
+| `indicator-keys.json` | Workspace, wallpaper and setup indicator hold keys. |
+| `setups/` | Saved setups, and the wallpapers in use from them. Never touched by an update. |
 | `wallpapers.json` | Wallpaper library path and timed-cycle bindings. |
 | Installed `wallpaper-browser.json` | Last wallpaper category and per-category selected paths. |
 | Installed `taskbar-order.json` | Per-workspace app-icon ordering. |

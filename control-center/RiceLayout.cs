@@ -63,10 +63,10 @@ static class RiceLayout {
  // Bar appearance applies immediately (no Apply step), separately from the staged layout below.
  static StackPanel Appearance(){
   var root=new StackPanel();root.Children.Add(Hint("Visual style for the bar, panels and app themes. Most changes save immediately; color previews and Discord settings have their own Apply buttons. Focus mode keeps its own colors."));
+  var barSection=Section(root,"AppearanceBar","Bar & Corners","Bar style and margins, corner radius, outline, screen frame and workspace numbers.");
   var colorsSection=Section(root,"AppearanceColors","Theme colors","Wallpaper palette, custom colors and live preview.");
   var typeSection=Section(root,"AppearanceTypography","Typography & scale","Unified bar size, power-screen scale and shared font.");
   var surfacesSection=Section(root,"AppearanceSurfaces","Glass & texture","Transparency, contrast, blur, brightness and grain.");
-  var barSection=Section(root,"AppearanceBar","Bar & Corners","Bar style and margins, corner radius, outline, screen frame and workspace numbers.");
   Func<string,StackPanel> barGroup=title=>{var heading=SubHeading(title);if(barSection.Children.Count>0)heading.Margin=new Thickness(0,16,0,6);else heading.Margin=new Thickness(0,0,0,6);barSection.Children.Add(heading);var group=new StackPanel();barSection.Children.Add(group);return group;};
   var barStyleGroup=barGroup("Bar style & margins");var shapeGroup=barGroup("Corners & screen frame");var workspacesGroup=barGroup("Workspace numbers");
   var motionSection=Section(root,"AppearanceMotion","Animation","Timing, easing and separate panel transitions.");
@@ -143,7 +143,7 @@ static class RiceLayout {
   panel.Children.Add(Hint("Standard: 1-5, plus the one on screen. Occupied: only workspaces with windows, plus the one on screen. All: every workspace, 1-0."));
   Func<string,string,int,int,int,Func<int,string>,Action<AppearanceSettings,int>,StackPanel> stepper=(text,name,min,max,value,unit,set)=>{
    var cell=new StackPanel();var label=new TextBlock{FontSize=12,Margin=new Thickness(0,4,0,4)};cell.Children.Add(label);
-   var slider=new Slider{Name=name,Minimum=min,Maximum=max,TickFrequency=name=="RiceWorkspaceSize"?5:1,IsSnapToTickEnabled=true,Value=value};cell.Children.Add(slider);
+   var slider=new Slider{Name=name,Minimum=min,Maximum=max,TickFrequency=name=="RiceWorkspaceSize"||name=="RiceNotchShadowStrength"?5:1,IsSnapToTickEnabled=true,Value=value};cell.Children.Add(slider);
    Action show=()=>label.Text=text+"  "+unit((int)slider.Value);show();
    slider.ValueChanged+=delegate{show();int next=(int)slider.Value;BarAppearance.Update(s=>set(s,next));};return cell;};
   outlineWidth.Children.Add(stepper("Outline thickness","RiceEdgeWidth",1,6,BarAppearance.Settings.edgeWidth,v=>v+" px",(s,v)=>s.edgeWidth=v));outlineWidth.Children.Add(Hint("Applies to the bar, Control Center, notifications and the screen frame, so their lines keep meeting."));
@@ -151,15 +151,21 @@ static class RiceLayout {
   var workspaceGap=stepper("Spacing","RiceWorkspaceGap",0,12,BarAppearance.Settings.workspaceGap,v=>v+" px",(s,v)=>s.workspaceGap=v);workspaceGap.Children.Add(Hint("Space between workspace numbers."));
   panel.Children.Add(Pair(workspaceSize,workspaceGap));
   // The bar itself. What every style has (margins, frame) stays in place; only what differs slides.
-  var margins=new StackPanel();var placement=new StackPanel();var barSwap=new SlideSwap();var frameSwap=new SlideSwap();FrameworkElement topMargin=null;Action<AppearanceSettings> showFrameAvailable=null;
+  var margins=new StackPanel();var placement=new StackPanel();var iconShadow=new StackPanel();var barSwap=new SlideSwap();var frameSwap=new SlideSwap();FrameworkElement topMargin=null;Action<AppearanceSettings> showFrameAvailable=null;
   Action<FrameworkElement,bool> available=(part,on)=>{if(part.IsEnabled==on)return;part.IsEnabled=on;double from=part.Opacity,to=on?1:.4;part.BeginAnimation(UIElement.OpacityProperty,null);part.Opacity=to;if(part.IsVisible)part.BeginAnimation(UIElement.OpacityProperty,new System.Windows.Media.Animation.DoubleAnimation(from,to,Motion.Time(220)){FillBehavior=System.Windows.Media.Animation.FillBehavior.Stop});};
   Action<AppearanceSettings> showBar=s=>{
    placement.Visibility=s.Islands||s.Notch?Visibility.Collapsed:Visibility.Visible; // the other styles place themselves
+   iconShadow.Visibility=s.Notch?Visibility.Visible:Visibility.Collapsed; // only a notch leaves icons on the wallpaper
    available(margins,s.Floating);if(topMargin!=null)available(topMargin,!s.Notch); // an attached bar has no margins, a notch no top one
    if(showFrameAvailable!=null)showFrameAvailable(s);};
-  barStyleGroup.Children.Add(LookPicker((s,way)=>barSwap.Swap(way,()=>frameSwap.Swap(way,()=>showBar(s)))));barStyleGroup.Children.Add(margins);barStyleGroup.Children.Add(barSwap);barSwap.Content.Children.Add(placement);
+  barStyleGroup.Children.Add(LookPicker((s,way)=>barSwap.Swap(way,()=>frameSwap.Swap(way,()=>showBar(s)))));barStyleGroup.Children.Add(margins);barStyleGroup.Children.Add(barSwap);barSwap.Content.Children.Add(placement);barSwap.Content.Children.Add(iconShadow);
   panel=placement;choice("Bar style",AppearanceSettings.BarStyles,s=>s.barStyle,(s,v)=>{s.barStyle=v;showBar(s);});
   panel.Children.Add(Hint("Attached: spans the top of the screen. Floating: rounded corners with space around it; corners follow the corner radius. A floating bar can't have a screen frame. Margins need a floating bar."));
+  // The notch style's shadow behind the icons beside the notch (frost-bar.css).
+  Func<int,string> px=v=>v+" px";var shadowHeading=SubHeading("Icon shadow");shadowHeading.Margin=new Thickness(0,6,0,2);iconShadow.Children.Add(shadowHeading);
+  iconShadow.Children.Add(Hint("The shadow that keeps the icons beside the notch readable on any wallpaper."));
+  iconShadow.Children.Add(Pair(stepper("Strength","RiceNotchShadowStrength",0,100,BarAppearance.Settings.notchShadowStrength,v=>v==0?"off":v+"%",(s,v)=>s.notchShadowStrength=v),stepper("Blur","RiceNotchShadowBlur",0,16,BarAppearance.Settings.notchShadowBlur,px,(s,v)=>s.notchShadowBlur=v)));
+  iconShadow.Children.Add(Pair(stepper("Drop","RiceNotchShadowDrop",0,10,BarAppearance.Settings.notchShadowDrop,px,(s,v)=>s.notchShadowDrop=v),stepper("Side offset","RiceNotchShadowSide",-10,10,BarAppearance.Settings.notchShadowSide,v=>v==0?"centered":Math.Abs(v)+(v<0?" px left":" px right"),(s,v)=>s.notchShadowSide=v)));
   // Three across, each with small buttons that step one pixel.
   Func<StackPanel,StackPanel> stepped=cell=>{
    var slider=cell.Children.OfType<Slider>().Single();cell.Children.Remove(slider);var row=new Grid();cell.Children.Add(row);
@@ -257,9 +263,10 @@ static class RiceLayout {
   panel.Children.Add(Hint("Add JPG, PNG or BMP images here. Subfolders become categories; All includes every category. Folder changes apply the next time you open the wallpaper indicator."));return panel;
  }
  /// <summary>Visual customization lives on its own tab.</summary>
- public static StackPanel BuildAppearance(){var panel=new StackPanel{Margin=new Thickness(0,14,0,0)};panel.Children.Add(Appearance());return panel;}
+ public static StackPanel BuildAppearance(){var panel=new StackPanel{Margin=new Thickness(0,14,0,0)};var sections=Appearance();SectionOrder.Attach(sections,"appearance");SectionOrder.Attach((StackPanel)sections.Children.OfType<SectionExpander>().Single(s=>s.Name=="AppearanceApps").Content,"appearanceApps");panel.Children.Add(sections);return panel;}
  public static StackPanel BuildConfigure(){
   var panel=new StackPanel{Margin=new Thickness(0,14,0,0)};panel.Children.Add(Hint("Choose what the desktop does. Appearance controls how it looks; these sections control layout, files, app behavior and shortcuts."));
+  Section(panel,"ConfigureSetups","Setups","Save your whole bar, switch between setups and share them as files.").Children.Add(SetupsView.Build());
   Section(panel,"ConfigureLayout","Bar widgets & layout","Choose visible widgets, arrange groups and save with Apply layout.").Children.Add(BarLayoutEditor.Build(false));
   var windowBehavior=Section(panel,"ConfigureWindows","Workspace & window behavior","App assignments, taskbar pins and inactive windows.");
   windowBehavior.Children.Add(new WorkspaceAppEditor());
@@ -269,7 +276,7 @@ static class RiceLayout {
   exclusions.Children.Add(SubHeading("GlazeWM exclusions"));exclusions.Children.Add(GlazeExclusionControls());
   exclusions.Children.Add(SubHeading("App integration exclusions"));exclusions.Children.Add(AppWindowTintControls.BuildExclusions(false));
   panel.Children.Add(BatchAppsView.Build());
-  Section(panel,"ConfigureShortcuts","Keyboard shortcuts","Indicator hold keys and the notification-center shortcut.").Children.Add(IndicatorKeyControl.Build(false));return panel;
+  Section(panel,"ConfigureShortcuts","Keyboard shortcuts","Workspace, wallpaper and setup indicator keys, and the notification-center shortcut.").Children.Add(IndicatorKeyControl.Build(false));SectionOrder.Attach(panel,"configure");return panel;
  }
  static TextBlock SubHeading(string text){return new TextBlock{Text=text,FontSize=13,FontWeight=FontWeights.Medium,Foreground=B("Text"),Margin=new Thickness(0,8,0,2)};}
  /// <summary>Two lists of executable names; each saves on Enter or when the field loses focus, if it changed.</summary>

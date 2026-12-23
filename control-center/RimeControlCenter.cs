@@ -215,7 +215,7 @@ class RimeControlCenter : Window,IDisposable {
   double visibleBottom=r.top+(Inset+surface.ActualHeight)*(r.bottom-r.top)/Math.Max(1,Height);
   bool insidePanel=p.x>=r.left&&p.x<=r.right&&p.y>=(Notched?anchorBottom:r.top)&&p.y<=visibleBottom; // beside a notch is still the bar
   bool insideAnchor=p.x>=anchorLeft-4&&p.x<=anchorRight+4&&p.y>=anchorTop&&p.y<=anchorBottom+5;
-  if(insidePanel||insideAnchor||audio.DevicePickerOpen||RiceLayout.FontPickerOpen||Suggestions.AnyOpen){outsideSince=DateTime.MinValue;return;}
+  if(insidePanel||insideAnchor||audio.DevicePickerOpen||RiceLayout.FontPickerOpen||Suggestions.AnyOpen||SectionOrder.Dragging||SetupsView.DialogOpen){outsideSince=DateTime.MinValue;return;}
   if((GetAsyncKeyState(1)&0x8000)!=0||(GetAsyncKeyState(2)&0x8000)!=0){Conceal();return;}
   if(pinned){outsideSince=DateTime.MinValue;return;}
   if(outsideSince==DateTime.MinValue)outsideSince=DateTime.UtcNow;
@@ -263,7 +263,7 @@ class RimeControlCenter : Window,IDisposable {
    // A fixed 6px scrollbar gutter plus 10px padding keeps page width stable and aligned with tabs.
    pages[i]=new ScrollViewer{Content=contents[i],Style=(Style)FindResource("RiceScrollViewer"),Padding=new Thickness(0,0,10,0),VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Focusable=false,VerticalAlignment=VerticalAlignment.Top,RenderTransform=new TranslateTransform()};
    if(i>0)pages[i].Visibility=Visibility.Collapsed;pager.Children.Add(pages[i]);
-   contents[i].SizeChanged+=(sender,e)=>{if(index==selectedTab&&IsVisible&&!closing&&Math.Abs(e.NewSize.Height-e.PreviousSize.Height)>.5&&!refitQueued){refitQueued=true;Dispatcher.BeginInvoke(new Action(()=>{refitQueued=false;if(!disposed)FitPanel(!SectionExpander.Animating(this));}));}};
+   Refits(index);
   }
   underline=new Border{Height=2,Background=B("Accent"),HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Bottom,RenderTransform=new TranslateTransform(),IsHitTestVisible=false};
   Grid.SetColumnSpan(underline,pages.Length);tabs.Children.Add(underline);
@@ -304,6 +304,22 @@ class RimeControlCenter : Window,IDisposable {
  void FreezeTabHeight(){animations.FreezeHeight(Inset);}
  FrameworkElement BuildPage(ControlCenterTab id){switch(id){case ControlCenterTab.Menu:return menu;case ControlCenterTab.Audio:return audio;case ControlCenterTab.Appearance:return RiceLayout.BuildAppearance();case ControlCenterTab.Configure:return BuildRice();case ControlCenterTab.Focus:return focusPage;default:throw new ArgumentOutOfRangeException("id");}}
 
+ void Refits(int index){contents[index].SizeChanged+=(sender,e)=>{if(index==selectedTab&&IsVisible&&!closing&&Math.Abs(e.NewSize.Height-e.PreviousSize.Height)>.5&&!refitQueued){refitQueued=true;Dispatcher.BeginInvoke(new Action(()=>{refitQueued=false;if(!disposed)FitPanel(!SectionExpander.Animating(this));}));}};}
+ DispatcherTimer settingsReplaced; // set while the settings pages still show what a setup replaced
+ /// <summary>A setup changed settings behind the pages that show them. Hidden, they wait until the bar has settled.</summary>
+ void SettingsReplaced(){
+  if(disposed)return;if(IsVisible&&!closing){RebuildSettings();return;}
+  if(settingsReplaced==null){settingsReplaced=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1.5)};settingsReplaced.Tick+=delegate{RebuildSettings();};}settingsReplaced.Stop();settingsReplaced.Start();
+ }
+ internal void RebuildSettings(){
+  if(settingsReplaced!=null){settingsReplaced.Stop();settingsReplaced=null;}if(disposed)return;
+  foreach(var id in new[]{ControlCenterTab.Appearance,ControlCenterTab.Configure}){
+   int i=ControlCenterTabDefinition.Index(id);var open=new HashSet<string>(Sections(contents[i]).Where(s=>s.IsExpanded).Select(s=>s.Name));var page=BuildPage(id);foreach(var section in Sections(page))section.IsExpanded=open.Contains(section.Name);
+   var scroll=(ScrollViewer)pages[i];double at=scroll.VerticalOffset;contents[i]=page;Refits(i);scroll.Content=page;scroll.UpdateLayout();scroll.ScrollToVerticalOffset(at);
+  }
+  if(IsVisible)FitPanel(false);
+ }
+ static IEnumerable<SectionExpander> Sections(DependencyObject root){foreach(var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>()){var section=child as SectionExpander;if(section!=null)yield return section;foreach(var inner in Sections(child))yield return inner;}}
  StackPanel BuildRice(){return RiceLayout.BuildConfigure();}
  StackPanel BuildLayout(){return RiceLayout.BuildLayout();}
 
@@ -312,7 +328,7 @@ class RimeControlCenter : Window,IDisposable {
  void PinAnchor(string key){foreach(var anchor in anchors)if(anchor[7]==key){if(IsVisible&&!closing&&currentAnchor==key){SetPinned(!pinned);return;}currentAnchor=key;ReadPosition(SnapToBar(anchor));SetPinned(true);Reveal();return;}}
  void UpdateClock(){ControlCenterTheme.Current.Apply(FocusMode.State);if(backdrop!=null&&IsVisible)PaintBackdrop();if(grain!=null)grain.Opacity=FocusMode.State.ThemeActive?0:BarAppearance.GrainOpacity;var now=DateTime.Now;clock.Text=now.ToString("h:mm tt  \u00b7  MMM d");calendar.RefreshToday();}
 
- void Reveal(){if(GameWindows.ForegroundGame!=IntPtr.Zero)return;closing=false;outsideSince=DateTime.MinValue;UpdateClock();FitPanel(false);double start=IsVisible?slide.Y:-surface.Height;slide.BeginAnimation(TranslateTransform.YProperty,null);slide.Y=start;rested=Fades;UpdateShape(true);if(grainScale!=placeScale){grain.Fill=Grain.Brush(placeScale);grain.CacheMode=new BitmapCache(placeScale);grainScale=placeScale;}if(!IsVisible)ApplyRoundness();if(!IsVisible)PaintBackdrop();surface.CacheMode=new BitmapCache{RenderAtScale=placeScale,EnableClearType=false};Show();KeepPlace();ShowGap(true);Pace();
+ void Reveal(){if(GameWindows.ForegroundGame!=IntPtr.Zero)return;closing=false;outsideSince=DateTime.MinValue;if(settingsReplaced!=null)RebuildSettings();UpdateClock();FitPanel(false);double start=IsVisible?slide.Y:-surface.Height;slide.BeginAnimation(TranslateTransform.YProperty,null);slide.Y=start;rested=Fades;UpdateShape(true);if(grainScale!=placeScale){grain.Fill=Grain.Brush(placeScale);grain.CacheMode=new BitmapCache(placeScale);grainScale=placeScale;}if(!IsVisible)ApplyRoundness();if(!IsVisible)PaintBackdrop();surface.CacheMode=new BitmapCache{RenderAtScale=placeScale,EnableClearType=false};Show();KeepPlace();ShowGap(true);Pace();
  // Refresh audio after opening has settled; all vertical clocks have one owner.
  animations.AnimateVertical(0,Notched?NotchOpenMs:180,EasingMode.EaseOut,()=>{surface.CacheMode=null;Rest();if(!closing&&IsVisible&&selected==ControlCenterTab.Audio){audio.RefreshMedia();audio.RefreshIfDue(2);}});}
  // Free of the notch: the bar draws its own outline first, then this window stops drawing it, so it never blinks.
@@ -340,8 +356,8 @@ class RimeControlCenter : Window,IDisposable {
  }
  static void Tray(){var task=AutomationElement.RootElement.FindFirst(TreeScope.Children,new PropertyCondition(AutomationElement.ClassNameProperty,"Shell_TrayWnd"));if(task==null)return;foreach(AutomationElement item in task.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button))){var name=item.Current.Name; if(name.IndexOf("hidden icon",StringComparison.OrdinalIgnoreCase)>=0 || name.IndexOf("Show hidden",StringComparison.OrdinalIgnoreCase)>=0){object pattern;if(item.TryGetCurrentPattern(InvokePattern.Pattern,out pattern))((InvokePattern)pattern).Invoke();return;}}}
  internal void Open(){Reveal();}
- internal void StartInteraction(EventWaitHandle requestSignal){if(disposed||interacting)return;interacting=true;signal=requestSignal;BarAppearance.Changed+=appearanceChanged;ScreenFrame.GeometryChanged+=barGeometryChanged;FrostMaterial.Rendered+=frostRendered;MediaBridge.Hover=hoverAction;MediaBridge.Pin=pinAction;MediaBridge.OpenFocus=focusAction;LoadAnchors();hoverTimer.Start();Dispatcher.BeginInvoke(new Action(()=>{if(!disposed)audio.RefreshIfDue(0);}));}
- internal void StopInteraction(){audio.Dispose();calendar.Dispose();animations.Dispose();foreach(var child in focusPage.Children){var owner=child as IDisposable;if(owner!=null)owner.Dispose();}if(!interacting)return;interacting=false;hoverTimer.Stop();signal=null;BarAppearance.Changed-=appearanceChanged;ScreenFrame.GeometryChanged-=barGeometryChanged;FrostMaterial.Rendered-=frostRendered;if(MediaBridge.Hover==hoverAction)MediaBridge.Hover=null;if(MediaBridge.Pin==pinAction)MediaBridge.Pin=null;if(MediaBridge.OpenFocus==focusAction)MediaBridge.OpenFocus=null;ShowGap(false);}
+ internal void StartInteraction(EventWaitHandle requestSignal){if(disposed||interacting)return;interacting=true;signal=requestSignal;BarAppearance.Changed+=appearanceChanged;SetupLibrary.Applied+=SettingsReplaced;ScreenFrame.GeometryChanged+=barGeometryChanged;FrostMaterial.Rendered+=frostRendered;MediaBridge.Hover=hoverAction;MediaBridge.Pin=pinAction;MediaBridge.OpenFocus=focusAction;LoadAnchors();hoverTimer.Start();Dispatcher.BeginInvoke(new Action(()=>{if(!disposed)audio.RefreshIfDue(0);}));}
+ internal void StopInteraction(){audio.Dispose();calendar.Dispose();animations.Dispose();foreach(var child in focusPage.Children){var owner=child as IDisposable;if(owner!=null)owner.Dispose();}if(!interacting)return;interacting=false;hoverTimer.Stop();signal=null;BarAppearance.Changed-=appearanceChanged;SetupLibrary.Applied-=SettingsReplaced;ScreenFrame.GeometryChanged-=barGeometryChanged;FrostMaterial.Rendered-=frostRendered;if(MediaBridge.Hover==hoverAction)MediaBridge.Hover=null;if(MediaBridge.Pin==pinAction)MediaBridge.Pin=null;if(MediaBridge.OpenFocus==focusAction)MediaBridge.OpenFocus=null;ShowGap(false);}
  public void Dispose(){if(disposed)return;disposed=true;StopInteraction();hoverTimer.Stop();audio.Dispose();calendar.Dispose();animations.Dispose();backdrop.Hide();}
 
 }

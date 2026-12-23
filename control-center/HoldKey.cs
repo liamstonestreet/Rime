@@ -16,6 +16,9 @@ sealed class HoldKey:IDisposable {
  const uint Marker=0x4E4F5244; // tags our own injected key so the hook ignores it
  int key,pendingKey;uint threadId;
  public Action Held,Released,Cancelled,CopySelected;public Action<int> Step,CategoryStep;
+ /// <summary>How long Right Alt must be down, alone, on keyboard layouts where it is AltGr and types characters
+ /// (Windows then sends a Ctrl just ahead of it). Any other key opens at once.</summary>
+ public int AltGrDelay;IntPtr waiting;bool typing,delayed;
  HookProc proc;IntPtr hook;
  bool holding,stepped,shown,copyDown;
 
@@ -28,24 +31,30 @@ sealed class HoldKey:IDisposable {
   if(disposed)return;MSG initial;PeekMessage(out initial,IntPtr.Zero,0,0,0);threadId=GetCurrentThreadId();if(disposed)return;key=pendingKey;
   try{
   proc=Hook;hook=SetWindowsHookEx(13,proc,GetModuleHandle(null),0); // WH_KEYBOARD_LL
-  MSG message;while(GetMessage(out message,IntPtr.Zero,0,0)>0){if(message.message==0x8001){if(shown)Post(Cancelled);holding=stepped=shown=false;key=pendingKey;continue;}TranslateMessage(ref message);DispatchMessage(ref message);}
+  MSG message;while(GetMessage(out message,IntPtr.Zero,0,0)>0){if(message.message==0x8001){if(shown)Post(Cancelled);StopWaiting();holding=stepped=shown=false;key=pendingKey;continue;}if(message.message==0x113&&message.w==waiting){Waited();continue;}TranslateMessage(ref message);DispatchMessage(ref message);}
   }finally{if(hook!=IntPtr.Zero){UnhookWindowsHookEx(hook);hook=IntPtr.Zero;}threadId=0;}
  }
+
+ void Waited(){StopWaiting();if(holding&&GameWindows.ForegroundGame==IntPtr.Zero){shown=true;Post(Held);}}
+ void StopWaiting(){if(waiting!=IntPtr.Zero){KillTimer(IntPtr.Zero,waiting);waiting=IntPtr.Zero;}}
 
  IntPtr Hook(int code,IntPtr w,IntPtr l){
   if(!disposed&&code>=0){
    var k=(KBDLLHOOKSTRUCT)Marshal.PtrToStructure(l,typeof(KBDLLHOOKSTRUCT));
    // Every keystroke on the system passes through here: only the hold key, or keys pressed while it is
    // held, need the (costlier) game check. Games never see the strip or lose a key to it.
+   if(k.scan==0x21D){typing=true;return CallNextHookEx(hook,code,w,l);} // the Ctrl that Windows adds to every AltGr press and repeat
+   if(!holding){delayed=typing&&k.vk==0xA5&&AltGrDelay>0;typing=false;}
    if(!holding&&!copyDown&&(key==0||k.vk!=key))return CallNextHookEx(hook,code,w,l);
-   if(GameWindows.ForegroundGame!=IntPtr.Zero){if(holding){holding=shown=copyDown=false;Post(Cancelled);}return CallNextHookEx(hook,code,w,l);}
+   if(GameWindows.ForegroundGame!=IntPtr.Zero){if(holding){StopWaiting();holding=shown=copyDown=false;Post(Cancelled);}return CallNextHookEx(hook,code,w,l);}
    bool down=w==(IntPtr)0x100||w==(IntPtr)0x104,injected=(k.flags&0x10)!=0;
    if(!injected){
     if(k.vk==0x43&&copyDown&&!down){copyDown=false;return (IntPtr)1;}
     if(key!=0&&k.vk==key){
-     if(down&&!holding){holding=true;stepped=false;shown=true;Post(Held);}
-     else if(!down&&holding){holding=false;if(shown){Post(Released);if(k.vk==0xA4||k.vk==0xA5){Release(k.vk);return (IntPtr)1;}}}
+     if(down&&!holding){holding=true;stepped=false;if(delayed){shown=false;waiting=SetTimer(IntPtr.Zero,IntPtr.Zero,(uint)AltGrDelay,IntPtr.Zero);}else{shown=true;Post(Held);}}
+     else if(!down&&holding){StopWaiting();holding=false;if(shown){Post(Released);if(k.vk==0xA4||k.vk==0xA5){Release(k.vk);return (IntPtr)1;}}}
     }else if(holding){
+     if(delayed&&!shown){if(down)StopWaiting();return CallNextHookEx(hook,code,w,l);} // part of a shortcut, or cancelled: leave every key alone
      if(k.vk==0x43&&shown&&CopySelected!=null){if(down&&!copyDown){copyDown=true;Post(CopySelected);}return (IntPtr)1;}
      if(k.vk==0x26||k.vk==0x28){if(down&&shown){stepped=true;int delta=k.vk==0x28?1:-1;Post(()=>{if(CategoryStep!=null)CategoryStep(delta);});}return (IntPtr)1;}
      if(k.vk==0xDB||k.vk==0xDD||k.vk==0x25||k.vk==0x27){if(down){if(!shown){shown=true;Post(Held);}stepped=true;int delta=k.vk==0xDD||k.vk==0x27?1:-1;Post(()=>{if(Step!=null)Step(delta);});}return (IntPtr)1;}
@@ -85,6 +94,8 @@ sealed class HoldKey:IDisposable {
  [DllImport("user32.dll")] static extern bool PeekMessage(out MSG message,IntPtr window,uint min,uint max,uint remove);
  [DllImport("user32.dll")] static extern bool PostThreadMessage(uint thread,uint message,IntPtr w,IntPtr l);
  [DllImport("user32.dll")] static extern int GetMessage(out MSG message,IntPtr window,uint min,uint max);
+ [DllImport("user32.dll")] static extern IntPtr SetTimer(IntPtr window,IntPtr id,uint ms,IntPtr callback);
+ [DllImport("user32.dll")] static extern bool KillTimer(IntPtr window,IntPtr id);
  [DllImport("user32.dll")] static extern bool TranslateMessage(ref MSG message);
  [DllImport("user32.dll")] static extern IntPtr DispatchMessage(ref MSG message);
  [DllImport("user32.dll")] static extern uint SendInput(uint count,INPUT[] inputs,int size);

@@ -8,6 +8,15 @@ using System.Windows.Controls;
 class CenterChecks {
  [STAThread] static void Main(string[] args){try{if(args.Length==1&&args[0]=="--quick-actions"){new Application();QuickActionChecks.Run();return;}if(args.Length==1&&args[0]=="--media"){DisplayCadence.Initialize();BarAppearance.AutoSync=false;new Application();MediaVisualChecks.Run();return;}if(args.Length==1&&args[0]=="--fonts"){BarAppearance.AutoSync=false;new Application();GoogleFontsChecks.Run();return;}if(args.Length==1&&args[0]=="--lyrics"){DisplayCadence.Initialize();BarAppearance.AutoSync=false;new Application();LyricsChecks.Run();return;}Run();}catch(Exception e){Console.Error.WriteLine("FAIL: "+e);Environment.ExitCode=1;}}
  static void RenderSettings(FrameworkElement content,RimeControlCenter win,string name,int width){var border=new Border{Child=content,Width=width,Padding=new Thickness(16),Background=ControlCenterTheme.Current.Brush("Surface"),Resources=win.Resources};System.Windows.Documents.TextElement.SetForeground(border,ControlCenterTheme.Current.Brush("Text"));System.Windows.Documents.TextElement.SetFontFamily(border,win.FontFamily);border.Measure(new Size(width,Double.PositiveInfinity));border.Arrange(new Rect(border.DesiredSize));border.UpdateLayout();var bitmap=new System.Windows.Media.Imaging.RenderTargetBitmap(width*2,(int)Math.Ceiling(border.ActualHeight)*2,192,192,System.Windows.Media.PixelFormats.Pbgra32);bitmap.Render(border);var png=new System.Windows.Media.Imaging.PngBitmapEncoder();png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));using(var file=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,name)))png.Save(file);border.Child=null;}
+ static void CheckNotchShadow(StackPanel preview){
+  var saved=BarAppearance.Settings.Copy();Func<string,Slider> slider=name=>Nodes(preview).OfType<Slider>().Single(s=>s.Name=="RiceNotchShadow"+name);var group=(FrameworkElement)LogicalTreeHelper.GetParent(LogicalTreeHelper.GetParent(LogicalTreeHelper.GetParent(slider("Drop"))));
+  try{foreach(var look in AppearanceSettings.BarLooks){Nodes(preview).OfType<Button>().Single(b=>b.Name=="RiceBarLook_"+look).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));if((group.Visibility==Visibility.Visible)!=(look=="notch"))throw new Exception("The icon shadow belongs to the notch style only: "+look);}
+   slider("Strength").Value=80;slider("Blur").Value=9;slider("Drop").Value=4;slider("Side").Value=-6;var snapshot=BarAppearance.Snapshot();
+   foreach(var part in new[]{"\"notchShadowStrength\":80","\"notchShadowBlur\":9","\"notchShadowDrop\":4","\"notchShadowSide\":-6"})if(!snapshot.Contains(part))throw new Exception("The bar does not receive "+part);
+   var bad=new AppearanceSettings{notchShadowStrength=500,notchShadowBlur=-1,notchShadowDrop=99,notchShadowSide=-99};bad.Normalize();if(bad.notchShadowStrength!=100||bad.notchShadowBlur!=0||bad.notchShadowDrop!=10||bad.notchShadowSide!=-10)throw new Exception("Icon shadow limits failed");
+  }finally{slider("Strength").Value=saved.notchShadowStrength;slider("Blur").Value=saved.notchShadowBlur;slider("Drop").Value=saved.notchShadowDrop;slider("Side").Value=saved.notchShadowSide;Nodes(preview).OfType<Button>().Single(b=>b.Name=="RiceBarLook_frost").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));}
+  Console.WriteLine("PASS: the notch style's icon shadow shows only for a notch and its strength, blur, drop and side offset reach the bar.");
+ }
  static void CheckSections(RimeControlCenter win){
   if(new AppearanceSettings().guiScale!=100||new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<AppearanceSettings>("{}").guiScale!=100)throw new Exception("Old appearance files must default to 100% GUI scale");
   foreach(var value in new[]{Int32.MinValue,0,74,75,78,100,123,125,Int32.MaxValue}){var setting=new AppearanceSettings{guiScale=value};setting.Normalize();if(setting.guiScale<75||setting.guiScale>125||setting.guiScale%5!=0)throw new Exception("GUI scale not bounded/snapped");}
@@ -83,7 +92,7 @@ class CenterChecks {
   var rice=(StackPanel)typeof(RimeControlCenter).GetMethod("BuildRice",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(win,null);
   var appearance=(StackPanel)((StackPanel)menuContents[RimeControlCenter.AppearanceTab]).Children[0];var fontRow=Nodes(appearance).OfType<Grid>().First(g=>g.Children.OfType<ComboBox>().Any(c=>c.Name=="RiceFont"));var fontPicker=fontRow.Children.OfType<ComboBox>().Single();
   var appearanceSections=appearance.Children.OfType<Expander>().ToArray();var configureSections=rice.Children.OfType<Expander>().ToArray();
-  if(appearanceSections.Length!=9||configureSections.Length!=6||appearanceSections.Concat(configureSections).Any(section=>section.IsExpanded))throw new Exception("Settings sections/default expansion are missing");
+  if(appearanceSections.Length!=9||configureSections.Length!=7||appearanceSections.Concat(configureSections).Any(section=>section.IsExpanded))throw new Exception("Settings sections/default expansion are missing");
   var mediaSection=appearanceSections.Single(e=>e.Name=="AppearanceMedia");
   if(Nodes(appearance).OfType<Slider>().Any(slider=>slider.Name=="RiceBarHeight"))throw new Exception("Independent bar height control must be removed");
   foreach(var name in new[]{"AudioRibbonSensitivity","AudioPlayerHeight"})if(Nodes(mediaSection).OfType<Slider>().Count(s=>s.Name==name)!=1||Nodes(audioPanel).OfType<Slider>().Any(s=>s.Name==name)||Nodes(rice).OfType<Slider>().Any(s=>s.Name==name))throw new Exception("Media styling must live once in Appearance, outside Audio and Configure: "+name);
@@ -150,7 +159,7 @@ class CenterChecks {
   // The settings new installs start with must survive validation unchanged (presets\appearance.json).
   {var json=new System.Web.Script.Serialization.JavaScriptSerializer();var text=File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"..","..","presets","appearance.json"));var preset=json.Deserialize<Dictionary<string,object>>(text);var loaded=json.Deserialize<AppearanceSettings>(text);loaded.Normalize();var kept=json.Deserialize<Dictionary<string,object>>(json.Serialize(loaded));
    foreach(var entry in preset)if(!kept.ContainsKey(entry.Key)||!Object.Equals(kept[entry.Key],entry.Value))throw new Exception("Default appearance has an unknown or invalid value: "+entry.Key);
-   if(!loaded.Floating||loaded.edgeStyle!="gradient"||loaded.discordColorSync)throw new Exception("New installs must start with the floating gradient bar and Discord sync off");Console.WriteLine("PASS: default appearance is valid: floating bar, gradient outline, Discord sync off.");}
+   if(!loaded.Floating||loaded.barLook!="frost"||loaded.edgeStyle!="none"||loaded.discordColorSync)throw new Exception("New installs must start with the floating frosted bar, no outline and Discord sync off");Console.WriteLine("PASS: default appearance is valid: floating frosted bar, no outline, Discord sync off.");}
   BarAppearance.Update(s=>s.barLook="frost");Nodes(preview).OfType<Button>().Single(b=>b.Name=="RiceBarLook_frost").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
   var savedBarStyle=BarAppearance.Settings.barStyle;var savedFrame=BarAppearance.Settings.frame;try{
    var frameSlider=Nodes(preview).OfType<Slider>().Single(s=>s.Name=="RiceFrame");var frameHint=Nodes(preview).OfType<TextBlock>().Single(t=>t.Name=="RiceFrameHint");Action<string> pick=style=>Nodes(preview).OfType<Button>().Single(b=>b.Name=="RiceBarstyle_"+style).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -166,6 +175,7 @@ class CenterChecks {
    look("frost");Console.WriteLine("PASS: bar styles switch without changing other settings and show only the controls they use.");
   }finally{BarAppearance.Update(s=>{s.barStyle=savedBarStyle;s.frame=savedFrame;s.barLook="frost";});}
   Console.WriteLine("PASS: a floating bar disables the screen frame control, says why and keeps the thickness.");
+  CheckNotchShadow(preview);SectionOrderChecks.Run(win);SetupChecks.Run(win);
 
   // Preview of the Rice tab (checks\rice.png) for visual review.
   var frame=new Border{Child=rice,Width=430,Padding=new Thickness(16),Background=ControlCenterTheme.Current.Brush("Surface"),Resources=win.Resources};

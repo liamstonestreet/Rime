@@ -36,6 +36,10 @@ export interface Appearance {
   workspaceShow?: string;
   workspaceSize?: number;
   workspaceGap?: number;
+  notchShadowStrength?: number;
+  notchShadowBlur?: number;
+  notchShadowDrop?: number;
+  notchShadowSide?: number;
   palette?: Record<string, string> | null;
   transition?: ThemeTransition | null;
 }
@@ -98,6 +102,9 @@ export function applyAppearance(appearance: Appearance) {
   setWorkspaceShow(['occupied', 'all'].includes(appearance.workspaceShow ?? '') ? appearance.workspaceShow! : 'standard');
   const wsScale = Math.min(140, Math.max(80, appearance.workspaceSize ?? 100)) / 100, wsGap = Math.min(12, Math.max(0, appearance.workspaceGap ?? 4));
   const workspaceVars = `;--ws-scale:${wsScale};--ws-gap:${wsGap}px`;
+  // The shadow behind the icons beside a notch; the bar's other styles do not use it.
+  const within = (value: number | undefined, low: number, high: number, fallback: number) => Math.min(high, Math.max(low, value ?? fallback));
+  const shadowVars = `;--notch-shadow:${within(appearance.notchShadowStrength, 0, 100, 60) / 100};--notch-shadow-blur:${within(appearance.notchShadowBlur, 0, 16, 3)}px;--notch-shadow-drop:${within(appearance.notchShadowDrop, 0, 10, 1)}px;--notch-shadow-side:${within(appearance.notchShadowSide, -10, 10, 0)}px`;
   const motionVars = speed > 0 ? `;--motion-time:${1 / speed}` + (appearance.motionStyle === 'springy' ? ';--motion-ease:cubic-bezier(.34,1.56,.64,1)' : '') : '';
   // Screen frame: the edge line stops at the frame and curves down into the frame's own line, which
   // continues the same circle below the bar (control-center/ScreenFrame.cs: 16px inner corner at 100%).
@@ -120,7 +127,7 @@ export function applyAppearance(appearance: Appearance) {
   // that brings them up to its strength, as control-center/EdgeGlow.cs does.
   const glowBoost = Math.max(0, (2.4 * .9 / edge.line - .9) / 1.9) * 100;
   const frameVars = `;--glow-boost:${glowBoost}%;--frame:${frame}px;--frame-radius:${frameRadius}px;--edge-line:${edge.line}px;--edge-dpr:${d};--edge-snap:${edge.offset}px;--edge-source-height:${edge.sourceHeight}px;--edge-source-bottom:${edge.bottom}px`;
-  style.textContent = `:root{--bar-opacity:${opacity};--gui-scale:${guiScale};--round:${round}${contrastVars}${workspaceVars}${barVars}${motionVars}${grainVars}${frostVars}${frameVars}}`;
+  style.textContent = `:root{--bar-opacity:${opacity};--gui-scale:${guiScale};--round:${round}${contrastVars}${workspaceVars}${shadowVars}${barVars}${motionVars}${grainVars}${frostVars}${frameVars}}`;
   window.dispatchEvent(new Event('rime:look'));
   styleChanged(surfaceBefore, look.surface);
   // While matching is enabled, an incomplete reconnect snapshot must retain the last good theme.

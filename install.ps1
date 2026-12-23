@@ -191,6 +191,8 @@ export const bridgeTokens = { center: $(& $jsString $tokens.center), spotlight: 
 export const btopPath = $(& $jsString $BtopPath);
 export const btopPresets = { cpu: $([int]$btopPresets.cpu), mem: $([int]$btopPresets.mem) };
 export const defaultBrowser = { name: $(& $jsString $(if ($browser) { $browser.name } else { 'Helium' })), sessionPattern: $(& $jsString $(if ($browser) { $browser.sessionPattern } else { '^helium(?:\.|!|$)' })), icon: $(& $jsString $(if ($browser) { $browser.icon } else { '' })) };
+// The daily-note quick action opens this folder's notes, so it shows only where the folder exists.
+export const reflectionNotes = $(if (Test-Path (Join-Path $env:USERPROFILE 'Repos\ObsidianBackup\Reflection')) { 'true' } else { 'false' });
 "@
 
 # ---------------------------------------------------------------------------------------------
@@ -290,6 +292,7 @@ $settings = @{
   'wallpapers.json' = 'wallpapers.json'
   'indicator-keys.json' = 'indicator-keys.json'
   'glaze-exclusions.json' = 'control-center\glaze-exclusions.json'
+  'section-order.json' = 'control-center\section-order.json'
   'spotlight-settings.json' = 'spotlight\default-settings.json'
 }
 $existingSettings = @($settings.Keys | Where-Object { Test-Path (Join-Path $PackDir $_) })
@@ -314,15 +317,21 @@ if ($CleanDefaults -and (Test-Path $workspacesFile) -and (Test-RimeNeutralWorksp
   Copy-Item $workspacesFile $saved; Remove-Item $workspacesFile
   Note "Replacing the empty workspace layout with app categories (backup: $saved)"
 }
+# The same for the bar layout and appearance v0.1 installed: replaced only while they are exactly as shipped.
+if ($CleanDefaults) {
+  foreach ($name in 'rice-widgets.json', 'bar-appearance.json') {
+    $file = Join-Path $PackDir $name
+    if (-not (Test-RimeEarlierDefault $file $name)) { continue }
+    $saved = Join-Path $BackupDir "rime-settings\earlier-defaults-$stamp\$name"
+    New-Item -ItemType Directory -Force (Split-Path $saved) | Out-Null
+    Copy-Item $file $saved; Remove-Item $file
+    Note "Replacing v0.1's unchanged $name with this version's defaults (backup: $saved)"
+  }
+}
 foreach ($entry in $settings.GetEnumerator()) {
   $dest = Join-Path $PackDir $entry.Key
   if (Test-Path $dest) { continue }
   if ($CleanDefaults -and -not $MigrateFrom) {
-    if ($entry.Key -eq 'rice-widgets.json') {
-      $neutralWidgets=Get-Content (Join-Path $repo $entry.Value) -Raw | ConvertFrom-Json
-      $neutralWidgets | Add-Member -NotePropertyName quickActions -NotePropertyValue $false -Force
-      Write-Utf8 $dest (ConvertTo-Json $neutralWidgets -Depth 8); continue
-    }
     if ($entry.Key -eq 'workspaces.json') {
       $categories = New-RimeWorkspaceDefaults $startApps $browser
       Write-Utf8 $dest (ConvertTo-Json $categories -Depth 6)

@@ -58,7 +58,12 @@ sealed class WallpaperPicker : Window {
  internal string SelectedWallpaper {get{return index>=0&&index<images.Count?images[index]:null;}}
  void Remember(){if(browserState==null||categories.Count==0)return;browserState.category=categories[categoryIndex].Key;if(SelectedWallpaper!=null)browserState.positions[browserState.category]=SelectedWallpaper;saveBrowser.Stop();saveBrowser.Start();}
  void SaveBrowser(){saveBrowser.Stop();if(browserState!=null)try{browserStore.Save(BrowserStatePath,browserState);}catch(Exception ex){WallpaperSwitcher.Log("wallpaper browser state: "+ex.Message);}}
- void ConfigureLibrary(List<string> list){var root=Path.GetFullPath(LibraryFolder());var scanned=library.Scan(root);var available=new HashSet<string>(list,StringComparer.OrdinalIgnoreCase);foreach(var group in scanned)group.Images=group.Images.Where(available.Contains).ToList();scanned.RemoveAll(g=>g.Key!="all"&&g.Images.Count==0);scanned[0].Images=new List<string>(list);categories=scanned;if(browserState==null||!String.Equals(browserState.root,root,StringComparison.OrdinalIgnoreCase))browserState=browserStore.Load(BrowserStatePath,root);categoryIndex=categories.FindIndex(g=>g.Key==browserState.category);if(categoryIndex<0)categoryIndex=0;RenderCategories();}
+ /// <summary>A wallpaper set anywhere but here (a setup, Windows Settings) becomes the place to open on. Otherwise browsing resumes where it was left.</summary>
+ void Follow(string current){
+  if(applying>0||current==null||SamePath(current,browserState.wallpaper))return;browserState.wallpaper=current;Predicate<WallpaperCategory> holds=g=>g.Images.Any(p=>SamePath(p,current));
+  int at=holds(categories[categoryIndex])?categoryIndex:categories.FindLastIndex(holds);if(at<0)return;categoryIndex=at;browserState.category=categories[at].Key;browserState.positions[categories[at].Key]=current;
+ }
+ void ConfigureLibrary(List<string> list,string current){var root=Path.GetFullPath(LibraryFolder());var scanned=library.Scan(root);var available=new HashSet<string>(list,StringComparer.OrdinalIgnoreCase);foreach(var group in scanned)group.Images=group.Images.Where(available.Contains).ToList();scanned.RemoveAll(g=>g.Key!="all"&&g.Images.Count==0);scanned[0].Images=new List<string>(list);if(SetupLibrary.OwnsWallpaper(current))scanned.Add(new WallpaperCategory{Key="setup",Name="From a setup",Images=new List<string>{current}});categories=scanned;if(browserState==null||!String.Equals(browserState.root,root,StringComparison.OrdinalIgnoreCase))browserState=browserStore.Load(BrowserStatePath,root);categoryIndex=categories.FindIndex(g=>g.Key==browserState.category);if(categoryIndex<0)categoryIndex=0;Follow(current);RenderCategories();}
  void RenderCategories(){categoryStrip.Children.Clear();for(int i=0;i<categories.Count;i++){int choice=i;var group=categories[i];var button=new Button{Template=categoryTemplate,Content=group.Name+"  "+group.Images.Count,FontSize=11,Padding=new Thickness(10,5,10,5),Margin=new Thickness(0,0,5,0),BorderThickness=new Thickness(0),Background=B(i==categoryIndex?"Selected":"Raised"),Foreground=B(i==categoryIndex?"Text":"Muted"),Focusable=false,ToolTip="Browse "+group.Name};button.Click+=delegate{ChooseCategory(choice);};categoryStrip.Children.Add(button);}if(categoryIndex<categoryStrip.Children.Count){var selected=(FrameworkElement)categoryStrip.Children[categoryIndex];Dispatcher.BeginInvoke(new Action(()=>{if(selected.IsLoaded)selected.BringIntoView();}),DispatcherPriority.Loaded);}}
  public void ChangeCategory(int delta){if(!open||categories.Count<2)return;ChooseCategory((categoryIndex+delta%categories.Count+categories.Count)%categories.Count,Math.Sign(delta));}
  /// <summary>direction: 1 scrolls down, -1 up. The arrow keys pass theirs, so wrapping past either end keeps scrolling the same way; a clicked category follows its place in the row.</summary>
@@ -143,7 +148,7 @@ sealed class WallpaperPicker : Window {
  /// Builds the strip and shows the (still transparent) window ahead of time, like the Alt indicator,
  /// so opening is only a fade: no layout, window creation or first render when the key goes down.
  /// </summary>
- public void Warm(List<string> list,string current){ConfigureLibrary(list);string saved=null;browserState.positions.TryGetValue(categories[categoryIndex].Key,out saved);Fill(categories[categoryIndex].Images,saved??current);Opacity=0;Show();}
+ public void Warm(List<string> list,string current){ConfigureLibrary(list,current);string saved=null;browserState.positions.TryGetValue(categories[categoryIndex].Key,out saved);Fill(categories[categoryIndex].Images,saved??current);Opacity=0;Show();}
 
  /// <summary>Hold mode: opens on the current wallpaper without moving; <see cref="Release"/> commits.</summary>
  public void Peek(List<string> list,string current){holding=true;settle.Stop();if(open){if(variants!=null)variants.SetHint(true);Raise();}else Open(list,current);}
@@ -207,7 +212,7 @@ sealed class WallpaperPicker : Window {
  void Open(List<string> list,string current){
   navigationHint.Text="\u2191 / \u2193 categories   \u00b7   \u2190 / \u2192 or [ / ] images   \u00b7   "+(holding?"Release to apply":"Applies when browsing stops")+"   \u00b7   C to copy image   \u00b7   Esc to cancel";
   EndCategoryScroll();ControlCenterTheme.Current.Apply(FocusMode.State);
-  ConfigureLibrary(list);string saved=null;browserState.positions.TryGetValue(categories[categoryIndex].Key,out saved);resumePosition=saved!=null&&categories[categoryIndex].Images.Any(p=>SamePath(p,saved));Fill(categories[categoryIndex].Images,resumePosition?saved:current);originalWallpaper=current;opened=images.FindIndex(p=>SamePath(p,current));open=true;fadeRevision++;Roundness.Apply(this,BarAppearance.Settings.radius/100.0);
+  ConfigureLibrary(list,current);string saved=null;browserState.positions.TryGetValue(categories[categoryIndex].Key,out saved);resumePosition=saved!=null&&categories[categoryIndex].Images.Any(p=>SamePath(p,saved));Fill(categories[categoryIndex].Images,resumePosition?saved:current);originalWallpaper=current;opened=images.FindIndex(p=>SamePath(p,current));open=true;fadeRevision++;Roundness.Apply(this,BarAppearance.Settings.radius/100.0);
   POINT cursor;GetCursorPos(out cursor);
   var monitor=System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(cursor.x,cursor.y)).WorkingArea;
   if(!IsVisible)Show();Interactive(true);
@@ -249,7 +254,7 @@ sealed class WallpaperPicker : Window {
 
  async void Apply(){
   if(index<0||index>=images.Count)return;
-  var chosen=images[index];opened=index;applying++;FadeOut();
+  var chosen=images[index];opened=index;applying++;if(browserState!=null)browserState.wallpaper=chosen;FadeOut();
   try{await ApplyWallpaper(chosen);}catch(Exception e){WallpaperSwitcher.Log("apply failed: "+e.Message);}finally{applying--;if(applying==0&&!open)DesktopWallpaper.DiscardUnused();}
  }
  void Raise(){fadeRevision++;BeginAnimation(OpacityProperty,new DoubleAnimation(1,TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation?Motion.Ms(100):0)));}

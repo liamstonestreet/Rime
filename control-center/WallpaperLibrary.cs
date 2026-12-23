@@ -37,7 +37,7 @@ static class WallpaperPresets {
  }
 }
 sealed class WallpaperBrowserState {
- public string root {get;set;}public string category {get;set;}public Dictionary<string,string> positions {get;set;}
+ public string root {get;set;}public string category {get;set;}public string wallpaper {get;set;}public Dictionary<string,string> positions {get;set;}
  public WallpaperBrowserState(){category="all";positions=new Dictionary<string,string>();}
  public static WallpaperBrowserState Load(string path,string root){return new WallpaperBrowserStateStore().Load(path,root);}
  public void Save(string path){new WallpaperBrowserStateStore().Save(path,this);}

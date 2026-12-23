@@ -437,7 +437,7 @@ html[data-surface="notch"] .rime-frost-bar .rime-clock-button {border:0;padding:
 html[data-surface="notch"]:not(.locked-in) :is(.rime-row-region-left,.rime-row-region-right) {--muted:var(--nord-5);--muted-2:var(--nord-4);filter:drop-shadow(0 0 1px rgb(0 0 0 / .45)) drop-shadow(0 1px 3px rgb(0 0 0 / .6));}
 html[data-surface="notch"] .rime-frost-bar .rime-clock-button,html[data-surface="notch"] .rime-frost-bar .rime-clock-button:hover {background:transparent;gap:12px;}
 html[data-surface="notch"] .rime-clock-button:has(.notch-media) > .ti-clock {display:none;}
-/* The open control center surrounds the notch and draws the outline of both, so the notch keeps only its glass. */
+/* The open control center draws the outline of both itself and the notch, so the notch keeps only its glass. */
 html[data-surface="notch"] .rime-frost-bar.rime-layout-v2 .rime-horizontal-edge {mask-image:none !important;}
 html[data-surface="notch"].center-gap .rime-horizontal-edge {display:none;}
 html[data-surface="notch"]:not(.center-gap) .rime-frost-bar :is(.rime-bar-surface,.rime-horizontal-edge,.rime-horizontal-edge path) {transition:clip-path calc(320ms * var(--motion-time,1)) var(--motion-ease,cubic-bezier(.2,.8,.2,1)),d calc(320ms * var(--motion-time,1)) var(--motion-ease,cubic-bezier(.2,.8,.2,1));}

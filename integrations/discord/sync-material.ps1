@@ -219,6 +219,11 @@ function Sync {
             ':is([data-list-id="guildsnav"], [class*="guilds_"]) :is([class*="listItem_"], [data-list-item-id]) :is([class*="wrapper_"], [class*="childWrapper_"], img[class*="icon_"]) { border-radius: var(--avatar-radius) !important; }'
         ) -join $nl
         $block = $block.Replace('/* Rime roundedness: end */',$thumbnailRules + $nl + '/* Rime roundedness: end */')
+        # Material gives an open server folder the avatars' percentage radius, which turns a tall shape into an
+        # oval. Use pixels: half a 40px server icon plus the 4px around it, so both curves run parallel.
+        $folderRadius = if($radius -eq 0){'0px'}else{"calc(20px * $scale + 4px)"}
+        $folderRule = ':is([data-list-id="guildsnav"], [class*="guilds_"]) [class*="folderGroupBackground_"] { border-radius: '+$folderRadius+' !important; }'
+        $block = $block.Replace('/* Rime roundedness: end */',$folderRule + $nl + '/* Rime roundedness: end */')
         $pattern = '(?s)/\* Rime roundedness: start \*/.*?/\* Rime roundedness: end \*/'
         if([regex]::IsMatch($new,$pattern)) { $new = [regex]::Replace($new,$pattern,[Text.RegularExpressions.MatchEvaluator]{param($match) $block}) }
         else { $new += $nl + $nl + $block + $nl }

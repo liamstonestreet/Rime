@@ -10,6 +10,8 @@ class SectionExpander:Expander {
  static readonly DependencyProperty ActiveCountProperty=DependencyProperty.RegisterAttached("ActiveCount",typeof(int),typeof(SectionExpander),new PropertyMetadata(0));
  internal static bool Animating(Window window){return (int)window.GetValue(ActiveCountProperty)>0;}
  Window trackedOwner;Border details;RotateTransform arrow;int revision;
+ // SlideSwap's height moves the panel the same way.
+ internal static void Count(Window window,int by){if(window!=null)window.SetValue(ActiveCountProperty,Math.Max(0,(int)window.GetValue(ActiveCountProperty)+by));}
  void StopTracking(){if(trackedOwner==null)return;trackedOwner.SetValue(ActiveCountProperty,Math.Max(0,(int)trackedOwner.GetValue(ActiveCountProperty)-1));trackedOwner=null;}
  void Track(){StopTracking();trackedOwner=Window.GetWindow(this);if(trackedOwner!=null)trackedOwner.SetValue(ActiveCountProperty,(int)trackedOwner.GetValue(ActiveCountProperty)+1);}
 

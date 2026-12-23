@@ -2,13 +2,13 @@
 // --bar-opacity; the wallpaper palette overrides theme variables except in lock-in, which keeps
 // its own colors. Frost is the blurred wallpaper, rendered by the control center: each monitor's
 // top strip arrives as a data URL, and the bar shows the one under it beneath its tint.
-import {coverWidgets, type PanelCover} from './panel-cover';
 import { toScreen } from './screen';
 import {createSignal} from 'solid-js';
 import {applyTheme, applyFrost, type ThemeTransition} from './theme-transition';
 import {normalizeGuiScale} from './gui-scale';
 import {edgeMetrics} from './edge-metrics';
 import {barLook} from './bar-looks';
+import {styleChanged} from './bar-slide';
 
 export interface Appearance {
   revision?: number;
@@ -106,6 +106,7 @@ export function applyAppearance(appearance: Appearance) {
   // Islands always float: there is no edge-to-edge surface to attach. A notch hangs from the top of the screen.
   const look = barLook(appearance.barLook), islands = look.surface === 'islands', notch = look.surface === 'notch';
   setBarMedia(look.media);
+  const surfaceBefore = document.documentElement.dataset.surface;
   Object.assign(document.documentElement.dataset, {surface: look.surface, inner: look.inner, meter: look.meter});
   const floating = islands || notch || appearance.barStyle === 'floating';
   document.documentElement.dataset.bar = floating ? 'floating' : 'attached';
@@ -121,6 +122,7 @@ export function applyAppearance(appearance: Appearance) {
   const frameVars = `;--glow-boost:${glowBoost}%;--frame:${frame}px;--frame-radius:${frameRadius}px;--edge-line:${edge.line}px;--edge-dpr:${d};--edge-snap:${edge.offset}px;--edge-source-height:${edge.sourceHeight}px;--edge-source-bottom:${edge.bottom}px`;
   style.textContent = `:root{--bar-opacity:${opacity};--gui-scale:${guiScale};--round:${round}${contrastVars}${workspaceVars}${barVars}${motionVars}${grainVars}${frostVars}${frameVars}}`;
   window.dispatchEvent(new Event('rime:look'));
+  styleChanged(surfaceBefore, look.surface);
   // While matching is enabled, an incomplete reconnect snapshot must retain the last good theme.
   if(!appearance.wallpaperColors)applyTheme(null,null);
   else if(appearance.palette&&Object.keys(appearance.palette).length)
@@ -149,14 +151,12 @@ function grainTile() {
 
 // While the control center is open over this bar it draws the line itself, bending around the panel;
 // the bar hides its own line under the panel so a see-through panel doesn't show it. Physical pixels.
-export function applyCenterGap(gap: { left: number; right: number; top: number; cover?: PanelCover } | null) {
+export function applyCenterGap(gap: { left: number; right: number; top: number } | null) {
   const root = document.documentElement, d = window.devicePixelRatio, origin = toScreen(0, 0);
   const mine = !!gap && gap.top >= origin.y && gap.top < origin.y + window.innerHeight * d;
   const was = root.classList.contains('center-gap');
   root.classList.toggle('center-gap', mine);
   if (was !== mine) window.dispatchEvent(new Event('rime:look'));
-  const client = (x: number) => (x - origin.x) / d, cover = mine ? gap.cover : undefined;
-  coverWidgets({ left: client(gap?.left ?? 0), right: client(gap?.right ?? 0) }, cover ? { ...cover, left: client(cover.left), right: client(cover.right) } : null);
   if (!mine) return;
   root.style.setProperty('--gap-left', `${(gap.left - origin.x) / d}px`);
   root.style.setProperty('--gap-right', `${(gap.right - origin.x) / d}px`);

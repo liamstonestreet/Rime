@@ -61,50 +61,60 @@ class RimeControlCenter : Window,IDisposable {
  // Under an islands bar there is no line to continue, so the panel is an island of its own: a closed outline, with
  // the Edge band as the space between them. The window still starts at the bar, so the cursor can cross that space.
  static bool Detached {get{return BarAppearance.Settings.Islands;}}
- // Under a notch the panel is the notch, grown (NotchShape). This window then reaches up to the top of the screen and
- // draws everything around the notch, leaving a hole where the bar's own glass, clock and media show through. One
- // window draws every moving edge, so nothing can drift apart.
+ // Under a notch the panel pours out of it and comes free (NotchPour), ending where it does under Islands. This window
+ // then reaches up to the top of the screen and draws the outline of both, leaving a hole where the bar's own glass,
+ // clock and media show through. One window draws every moving edge, so nothing can drift apart.
+ // At rest (rested) the two have nothing in common any more: the bar draws its notch and this window only the panel.
  static bool Notched {get{return BarAppearance.Settings.Notch;}}
- readonly ArcSegment flareL=new ArcSegment{SweepDirection=SweepDirection.Clockwise},flareR=new ArcSegment{SweepDirection=SweepDirection.Clockwise};string shapeKind;
+ readonly ArcSegment flareL=new ArcSegment{SweepDirection=SweepDirection.Clockwise},flareR=new ArcSegment{SweepDirection=SweepDirection.Clockwise};string shapeKind;bool stays;
+ // Each side of the pour from the top of the screen down: the notch's corner and bottom, the neck, the panel's top and side.
+ readonly ArcSegment[] notchCorner=Arcs(SweepDirection.Counterclockwise),neck=Arcs(SweepDirection.Clockwise),topCorner=Arcs(SweepDirection.Counterclockwise);
+ readonly LineSegment[] notchSide=Lines(),notchFloor=Lines(),panelTop=Lines();
+ static ArcSegment[] Arcs(SweepDirection way){return new[]{new ArcSegment{SweepDirection=way},new ArcSegment{SweepDirection=way}};}
+ static LineSegment[] Lines(){return new[]{new LineSegment(),new LineSegment()};}
  readonly PathGeometry glass=new PathGeometry(),rim=new PathGeometry(); // the panel's surface (less the hole), and its outline
  readonly LineSegment holeSideL=new LineSegment{IsStroked=false},holeFloor=new LineSegment{IsStroked=false},holeSideR=new LineSegment{IsStroked=false};
  readonly ArcSegment holeFlareL=new ArcSegment{SweepDirection=SweepDirection.Clockwise,IsStroked=false},holeCornerL=new ArcSegment{SweepDirection=SweepDirection.Counterclockwise,IsStroked=false},holeCornerR=new ArcSegment{SweepDirection=SweepDirection.Counterclockwise,IsStroked=false},holeFlareR=new ArcSegment{SweepDirection=SweepDirection.Clockwise,IsStroked=false};
+ bool rested;static bool Fades {get{return BarAppearance.Settings.centerAnimation=="fade";}}
  readonly PathFigure hole=new PathFigure{IsClosed=false,IsFilled=true};
  Grid host,cut;readonly RectangleGeometry inside=new RectangleGeometry();LinearGradientBrush notchStroke;
  // The notch in this window, in DIPs (the registered anchor is the whole notch, from the top of the screen).
  bool anchored {get{return placed&&anchorRight>anchorLeft&&anchorBottom>anchorTop;}}
  double NotchLeft {get{return anchored?(anchorLeft-placeX)/placeScale:Width/2-120;}} double NotchRight {get{return anchored?(anchorRight-placeX)/placeScale:Width/2+120;}}
  internal double Head {get{return anchored?(anchorBottom-anchorTop)/placeScale:44;}}
- /// <summary>Where the panel's contents start in this window: below the line band, or below the notch.</summary>
- internal double Inset {get{return Notched?Head:Edge;}}
+ /// <summary>Where the panel's contents start in this window: below the line band (and the notch, if the bar is one).</summary>
+ internal double Inset {get{return Notched?Head+Edge:Edge;}}
  void UseShape(){
   if(host!=null&&host.Margin.Top!=Inset)host.Margin=new Thickness(Wing,Inset,Wing,0);
-  var kind=Notched?"notch":Detached?"island":"bar";if(kind==shapeKind)return;shapeKind=kind;bool notch=kind=="notch";
+  var kind=Notched&&!rested?"notch":Notched||Detached?"island":"bar";bool still=Notched;if(kind==shapeKind&&still==stays)return;shapeKind=kind;stays=still;bool notch=kind=="notch";
   wingL.SweepDirection=wingR.SweepDirection=kind=="bar"?SweepDirection.Clockwise:SweepDirection.Counterclockwise;figure.Segments.Clear();
-  foreach(var s in notch?new PathSegment[]{flareL,sideL,cornerL,floor,cornerR,sideR,flareR}:new PathSegment[]{flatL,wingL,sideL,cornerL,floor,cornerR,sideR,wingR,flatR,coverR,coverL})figure.Segments.Add(s);
+  foreach(var s in notch?new PathSegment[]{flareL,notchSide[0],notchCorner[0],notchFloor[0],neck[0],panelTop[0],topCorner[0],sideL,cornerL,floor,cornerR,sideR,topCorner[1],panelTop[1],neck[1],notchFloor[1],notchCorner[1],notchSide[1],flareR}:new PathSegment[]{flatL,wingL,sideL,cornerL,floor,cornerR,sideR,wingR,flatR,coverR,coverL})figure.Segments.Add(s);
   if(hole.Segments.Count==0)foreach(var s in new PathSegment[]{holeFlareL,holeSideL,holeCornerL,holeFloor,holeCornerR,holeSideR,holeFlareR})hole.Segments.Add(s);
   if(glass.Figures.Contains(hole))glass.Figures.Remove(hole);if(notch)glass.Figures.Add(hole);
   // The contents stay in place and appear as the shape uncovers them, instead of sliding down with it.
-  if(cut==null)return;cut.Clip=notch?inside:null;surface.RenderTransform=notch?Transform.Identity:slide;if(!notch)host.Opacity=1;
+  if(cut==null)return;cut.Clip=notch?inside:null;surface.RenderTransform=still?Transform.Identity:slide;if(!notch)host.Opacity=1;
  }
  void UpdateNotch(double open){
   double radius=NotchShape.Radius(roundness,BarAppearance.Settings.guiScale),left=NotchLeft,right=NotchRight,head=Head;
-  var s=NotchShape.Grown(open,left,right,head,Wing,Width-Wing,head+surface.Height,radius,Wing*roundness,Line/2);
-  figure.StartPoint=s.Start;flareL.Point=s.FlareLeft;flareL.Size=flareR.Size=s.FlareSize;sideL.Point=s.SideLeft;cornerL.Point=s.CornerLeft;cornerL.Size=cornerR.Size=s.CornerSize;floor.Point=s.Floor;cornerR.Point=s.CornerRight;sideR.Point=s.SideRight;flareR.Point=s.End;
+  var s=new NotchPour(open,left,right,head,radius,Wing,Width-Wing,head+Edge-Line,head+Edge+surface.Height,Wing*roundness+Line/2,Line/2);var l=s.Left;var r=s.Right;
+  figure.StartPoint=l.Start;flareL.Point=l.Flare;flareL.Size=flareR.Size=l.FlareSize;notchSide[0].Point=l.Down;notchCorner[0].Point=l.Corner;notchFloor[0].Point=l.Neck;neck[0].Point=l.Top;panelTop[0].Point=l.TopEnd;topCorner[0].Point=l.Shoulder;sideL.Point=l.Side;cornerL.Point=l.Floor;
+  floor.Point=r.Floor;cornerR.Point=r.Side;sideR.Point=r.Shoulder;topCorner[1].Point=r.TopEnd;panelTop[1].Point=r.Top;neck[1].Point=r.Neck;notchFloor[1].Point=r.Corner;notchCorner[1].Point=r.Down;notchSide[1].Point=r.Flare;flareR.Point=r.Start;
+  cornerL.Size=l.BottomCorner;cornerR.Size=r.BottomCorner;for(int i=0;i<2;i++){var half=i==0?l:r;notchCorner[i].Size=half.NotchCorner;neck[i].Size=half.NeckSize;neck[i].IsStroked=!s.Apart;topCorner[i].Size=half.TopCorner;}
   // The hole is a pixel smaller than the notch, so the two surfaces overlap instead of leaving a hairline. Without
   // frost both are see-through and an overlap would show, so there they meet exactly.
   bool solid=BarAppearance.Settings.frost||ControlCenterTheme.Current.Color("Panel").A==255;
   var h=new NotchShape(left,right,head,NotchShape.Shoulder(radius),radius,solid?1/placeScale:0);
   hole.StartPoint=h.Start;holeFlareL.Point=h.FlareLeft;holeFlareL.Size=holeFlareR.Size=h.FlareSize;holeSideL.Point=h.SideLeft;holeCornerL.Point=h.CornerLeft;holeCornerL.Size=holeCornerR.Size=h.CornerSize;holeFloor.Point=h.Floor;holeCornerR.Point=h.CornerRight;holeSideR.Point=h.SideRight;holeFlareR.Point=h.End;
-  double x=s.SideLeft.X+Line/2,round=Math.Max(0,s.CornerSize.Width-Line/2);inside.Rect=new Rect(x,0,Math.Max(0,s.SideRight.X-Line/2-x),Math.Max(0,s.Floor.Y-Line/2));inside.RadiusX=inside.RadiusY=round;
+  double x=l.Side.X+Line/2,round=Math.Max(0,l.BottomCorner.Width-Line/2),y=Math.Max(0,s.PanelTop+Line);inside.Rect=new Rect(x,y,Math.Max(0,r.Side.X-Line/2-x),Math.Max(0,s.PanelBottom-Line-y));inside.RadiusX=inside.RadiusY=round;
   if(host!=null)host.Opacity=Math.Max(0,Math.Min(1,(open-.2)/.6));
-  if(notchStroke!=null){notchStroke.StartPoint=P(s.Start.X,0);notchStroke.EndPoint=P(s.End.X,0);}
+  if(notchStroke!=null){notchStroke.StartPoint=P(l.Start.X+(Wing-l.Start.X)*open,0);notchStroke.EndPoint=P(r.Start.X+(Width-Wing-r.Start.X)*open,0);}
  }
  void UpdateShape(bool force=false){
   double full=surface.Height,h=Math.Max(0,Math.Min(full,full+slide.Y));
   if(!force&&Math.Abs(h-shapeDepth)<.05)return;shapeDepth=h;
-  UseShape();if(Notched){UpdateNotch(full>0?h/full:1);return;}
-  var frame=Detached?PanelFrameGeometry.Detached(Width,h,Edge,Line,Wing,roundness):PanelFrameGeometry.Calculate(Width,h,Edge,Line,Wing,roundness,ControlCenterTheme.Current.Color("Panel").A<255);
+  UseShape();if(shapeKind=="notch"){UpdateNotch(full>0?h/full:1);return;}
+  if(notchStroke!=null){notchStroke.StartPoint=P(Wing,0);notchStroke.EndPoint=P(Width-Wing,0);}
+  var frame=shapeKind=="island"?PanelFrameGeometry.Detached(Width,h,Inset,Line,Wing,roundness):PanelFrameGeometry.Calculate(Width,h,Edge,Line,Wing,roundness,ControlCenterTheme.Current.Color("Panel").A<255);
   figure.StartPoint=frame.Start;flatL.Point=frame.FlatLeft;wingL.Point=frame.WingLeft;wingL.Size=frame.WingSize;sideL.Point=frame.SideLeft;cornerL.Point=frame.CornerLeft;cornerL.Size=frame.CornerSize;
   floor.Point=frame.Floor;cornerR.Point=frame.CornerRight;cornerR.Size=frame.CornerSize;sideR.Point=frame.SideRight;wingR.Point=frame.WingRight;wingR.Size=frame.WingSize;flatR.Point=frame.FlatRight;
   coverR.Point=frame.CoverRight;coverL.Point=frame.CoverLeft;
@@ -302,12 +312,14 @@ class RimeControlCenter : Window,IDisposable {
  void PinAnchor(string key){foreach(var anchor in anchors)if(anchor[7]==key){if(IsVisible&&!closing&&currentAnchor==key){SetPinned(!pinned);return;}currentAnchor=key;ReadPosition(SnapToBar(anchor));SetPinned(true);Reveal();return;}}
  void UpdateClock(){ControlCenterTheme.Current.Apply(FocusMode.State);if(backdrop!=null&&IsVisible)PaintBackdrop();if(grain!=null)grain.Opacity=FocusMode.State.ThemeActive?0:BarAppearance.GrainOpacity;var now=DateTime.Now;clock.Text=now.ToString("h:mm tt  \u00b7  MMM d");calendar.RefreshToday();}
 
- void Reveal(){if(GameWindows.ForegroundGame!=IntPtr.Zero)return;closing=false;outsideSince=DateTime.MinValue;UpdateClock();FitPanel(false);double start=IsVisible?slide.Y:-surface.Height;slide.BeginAnimation(TranslateTransform.YProperty,null);slide.Y=start;UpdateShape(true);if(grainScale!=placeScale){grain.Fill=Grain.Brush(placeScale);grain.CacheMode=new BitmapCache(placeScale);grainScale=placeScale;}if(!IsVisible)ApplyRoundness();if(!IsVisible)PaintBackdrop();surface.CacheMode=new BitmapCache{RenderAtScale=placeScale,EnableClearType=false};Show();KeepPlace();ShowGap(true);Pace();
+ void Reveal(){if(GameWindows.ForegroundGame!=IntPtr.Zero)return;closing=false;outsideSince=DateTime.MinValue;UpdateClock();FitPanel(false);double start=IsVisible?slide.Y:-surface.Height;slide.BeginAnimation(TranslateTransform.YProperty,null);slide.Y=start;rested=Fades;UpdateShape(true);if(grainScale!=placeScale){grain.Fill=Grain.Brush(placeScale);grain.CacheMode=new BitmapCache(placeScale);grainScale=placeScale;}if(!IsVisible)ApplyRoundness();if(!IsVisible)PaintBackdrop();surface.CacheMode=new BitmapCache{RenderAtScale=placeScale,EnableClearType=false};Show();KeepPlace();ShowGap(true);Pace();
  // Refresh audio after opening has settled; all vertical clocks have one owner.
- animations.AnimateVertical(0,Notched?NotchOpenMs:180,EasingMode.EaseOut,()=>{surface.CacheMode=null;if(!closing&&IsVisible&&selected==ControlCenterTab.Audio){audio.RefreshMedia();audio.RefreshIfDue(2);}});}
+ animations.AnimateVertical(0,Notched?NotchOpenMs:180,EasingMode.EaseOut,()=>{surface.CacheMode=null;Rest();if(!closing&&IsVisible&&selected==ControlCenterTab.Audio){audio.RefreshMedia();audio.RefreshIfDue(2);}});}
+ // Free of the notch: the bar draws its own outline first, then this window stops drawing it, so it never blinks.
+ void Rest(){if(closing||rested)return;if(Notched)MediaBridge.Broadcast("{\"centerGap\":null}");animations.DelayHide(()=>{if(closing||!IsVisible)return;rested=true;UpdateShape(true);});}
  void Conceal(){if(closing||!IsVisible)return;SetPinned(false);closing=true;FreezeTabHeight();dismissed=DateTime.UtcNow;
+ if(Notched&&!Fades){rested=false;UpdateShape(true);ShowGap(true);} // takes the notch's outline back, to pour into
  // Restore the bar line before hiding the panel to keep the join covered.
- if(Notched)MediaBridge.Broadcast(NotchGap(false));
  if(Notched)surface.CacheMode=new BitmapCache{RenderAtScale=placeScale,EnableClearType=false}; // fades as one picture
  animations.AnimateVertical(-surface.Height,Notched?NotchCloseMs:150,Notched?EasingMode.EaseInOut:EasingMode.EaseIn,()=>{if(!closing)return;ShowGap(false);animations.DelayHide(()=>{if(!closing)return;Hide();surface.CacheMode=null;backdrop.Hide();slide.BeginAnimation(TranslateTransform.YProperty,null);closing=false;});});}
  CenterBackdrop backdrop;System.Windows.Shapes.Rectangle grain;double grainScale;
@@ -318,18 +330,12 @@ class RimeControlCenter : Window,IDisposable {
   backdrop.Paint(placeX,placeY,Width,maxHeight+Inset,placeScale);
  }
  // Tells the bars to hide their bottom line under this window (physical pixels), or to restore it.
- // Under a notch they also learn how far the panel's sides travel, so the widgets in its way can step aside (src/lib/panel-cover.ts).
- const int NotchOpenMs=300,NotchCloseMs=220;
- string NotchGap(bool opening){
-  double reach=NotchShape.Shoulder(NotchShape.Radius(roundness,BarAppearance.Settings.guiScale));bool grows=BarAppearance.Settings.centerAnimation!="fade";
-  return String.Format(System.Globalization.CultureInfo.InvariantCulture,"{{\"centerGap\":{{\"left\":{0},\"right\":{1},\"top\":{2},\"cover\":{{\"left\":{3},\"right\":{4},\"ms\":{5},\"open\":{6}}}}}}}",(int)anchorLeft,(int)anchorRight,placeY+1,
-   (int)(placeX+(Math.Min(NotchLeft,Wing)-reach)*placeScale),(int)(placeX+(Math.Max(NotchRight,Width-Wing)+reach)*placeScale),grows?(int)Motion.Ms(opening?NotchOpenMs:NotchCloseMs):0,opening?"true":"false");
- }
+ const int NotchOpenMs=340,NotchCloseMs=240;
  void ShowGap(bool open){
   WindowRect r;
-  // This window surrounds the notch and draws the outline of both.
-  if(open&&Notched)MediaBridge.Broadcast(NotchGap(true));
-  else if(open&&!Detached&&GetWindowRect(new System.Windows.Interop.WindowInteropHelper(this).Handle,out r))MediaBridge.Broadcast(String.Format("{{\"centerGap\":{{\"left\":{0},\"right\":{1},\"top\":{2}}}}}",r.left+1,r.right-1,r.top));
+  // Under a notch this window draws the outline of both.
+  if(open&&Notched&&!rested)MediaBridge.Broadcast(String.Format("{{\"centerGap\":{{\"left\":{0},\"right\":{1},\"top\":{2}}}}}",(int)anchorLeft,(int)anchorRight,placeY+1));
+  else if(open&&!Notched&&!Detached&&GetWindowRect(new System.Windows.Interop.WindowInteropHelper(this).Handle,out r))MediaBridge.Broadcast(String.Format("{{\"centerGap\":{{\"left\":{0},\"right\":{1},\"top\":{2}}}}}",r.left+1,r.right-1,r.top));
   else MediaBridge.Broadcast("{\"centerGap\":null}");
  }
  static void Tray(){var task=AutomationElement.RootElement.FindFirst(TreeScope.Children,new PropertyCondition(AutomationElement.ClassNameProperty,"Shell_TrayWnd"));if(task==null)return;foreach(AutomationElement item in task.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button))){var name=item.Current.Name; if(name.IndexOf("hidden icon",StringComparison.OrdinalIgnoreCase)>=0 || name.IndexOf("Show hidden",StringComparison.OrdinalIgnoreCase)>=0){object pattern;if(item.TryGetCurrentPattern(InvokePattern.Pattern,out pattern))((InvokePattern)pattern).Invoke();return;}}}

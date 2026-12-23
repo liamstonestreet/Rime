@@ -26,15 +26,17 @@ export function roundedPath(rects:Rect[],radius:number,inset=0):string {
 }
 
 /** The notch hangs from the top of the screen: shoulders flare out to it, the bottom corners are round. `inset` moves
- *  the path inside the shape (the middle of its outline). Same shape as control-center/NotchShape.cs, which grows it. */
+ *  the path inside the shape (the middle of its outline). Same shape as control-center/NotchShape.cs, which the control center pours out of. */
 export function notchPath(left:number,right:number,height:number,shoulder:number,radius:number,inset=0):string {
  const x0=left+inset,x1=right-inset,s=Math.max(0,Math.min(shoulder,height/2)),flare=s+inset,bottom=height-inset;
  const c=Math.max(0,Math.min(radius-inset,(x1-x0)/2,bottom-s));
  return `M${left-s} ${-inset}A${flare} ${flare} 0 0 1 ${x0} ${s}V${bottom-c}A${c} ${c} 0 0 0 ${x0+c} ${bottom}H${x1-c}A${c} ${c} 0 0 0 ${x1} ${bottom-c}V${s}A${flare} ${flare} 0 0 1 ${right+s} ${-inset}`;
 }
 let notch:Rect|undefined;
+/** How far the bar is from its place while a style slides in or out (bar-slide.ts); measured positions are off by it. */
+export const slide={offset:()=>0};
 /** What the control center opens from: the whole notch, or the clock. */
-export const centerAnchor=(clock:HTMLElement):Rect=>notch??clock.getBoundingClientRect();
+export const centerAnchor=(clock:HTMLElement):Rect=>{if(notch)return notch;const r=clock.getBoundingClientRect();return {x:r.x-slide.offset(),y:r.y,width:r.width,height:r.height};};
 
 // The bar keeps one glass surface, grain and outline; a style only cuts them to shape. So frost lines up across
 // the pieces, wallpaper fades and the gradient span them all, and nothing is painted twice. Runs only when a
@@ -45,7 +47,7 @@ export function watchSurface(bar:HTMLElement) {
  const measure=()=>{
   const kind=root.dataset.surface;let nextClip='',nextLight='',nextLine='',nextNotch:Rect|undefined;
   if(kind==='islands'||kind==='notch'){
-   const d=window.devicePixelRatio,snap=(v:number)=>Math.round(v*d)/d,box=bar.getBoundingClientRect(),spans=new Map<string,{left:number;right:number;content:number}>();
+   const d=window.devicePixelRatio,snap=(v:number)=>Math.round(v*d)/d,box=bar.getBoundingClientRect(),away=slide.offset(),barLeft=box.left-away,spans=new Map<string,{left:number;right:number;content:number}>();
    const style=getComputedStyle(root),px=(name:string,fallback:number)=>{const v=parseFloat(style.getPropertyValue(name));return Number.isFinite(v)?v:fallback;};
    const radius=px('--bar-radius',16),width=px('--edge-line',3),islandPad=Math.max(6,width+3);
    for(const part of bar.querySelectorAll<HTMLElement>('[data-island]')){
@@ -61,14 +63,14 @@ export function watchSurface(bar:HTMLElement) {
     const span=spans.get(id);if(span){span.left=Math.min(span.left,left);span.right=Math.max(span.right,right);span.content+=content;}else spans.set(id,{left,right,content});
    }
    // A widget with nothing to show (no tray, a provider still starting) leaves no empty island.
-   const rects=[...spans.values()].filter(s=>s.content>=1).map(s=>({x:snap(s.left),y:box.top,width:snap(s.right)-snap(s.left),height:box.height}));
+   const rects=[...spans.values()].filter(s=>s.content>=1).map(s=>({x:snap(s.left-away),y:box.top,width:snap(s.right-away)-snap(s.left-away),height:box.height}));
    if(kind==='islands'){
-    nextClip=roundedPath(rects.map(r=>({...r,x:r.x-box.left,y:0})),radius);nextLight=roundedPath(rects,radius);nextLine=roundedPath(rects,radius,width/2);
+    nextClip=roundedPath(rects.map(r=>({...r,x:r.x-barLeft,y:0})),radius);nextLight=roundedPath(rects,radius);nextLine=roundedPath(rects,radius,width/2);
    }else if(rects.length){
     const r=nextNotch=rects[0],shoulder=radius*.55;
     // The open control center leaves a hole this size for the notch, so it doesn't shrink until that closes.
     if(notch&&root.classList.contains('center-gap')){const right=Math.max(r.x+r.width,notch.x+notch.width);r.x=Math.min(r.x,notch.x);r.width=right-r.x;}
-    nextClip=notchPath(r.x-box.left,r.x+r.width-box.left,r.height,shoulder,radius);
+    nextClip=notchPath(r.x-barLeft,r.x+r.width-barLeft,r.height,shoulder,radius);
     nextLight=notchPath(r.x,r.x+r.width,r.height,shoulder,radius);nextLine=notchPath(r.x,r.x+r.width,r.height,shoulder,radius,width/2);
    }
    nextClip=`path("${nextClip||'M0 0'}")`;nextLight=`path("${nextLight||'M0 0'}")`;

@@ -33,6 +33,7 @@ try {
   if(([regex]::Matches($result,'/\* Rime roundedness: start \*/')).Count -ne 1 -or $result -notmatch '\.custom \{ border-radius: 17px; \}'){throw 'Radius sync duplicated its block or altered custom CSS'}
   if($radius -eq 0) {if(([regex]::Matches($result,'--[a-z-]+radius[a-z-]*: 0px;')).Count -ne 14){throw 'Square corners did not cover all Material surface roles'}}
   elseif($result -notmatch ('--message-radius: calc\(18px \* '+([string]([double]$radius/100)).Replace(',','.').Replace('.','\.')+'\);')){throw 'Radius factor was compounded or formatted incorrectly'}
+  if($result -notmatch ('folderGroupBackground_"\] \{ border-radius: '+$(if($radius -eq 0){'0px'}else{'calc\(20px \* [\d.]+ \+ 4px\)'})+' !important')){throw 'Open server folders must use a pixel radius; a percentage makes them ovals'}
  }
  $stamp=[IO.File]::GetLastWriteTimeUtc($theme)
  & "$PSScriptRoot/sync-material.ps1" -Once -Roundedness 0 -PaletteFile $palette -ThemeFile $theme -AppearanceFile $appearance -LogFile $log

@@ -147,7 +147,7 @@ Focus sessions support custom work/break timers and an optional goal. Distractio
 | Apply/cancel wallpaper | Release the hold key / Escape |
 | Toggle Notifications | Win+Shift+N or click the bell |
 
-The bar has three styles, picked in **Appearance > Bar & Corners**: **Frost** (one glass bar, spanning the screen or floating with rounded corners), **Islands** (each group of widgets is its own piece) and **Notch** (the clock and what is playing hang from the top edge and grow into Control Center; the other widgets sit on the wallpaper, and those in its way fade out while it is open). Colors, glass, outline, corners and layout carry over between them, and the margins are set there too. **Outline thickness** (1-6 px) is there too. The screen frame needs the attached bar; it is unavailable while the bar floats and in Islands and Notch.
+The bar has three styles, picked in **Appearance > Bar & Corners**: **Frost** (one glass bar, spanning the screen or floating with rounded corners), **Islands** (each group of widgets is its own piece) and **Notch** (the clock and what is playing hang from the top edge, and Control Center pours out of them into a panel of its own; the other widgets sit on the wallpaper). Colors, glass, outline, corners and layout carry over between them, switching slides one style out and the next in, and the margins are set there too. **Outline thickness** (1-6 px) is there too. The screen frame needs the attached bar; it is unavailable while the bar floats and in Islands and Notch.
 
 Indicator hold keys and the notification shortcut are editable in **Configure > Keyboard shortcuts**. These are separate from GlazeWM's workspace bindings.
 

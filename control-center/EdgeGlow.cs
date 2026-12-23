@@ -17,6 +17,7 @@ static class EdgeGlow {
   var host=new Grid{Clip=side,IsHitTestVisible=false};host.Children.Add(path);
   SetStroke(host,stroke,thickness);return host;
  }
- /// <summary>The same source line as Chromium, clipped after blur to the surface side.</summary>
- public static void SetStroke(FrameworkElement glow,Brush stroke,double thickness){var path=(Path)((Grid)glow).Children[0];path.Stroke=stroke;path.StrokeThickness=thickness;}
+ /// <summary>The same source line as Chromium, clipped after blur to the surface side. A 1-2px outline keeps the
+ /// default outline's glow (2.4 is its thinnest, at 125%) instead of fading with it; see --glow-boost in appearance.ts.</summary>
+ public static void SetStroke(FrameworkElement glow,Brush stroke,double thickness){var path=(Path)((Grid)glow).Children[0];path.Stroke=stroke;path.StrokeThickness=System.Math.Max(2.4,thickness);}
 }

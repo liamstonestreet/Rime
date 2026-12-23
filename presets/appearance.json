@@ -9,6 +9,8 @@
     "grain": 10,
     "radius": 85,
     "edgeStyle": "gradient",
+    "edgeWidth": 3,
+    "barLook": "frost",
     "motion": 90,
     "motionStyle": "springy",
     "indicatorStyle": "gallery",

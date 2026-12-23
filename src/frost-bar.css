@@ -1,3 +1,5 @@
+/* Shared element shapes, so a bar style can change them in one place (src/lib/bar-looks.ts). */
+:root {--radius-control:calc(20px * var(--round,1));--radius-group:calc(18px * var(--round,1));--radius-item:calc(16px * var(--round,1));}
 /* Surface styling only; native window height/docking live in zpack.json. */
 .rime-frost-bar, .rime-frost-bar * {
   -webkit-user-select: none;
@@ -15,10 +17,11 @@
   margin: 0 !important;
   padding: 4px 8px;
   align-items: center;
-  background: color-mix(in srgb, var(--nord-0) calc(var(--bar-opacity) * 100%), transparent);
   border: none;
   box-shadow: none;
 }
+/* The bar's glass, under its widgets, so a style can cut it to shape without cutting them (src/lib/bar-surface.ts). */
+.rime-bar-surface {position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;background:color-mix(in srgb, var(--nord-0) calc(var(--bar-opacity) * 100%), transparent);}
 .rime-frost-bar .rime-widget-group {
   height: 38px;
   background: color-mix(in srgb, var(--nord-0) 22%, transparent);
@@ -55,7 +58,7 @@
 
 .rime-search-button {
   height: 32px; display: flex; align-items: center; gap: 7px;
-  padding: 0 12px; margin-left: 2px; border-radius:calc(20px * var(--round, 1));
+  padding: 0 12px; margin-left: 2px; border-radius:var(--radius-control);
   border: 1px solid color-mix(in srgb, var(--nord-8) 26%, transparent);
   background: color-mix(in srgb, var(--nord-9) 10%, transparent); color: var(--nord-8);
   font: inherit; font-size: 12px; cursor: pointer;
@@ -73,13 +76,13 @@
 .rime-search-button svg { flex-shrink: 0; }
 .rime-search-button:focus-within { border-color: color-mix(in srgb, var(--nord-8) 70%, transparent); background: color-mix(in srgb, var(--nord-9) 18%, transparent); }
 .rime-search-button:hover, .rime-search-button:active { transform: none; }
-.rime-tray {display:flex;align-items:center;justify-content:center;width:32px;height:32px;border:1px solid color-mix(in srgb, var(--nord-8) 25%, transparent);border-radius:calc(20px * var(--round, 1));color:var(--nord-7);background:color-mix(in srgb, var(--nord-7) 10%, transparent);cursor:pointer;transition:transform calc(140ms * var(--motion-time, 1)) var(--motion-ease, ease),background calc(140ms * var(--motion-time, 1)) ease}.rime-tray:hover {transform:scale(1.08);background:color-mix(in srgb, var(--nord-7) 19%, transparent)}.rime-tray:active {transform:scale(.96)}
+.rime-tray {display:flex;align-items:center;justify-content:center;width:32px;height:32px;border:1px solid color-mix(in srgb, var(--nord-8) 25%, transparent);border-radius:var(--radius-control);color:var(--nord-7);background:color-mix(in srgb, var(--nord-7) 10%, transparent);cursor:pointer;transition:transform calc(140ms * var(--motion-time, 1)) var(--motion-ease, ease),background calc(140ms * var(--motion-time, 1)) ease}.rime-tray:hover {transform:scale(1.08);background:color-mix(in srgb, var(--nord-7) 19%, transparent)}.rime-tray:active {transform:scale(.96)}
 .rime-frost-bar { height:50px !important; } .rime-clock-button {cursor:pointer;pointer-events:auto;border:1px solid color-mix(in srgb, var(--nord-8) 25%, transparent);font:inherit}.rime-clock-button:hover {background-color:color-mix(in srgb, var(--nord-8) 15%, transparent)}.rime-clock-button:focus-visible {outline:2px solid var(--nord-8);outline-offset:2px}
 
 .rime-frost-bar { border: 0 !important; box-shadow: none !important; outline: none !important; }
 .rime-frost-bar :where(button,input,select,.player-track,.player-detail,.font-mono) {font-family: var(--rice-font, "Rubik", sans-serif) !important;}
 
-.rime-power {display:flex;align-items:center;justify-content:center;width:32px;height:32px;flex-shrink:0;border:1px solid color-mix(in srgb, var(--nord-8) 25%, transparent);border-radius:calc(20px * var(--round, 1));background:color-mix(in srgb, var(--nord-9) 10%, transparent);color:var(--muted);cursor:pointer;transition:transform calc(140ms * var(--motion-time, 1)) var(--motion-ease, ease),background calc(140ms * var(--motion-time, 1)) ease,color calc(140ms * var(--motion-time, 1)) ease}.rime-power:hover {transform:scale(1.08);background:color-mix(in srgb, var(--nord-11) 16%, transparent);color:var(--danger-soft)}.rime-power:active {transform:scale(.96)}.rime-power:focus-visible {outline:2px solid var(--nord-8);outline-offset:2px}
+.rime-power {display:flex;align-items:center;justify-content:center;width:32px;height:32px;flex-shrink:0;border:1px solid color-mix(in srgb, var(--nord-8) 25%, transparent);border-radius:var(--radius-control);background:color-mix(in srgb, var(--nord-9) 10%, transparent);color:var(--muted);cursor:pointer;transition:transform calc(140ms * var(--motion-time, 1)) var(--motion-ease, ease),background calc(140ms * var(--motion-time, 1)) ease,color calc(140ms * var(--motion-time, 1)) ease}.rime-power:hover {transform:scale(1.08);background:color-mix(in srgb, var(--nord-11) 16%, transparent);color:var(--danger-soft)}.rime-power:active {transform:scale(.96)}.rime-power:focus-visible {outline:2px solid var(--nord-8);outline-offset:2px}
 
 /* Stable search endpoint; the task strip owns the exact interval up to the clock. */
 .rime-frost-bar {position:relative;--search-right:34vw;}
@@ -95,7 +98,7 @@
 .rime-task-icons {position:relative;display:flex;gap:6px;max-width:100%;overflow-x:auto;scrollbar-width:none;pointer-events:auto;padding:3px;}
 .rime-task-slot {position:relative;flex:0 0 30px;width:30px;height:30px;}
 .rime-task-slot.is-task-ghost {pointer-events:none;}
-.rime-task-icon {width:30px;height:30px;flex:0 0 30px;display:grid;place-items:center;border:1px solid color-mix(in srgb, var(--nord-9) 33%, transparent);border-radius:calc(20px * var(--round, 1));background:color-mix(in srgb, var(--nord-9) 7%, transparent);color:var(--nord-4);cursor:pointer;transition:background calc(120ms * var(--motion-time, 1)) ease,border-color calc(120ms * var(--motion-time, 1)) ease;}
+.rime-task-icon {width:30px;height:30px;flex:0 0 30px;display:grid;place-items:center;border:1px solid color-mix(in srgb, var(--nord-9) 33%, transparent);border-radius:var(--radius-control);background:color-mix(in srgb, var(--nord-9) 7%, transparent);color:var(--nord-4);cursor:pointer;transition:background calc(120ms * var(--motion-time, 1)) ease,border-color calc(120ms * var(--motion-time, 1)) ease;}
 .rime-task-icon img {width:19px;height:19px;object-fit:contain;transition:transform calc(120ms * var(--motion-time, 1)) var(--motion-ease, ease);}
 .rime-task-icon:hover {background:color-mix(in srgb, var(--nord-9) 19%, transparent);border-color:var(--nord-8);}.rime-task-icon:hover img{transform:scale(1.1);}.rime-task-icon:active img{transform:scale(.94);}.rime-task-icon.is-focused{border-color:var(--nord-8);background:color-mix(in srgb, var(--nord-8) 15%, transparent);}.rime-task-icon:focus-visible{outline:2px solid var(--nord-8);outline-offset:1px;}
 
@@ -125,29 +128,29 @@
    resampling softened its core even when summed alpha equalled the right width. */
 .rime-horizontal-edge {position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:1;--inset:calc(var(--frame,0px) + var(--frame-radius,0px));overflow:visible;}
 .rime-horizontal-edge rect {x:var(--inset);y:calc(100% - var(--edge-snap,0px) - var(--edge-line,3px));width:calc(100% - 2 * var(--inset));height:var(--edge-line,3px);fill:url(#rime-horizontal-gradient);shape-rendering:crispEdges;} .rime-horizontal-edge stop {stop-color:var(--edge);} html[data-edge="gradient"]:not(.locked-in) .rime-horizontal-edge stop:first-child {stop-color:var(--nord-8);} html[data-edge="gradient"]:not(.locked-in) .rime-horizontal-edge stop:last-child {stop-color:var(--nord-7);}
-html[data-edge="glow"]:not(.locked-in) .rime-horizontal-edge {filter:drop-shadow(0 0 5px color-mix(in srgb,var(--edge) 90%,transparent));}
+html[data-edge="glow"]:not(.locked-in) .rime-horizontal-edge {filter:drop-shadow(0 0 5px color-mix(in srgb,var(--edge) 90%,transparent)) drop-shadow(0 0 5px color-mix(in srgb,var(--edge) var(--glow-boost,0%),transparent));}
 html[data-edge="none"]:not(.locked-in) .rime-horizontal-edge {display:none;}
 .center-gap .rime-horizontal-edge {mask-image:linear-gradient(to right,#000 var(--gap-left),transparent var(--gap-left),transparent var(--gap-right),#000 var(--gap-right));}
 /* Corner radius (Rice tab): Tailwind's fully rounded pills and circles scale with everything else. */
-.rounded-full {border-radius:calc(20px * var(--round, 1));}
+.rounded-full {border-radius:var(--radius-control);}
 /* Motion (Rice tab): Tailwind duration utilities scale too; Off stops every transition. */
 .duration-300 {transition-duration:calc(300ms * var(--motion-time, 1));}
 html[data-motion="off"] * {transition:none !important;animation:none !important;}
 /* Frosted glass: the tint over this monitor's blurred-wallpaper strip. Lock-in keeps its opaque look. */
-html.frost:not(.locked-in) .rime-frost-bar {background:linear-gradient(color-mix(in srgb, var(--nord-0) calc(var(--bar-opacity) * 100%), transparent),color-mix(in srgb, var(--nord-0) calc(var(--bar-opacity) * 100%), transparent)),var(--frost-image) calc(-1 * var(--bar-left,0px)) calc(-1 * var(--bar-top,0px))/100vw var(--frost-height) no-repeat;}
-.rime-frost-bar::before {content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--grain-image,none) 0 0/var(--grain-size,128px) repeat;image-rendering:pixelated;opacity:var(--grain-opacity,0);}
-.locked-in .rime-frost-bar::before {display:none;}
+html.frost:not(.locked-in) .rime-bar-surface {background:linear-gradient(color-mix(in srgb, var(--nord-0) calc(var(--bar-opacity) * 100%), transparent),color-mix(in srgb, var(--nord-0) calc(var(--bar-opacity) * 100%), transparent)),var(--frost-image) calc(-1 * var(--bar-left,0px)) calc(-1 * var(--bar-top,0px))/100vw var(--frost-height) no-repeat;}
+.rime-bar-surface::before {content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--grain-image,none) 0 0/var(--grain-size,128px) repeat;image-rendering:pixelated;opacity:var(--grain-opacity,0);}
+.locked-in .rime-bar-surface::before {display:none;}
 /* Edge style (Rice tab). The glow is an inner shadow on the bar, not on the line, so it survives the
    gap the line gets under the open control center. Lock-in keeps its flat line. */
 html[data-edge="gradient"]:not(.locked-in) .rime-frost-bar::after {--edge-a:var(--nord-8);--edge-b:var(--nord-7);--edge-mid:linear-gradient(90deg,var(--nord-8),var(--nord-7));}
 /* The glow shines off the line into the bar (the window cuts off the side below), like the frame's and
    the control center's, which shine into their own panels. */
-html[data-edge="glow"]:not(.locked-in) .rime-frost-bar::after {filter:drop-shadow(0 0 calc(5px * var(--D)) color-mix(in srgb, var(--edge) 90%, transparent));}
+html[data-edge="glow"]:not(.locked-in) .rime-frost-bar::after {filter:drop-shadow(0 0 calc(5px * var(--D)) color-mix(in srgb, var(--edge) 90%, transparent)) drop-shadow(0 0 calc(5px * var(--D)) color-mix(in srgb, var(--edge) var(--glow-boost,0%), transparent));}
 html[data-edge="none"]:not(.locked-in) .rime-frost-bar::after {display:none;}
 .center-gap .rime-frost-bar::after {mask-image:linear-gradient(to right,#000 calc(var(--gap-left) * var(--D)),transparent calc(var(--gap-left) * var(--D)),transparent calc(var(--gap-right) * var(--D)),#000 calc(var(--gap-right) * var(--D)));}
 
 :root {--workspace-accent:var(--nord-9);}
-.workspace-circle{width:24px;height:24px;display:grid;place-items:center;border:2px solid var(--workspace-accent);border-radius:calc(20px * var(--round, 1));font-size:14px;font-weight:600;color:var(--workspace-accent);}
+.workspace-circle{width:24px;height:24px;display:grid;place-items:center;border:2px solid var(--workspace-accent);border-radius:var(--radius-control);font-size:14px;font-weight:600;color:var(--workspace-accent);}
 .rime-workspace-button.focused .workspace-circle{background:var(--workspace-accent);color:var(--nord-0);}
 .workspace-rules-button{flex:0 0 32px;padding:0;}
 .workspace-rules-button svg{display:block;flex:none;}
@@ -158,7 +161,9 @@ html[data-edge="none"]:not(.locked-in) .rime-frost-bar::after {display:none;}
 .rime-frost-bar .rime-search-button{margin-left:0;}
 
 .locked-in {--workspace-accent:var(--focus-accent);--nord-8:var(--focus-accent);--nord-9:var(--focus-edge);--bg:var(--focus-background);--base:var(--focus-background);}
-.locked-in .rime-frost-bar{background:var(--focus-background);}
+.locked-in .rime-bar-surface{background:var(--focus-background);}
+.locked-in .rime-horizontal-edge stop{stop-color:var(--focus-edge);}
+.locked-in .rime-frost-bar .player-controls .player-toggle{color:var(--focus-background);}
 .locked-in .rime-frost-bar::after{--edge-a:var(--focus-edge);--edge-b:var(--focus-edge);--edge-mid:linear-gradient(var(--focus-edge),var(--focus-edge));}
 .locked-in .rime-frost-bar .rime-widget-group{background:var(--focus-background);border-color:var(--focus-edge);}
 .locked-in .rime-frost-bar :is(button,.rime-search-button,.player-track){border-color:var(--focus-edge);color:var(--focus-accent);}
@@ -185,7 +190,7 @@ html[data-edge="none"]:not(.locked-in) .rime-frost-bar::after {display:none;}
 .rime-task-icon.is-closed:hover img {opacity:.8;}
 .rime-task-icon.is-elsewhere {border-style:dashed;}
 .rime-task-icon:disabled {cursor:wait;opacity:.55;}
-.rime-vpn{display:flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid color-mix(in srgb, var(--nord-9) 27%, transparent);border-radius:calc(20px * var(--round, 1));background:color-mix(in srgb, var(--nord-9) 5%, transparent);color:var(--muted-2);font:inherit;font-size:12px;cursor:pointer;transition:background calc(130ms * var(--motion-time, 1)),transform calc(130ms * var(--motion-time, 1)) var(--motion-ease, ease);white-space:nowrap}.rime-vpn.connected{color:var(--nord-14,var(--nord-14));background:color-mix(in srgb, var(--nord-14) 9%, transparent)}.rime-vpn:hover{background:color-mix(in srgb, var(--nord-9) 15%, transparent)}.rime-vpn:active{transform:scale(.96)}.rime-vpn:focus-visible{outline:2px solid var(--nord-8);outline-offset:2px}
+.rime-vpn{display:flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid color-mix(in srgb, var(--nord-9) 27%, transparent);border-radius:var(--radius-control);background:color-mix(in srgb, var(--nord-9) 5%, transparent);color:var(--muted-2);font:inherit;font-size:12px;cursor:pointer;transition:background calc(130ms * var(--motion-time, 1)),transform calc(130ms * var(--motion-time, 1)) var(--motion-ease, ease);white-space:nowrap}.rime-vpn.connected{color:var(--nord-14,var(--nord-14));background:color-mix(in srgb, var(--nord-14) 9%, transparent)}.rime-vpn:hover{background:color-mix(in srgb, var(--nord-9) 15%, transparent)}.rime-vpn:active{transform:scale(.96)}.rime-vpn:focus-visible{outline:2px solid var(--nord-8);outline-offset:2px}
 .rime-tray svg{transition:transform calc(160ms * var(--motion-time, 1)) var(--motion-ease, ease)}.rime-tray.open svg{transform:rotate(180deg)}
 
 /* Shared shell hierarchy: neutral idle controls; accent belongs to selection and feedback. */
@@ -250,8 +255,8 @@ html.theme-transition .rime-frost-bar * {
   transition-property: transform, opacity, width, height, border-radius !important;
 }
 .rime-theme-frost { position:absolute;inset:0;z-index:-2;pointer-events:none; }
-.rime-quick-actions {display:flex;align-items:center;gap:2px;padding:2px;border-radius:calc(18px * var(--round,1));}
-.rime-quick-action {width:30px;height:30px;display:grid;place-items:center;flex:0 0 auto;padding:5px;border:0;border-radius:calc(16px * var(--round,1));background:transparent;color:var(--muted);cursor:pointer;transition:background calc(140ms * var(--motion-time,1)),color calc(140ms * var(--motion-time,1));}
+.rime-quick-actions {display:flex;align-items:center;gap:2px;padding:2px;border-radius:var(--radius-group);}
+.rime-quick-action {width:30px;height:30px;display:grid;place-items:center;flex:0 0 auto;padding:5px;border:0;border-radius:var(--radius-item);background:transparent;color:var(--muted);cursor:pointer;transition:background calc(140ms * var(--motion-time,1)),color calc(140ms * var(--motion-time,1));}
 .rime-quick-action svg {width:19px;height:19px;}
 .rime-frost-bar .rime-quick-action:hover {background:var(--widget-hover-background);color:var(--nord-6);}
 .rime-frost-bar .rime-quick-action.is-open {background:var(--widget-hover-background);color:var(--nord-6);}
@@ -276,7 +281,7 @@ html.theme-transition .rime-frost-bar * {
 html:is(.center-gap,.notification-gap) .rime-frost-bar .rime-horizontal-edge {mask-image:var(--cc-edge-mask,linear-gradient(#000,#000)),var(--notification-edge-mask,linear-gradient(#000,#000));mask-composite:intersect;}
 html:is(.center-gap,.notification-gap) .rime-frost-bar::after {mask-image:var(--cc-frame-mask,linear-gradient(#000,#000)),var(--notification-frame-mask,linear-gradient(#000,#000));mask-composite:intersect;}
 .rime-workspaces { position: relative; }
-.rime-alt-ring { position:absolute; pointer-events:none; box-sizing:border-box; border:1.5px solid #fff; border-radius:calc(16px * var(--round,1)); opacity:0; transition:opacity 120ms ease; z-index:2; }
+.rime-alt-ring { position:absolute; pointer-events:none; box-sizing:border-box; border:1.5px solid #fff; border-radius:var(--radius-item); opacity:0; transition:opacity 120ms ease; z-index:2; }
 .rime-alt-ring.visible { opacity:1; }
 @media (prefers-reduced-motion:reduce) { .rime-alt-ring {transition:none;} }
 /* Explicit v2 zones: only spacers and configured groups may grow. Widgets never reposition neighbors. */
@@ -289,7 +294,7 @@ html:is(.center-gap,.notification-gap) .rime-frost-bar::after {mask-image:var(--
 .rime-layout-v2 .rime-search-button {margin-left:0;}
 .rime-layout-v2 .rime-workspace-tasks {position:relative;top:auto;left:auto;width:auto;height:38px;padding:0;max-width:320px;min-width:32px;justify-content:flex-start;}
 .rime-layout-v2 .rime-layout-group {display:flex;align-items:center;min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:none;}
-.rime-layout-v2 .rime-layout-group.has-background {padding:2px 6px;background:color-mix(in srgb,var(--nord-4) var(--surface-idle,4%),transparent);border-radius:calc(18px * var(--round,1));}
+.rime-layout-v2 .rime-layout-group.has-background {padding:2px 6px;background:color-mix(in srgb,var(--nord-4) var(--surface-idle,4%),transparent);border-radius:var(--radius-group);}
 .rime-layout-v2 .rime-layout-spacer {height:1px;pointer-events:none;}
 .rime-layout-v2 .rime-layout-group {height:38px;box-sizing:border-box;overflow-y:hidden;justify-content:safe flex-start;}
 .rime-layout-v2 .rime-layout-right .rime-layout-items {justify-content:safe flex-end;}
@@ -311,7 +316,7 @@ html:is(.center-gap,.notification-gap) .rime-frost-bar::after {mask-image:var(--
 
 .rime-layout-v2 .rime-layout-slot.has-clear-background {
  background:color-mix(in srgb,var(--nord-4) var(--surface-idle,4%),transparent);
- border-radius:calc(18px * var(--round,1));
+ border-radius:var(--radius-group);
 }
 
 /* The layout surface owns widget hover backgrounds, avoiding nested capsules. */
@@ -323,9 +328,9 @@ html:is(.center-gap,.notification-gap) .rime-frost-bar::after {mask-image:var(--
 .rime-layout-v2 .rime-layout-slot[data-widget="spotify"] .rime-player,
 .rime-layout-v2 .rime-layout-slot[data-widget="helium"] .rime-player {background:transparent;}
 
-.rime-row-content {display:flex;align-items:center;gap:inherit;min-width:100%;width:max-content;height:38px;justify-content:inherit;border-radius:calc(18px * var(--round,1));}
+.rime-row-content {display:flex;align-items:center;gap:inherit;min-width:100%;width:max-content;height:38px;justify-content:inherit;border-radius:var(--radius-group);}
 .rime-layout-items.row-compact .rime-row-content {min-width:0;flex:0 0 auto;}
-.rime-layout-items.row-background {border-radius:calc(18px * var(--round,1));}
+.rime-layout-items.row-background {border-radius:var(--radius-group);}
 .rime-layout-items.row-background:not(.row-compact):not(.row-hover),
 .rime-layout-lane:hover > .rime-layout-items.row-background.row-hover:not(.row-compact),
 .rime-layout-items.row-background.row-compact:not(.row-hover) .rime-row-content,
@@ -380,8 +385,8 @@ html:is(.center-gap,.notification-gap) .rime-frost-bar::after {mask-image:var(--
    whole screen and is taller by the top margin; the bar is drawn inset inside it. Its outline takes the
    place of the bottom line, on the same pixel rows, so the control center still joins it. */
 html[data-bar="floating"] .rime-frost-bar.rime-layout-v2 {position:absolute;left:var(--bar-left);right:var(--bar-right);top:var(--bar-top);width:auto;height:calc(100vh - var(--bar-top) - var(--edge-snap,0px)) !important;border-radius:var(--bar-radius);}
-html[data-bar="floating"] .rime-frost-bar::before,html[data-bar="floating"] .rime-theme-frost {border-radius:inherit;}
-html[data-bar="floating"] .rime-scaled-content {height:calc((100vh - var(--bar-top)) / var(--gui-scale,1));padding:0 max(8px,calc(var(--bar-radius) * .6 / var(--gui-scale,1)));}
+html[data-bar="floating"] .rime-bar-surface::before,html[data-bar="floating"] .rime-theme-frost {border-radius:inherit;}
+html[data-bar="floating"] .rime-scaled-content {height:calc((100vh - var(--bar-top)) / var(--gui-scale,1));padding:0 max(8px,calc(var(--bar-radius) * .6 / var(--gui-scale,1)),calc((var(--edge-line,3px) + 5px) / var(--gui-scale,1)));}
 html[data-bar="floating"] .rime-frost-bar::after {display:none;}
 html[data-bar="floating"] .rime-horizontal-edge rect {
  x:calc(var(--bar-left) + var(--edge-line,3px) / 2);y:calc(var(--bar-top) + var(--edge-line,3px) / 2);
@@ -389,3 +394,58 @@ html[data-bar="floating"] .rime-horizontal-edge rect {
  rx:max(0px,calc(var(--bar-radius) - var(--edge-line,3px) / 2));fill:none;stroke:url(#rime-horizontal-gradient);stroke-width:var(--edge-line,3px);shape-rendering:geometricPrecision;}
 /* Only the bottom line opens for the control center; the outline above it stays whole. */
 html[data-bar="floating"].center-gap .rime-frost-bar .rime-horizontal-edge {mask-image:linear-gradient(#000,#000),var(--cc-edge-mask);mask-size:100% calc(100% - var(--edge-snap,0px) - var(--edge-line,3px)),100% 100%;mask-repeat:no-repeat;mask-composite:add;}
+/* With a glow, the light the bottom line casts up into the bar (--tail) goes with it: it dies away over the
+   width of the control center's shoulders (24px), where the glow turns down into the panel. */
+html[data-edge="glow"].center-gap:not(.locked-in,.notification-gap) .rime-frost-bar .rime-horizontal-edge {--tail:20px;--line-top:calc(100% - var(--edge-snap,0px) - var(--edge-line,3px));
+ mask-image:linear-gradient(#000,#000),linear-gradient(to right,#000 var(--gap-left),transparent calc(var(--gap-left) + 24px),transparent calc(var(--gap-right) - 24px),#000 var(--gap-right)),var(--cc-edge-mask);
+ mask-size:100% calc(var(--line-top) - var(--tail)),100% var(--line-top),100% 100%;mask-repeat:no-repeat;mask-composite:add;}
+/* Islands: each group of widgets is its own piece of the bar's glass and outline (src/lib/bar-surface.ts
+   cuts the glass to them). The outline is one path, so the gradient still runs across all of them. */
+.rime-horizontal-edge path {display:none;fill:none;stroke:url(#rime-horizontal-gradient);stroke-width:var(--edge-line,3px);}
+html:is([data-surface="islands"],[data-surface="notch"]) .rime-horizontal-edge path {display:block;}
+html:is([data-surface="islands"],[data-surface="notch"]) .rime-horizontal-edge rect {display:none;}
+html:is([data-surface="islands"],[data-surface="notch"]) .rime-frost-bar.rime-layout-v2 {border-radius:0;}
+html[data-surface="islands"] .rime-scaled-content {padding:0;gap:9px;}
+html[data-surface="islands"] .rime-row-region {gap:9px;}
+/* The space at an island's ends is outside its widgets, so their hover backgrounds keep clear of its edge. */
+:root {--island-pad:0px;}
+html[data-surface="islands"] {--island-pad:calc(max(6px,var(--edge-line,3px) + 3px) / var(--gui-scale,1));}
+html[data-surface="islands"] .rime-row-content > .island-start {margin-left:var(--island-pad);}
+html[data-surface="islands"] .rime-row-content > .island-end {margin-right:var(--island-pad);}
+html[data-surface="islands"] .rime-row-content > .island-start:not(:first-child) {margin-left:calc(var(--island-pad) + 4px);}
+/* The island is the surface, so nothing inside it draws another one until it is hovered or selected. */
+html[data-inner="none"] .rime-layout-v2 .rime-layout-group.has-background {background:transparent;padding-top:0;padding-bottom:0;}
+html[data-inner="none"] .rime-layout-v2 .rime-layout-slot.has-clear-background:not(:hover),
+html[data-inner="none"] .rime-frost-bar .rime-layout-items.row-background .rime-row-content,
+html[data-inner="none"] .rime-frost-bar .rime-layout-items.row-background {background:transparent !important;}
+html[data-inner="none"] .rime-layout-items.row-background .rime-row-content {padding:0;}
+.locked-in[data-inner="none"] .rime-frost-bar :is(button,.rime-search-button) {border-color:transparent;}
+/* CPU and memory as plain numbers. */
+html[data-meter="number"] .rime-status-value {width:auto;min-width:34px;}
+html[data-meter="number"] .rime-status-value > div {display:none;}
+html[data-meter="number"] .rime-status-label {position:static;opacity:1;transform:none;translate:none;}
+
+/* Notch: the clock and what is playing hang from the top of the screen in one piece, and the control center grows
+   out of it. Everything else sits straight on the wallpaper, so it carries a shadow to stay readable. */
+html[data-surface="notch"] .rime-scaled-content {padding:0;gap:26px;}
+/* The whole notch is the clock's target, up to the screen edge. */
+html[data-surface="notch"] :is(.rime-row-region-center,.rime-layout-center,.rime-layout-center .rime-layout-items,.rime-layout-center .rime-row-content,.rime-layout-clock,.rime-frost-bar .rime-clock-button) {height:calc(100vh / var(--gui-scale,1));}
+html[data-surface="notch"] .rime-layout-center .rime-row-content > .island-start:not(.rime-layout-clock) {padding-left:10px;}
+html[data-surface="notch"] .rime-layout-center .rime-row-content > .island-end:not(.rime-layout-clock) {padding-right:10px;}
+html[data-surface="notch"] .rime-row-content > .rime-layout-clock {padding:0;}
+html[data-surface="notch"] .rime-frost-bar .rime-clock-button {border:0;padding:0 18px;border-radius:0 0 calc(var(--bar-radius) / var(--gui-scale,1)) calc(var(--bar-radius) / var(--gui-scale,1));}
+html[data-surface="notch"]:not(.locked-in) :is(.rime-row-region-left,.rime-row-region-right) {--muted:var(--nord-5);--muted-2:var(--nord-4);filter:drop-shadow(0 0 1px rgb(0 0 0 / .45)) drop-shadow(0 1px 3px rgb(0 0 0 / .6));}
+html[data-surface="notch"] .rime-frost-bar .rime-clock-button,html[data-surface="notch"] .rime-frost-bar .rime-clock-button:hover {background:transparent;gap:12px;}
+html[data-surface="notch"] .rime-clock-button:has(.notch-media) > .ti-clock {display:none;}
+/* The open control center surrounds the notch and draws the outline of both, so the notch keeps only its glass. */
+html[data-surface="notch"] .rime-frost-bar.rime-layout-v2 .rime-horizontal-edge {mask-image:none !important;}
+html[data-surface="notch"].center-gap .rime-horizontal-edge {display:none;}
+html[data-surface="notch"]:not(.center-gap) .rime-frost-bar :is(.rime-bar-surface,.rime-horizontal-edge,.rime-horizontal-edge path) {transition:clip-path calc(320ms * var(--motion-time,1)) var(--motion-ease,cubic-bezier(.2,.8,.2,1)),d calc(320ms * var(--motion-time,1)) var(--motion-ease,cubic-bezier(.2,.8,.2,1));}
+@media (prefers-reduced-motion:reduce) {html[data-surface="notch"] .rime-frost-bar :is(.rime-bar-surface,.rime-horizontal-edge,.rime-horizontal-edge path) {transition:none;}}
+.notch-media {display:grid;place-items:center;width:20px;height:20px;flex:0 0 20px;color:var(--nord-14);animation:notch-media calc(260ms * var(--motion-time,1)) ease both;}
+.notch-media[data-source="helium"] {color:var(--nord-15);}
+.notch-media .player-source-icon {opacity:1;}
+.notch-levels {order:1;}
+.notch-badge {order:-1;}
+@keyframes notch-media {from {opacity:0;transform:scale(.6);}}
+@media (prefers-reduced-motion:reduce) {.notch-media {animation:none;}}

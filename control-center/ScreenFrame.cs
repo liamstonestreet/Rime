@@ -20,7 +20,7 @@ using System.Windows.Threading;
 /// </summary>
 static class ScreenFrame {
  const double Radius=16; // inner corner at 100% corner radius
- const int Overlap=8;    // physical rows the frame reaches up behind the bar (more than its line at any scale)
+ internal const int Overlap=24;    // physical rows the frame reaches up behind the bar (more than its line at any scale)
  static readonly List<Pane> panes=new List<Pane>();
  static readonly List<IntPtr> wallpaperCovers=new List<IntPtr>();
  internal static void WallpaperCover(IntPtr handle,bool visible){if(visible){if(!wallpaperCovers.Contains(handle))wallpaperCovers.Add(handle);}else wallpaperCovers.Remove(handle);foreach(var pane in panes)pane.EnsurePlacement();}
@@ -47,7 +47,7 @@ static class ScreenFrame {
   BarAppearance.Changed+=Changed;BarDocking.Changed+=QueueRedraw;
   repaint=()=>Rebuild(false);ControlCenterTheme.Current.Changed+=repaint;FrostMaterial.Rendered+=repaint; // repaint with everything else
   poll=new DispatcherTimer{Interval=TimeSpan.FromSeconds(2)};poll.Tick+=delegate{PersistBarHeight();Rebuild(false);};poll.Start();
-  gaps=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(500)};gaps.Tick+=delegate{gaps.Stop();SyncGaps();};
+  gaps=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(500)};gaps.Tick+=delegate{gaps.Stop();PersistBarHeight();SyncGaps();};
   Rebuild(true);
  }
  static System.IO.FileSystemWatcher indicatorWatcher;
@@ -57,8 +57,8 @@ static class ScreenFrame {
   indicatorWatcher.Changed+=update;indicatorWatcher.EnableRaisingEvents=true;
  }
 
- public static void Stop(){if(indicatorWatcher!=null){indicatorWatcher.Dispose();indicatorWatcher=null;}started=false;++generation;BarAppearance.Changed-=Changed;BarDocking.Changed-=QueueRedraw;BarDocking.Clear();if(redraw!=null){redraw.Stop();redraw=null;}GeometryChanged=null;if(repaint!=null){ControlCenterTheme.Current.Changed-=repaint;FrostMaterial.Rendered-=repaint;repaint=null;}if(poll!=null){poll.Stop();poll=null;}if(gaps!=null){gaps.Stop();gaps=null;}foreach(var pane in panes)pane.Close();panes.Clear();barBounds=new System.Drawing.Rectangle[0];layoutKey=lookKey=null;observedMonitors.Clear();}
- static void Changed(){if(!started)return;PersistBarHeight();Rebuild(false);gaps.Stop();gaps.Start();} // GlazeWM reloads once the slider settles
+ public static void Stop(){if(indicatorWatcher!=null){indicatorWatcher.Dispose();indicatorWatcher=null;}started=false;++generation;BarAppearance.Changed-=Changed;BarDocking.Changed-=QueueRedraw;BarDocking.Clear();if(redraw!=null){redraw.Stop();redraw=null;}GeometryChanged=null;if(repaint!=null){ControlCenterTheme.Current.Changed-=repaint;FrostMaterial.Rendered-=repaint;repaint=null;}if(poll!=null){poll.Stop();poll=null;}if(gaps!=null){if(gaps.IsEnabled)PersistBarHeight();gaps.Stop();gaps=null;}foreach(var pane in panes)pane.Close();panes.Clear();barBounds=new System.Drawing.Rectangle[0];layoutKey=lookKey=null;observedMonitors.Clear();}
+ static void Changed(){if(!started)return;Rebuild(false);gaps.Stop();gaps.Start();} // zpack.json and GlazeWM follow once the slider settles
 
  /// <summary>Grows (or shrinks) GlazeWM's left, right and bottom outer gaps by the change in frame thickness.</summary>
  static void SyncGaps(){
@@ -82,7 +82,7 @@ static class ScreenFrame {
    foreach(var pane in panes)pane.Close();panes.Clear();
    if(s.FrameWidth>0)foreach(var bar in bars)panes.Add(new Pane(bar,s.FrameWidth));
   }
-  var look=s.radius+"|"+s.edgeStyle+"|"+s.grain+"|"+ControlCenterTheme.Current.Revision+"|"+FrostStamp();
+  var look=s.radius+"|"+s.edgeStyle+"|"+s.edgeWidth+"|"+s.grain+"|"+ControlCenterTheme.Current.Revision+"|"+FrostStamp();
   foreach(var pane in panes)pane.EnsurePlacement();
   if(look!=lookKey){lookKey=look;foreach(var pane in panes)pane.Draw(Radius*s.radius/100.0,s.edgeStyle);}
   if(geometryChanged){var changed=GeometryChanged;if(changed!=null)changed();}
@@ -201,7 +201,7 @@ static class ScreenFrame {
    if(edge=="none"){UpdateGap();return;}
    // The line sits on the frame's side of the inset, like the bar's sits on the bar's side. Its corners
    // continue the bar's: same center, radius and width (src/frost-bar.css, html.framed).
-   double line=Math.Floor(3*dpi+1e-6)/dpi;var outline=Outline(w,h,top,t,r,line,false);
+   double line=BarAppearance.Settings.EdgeLine(dpi);var outline=Outline(w,h,top,t,r,line,false);
    Brush stroke=theme.Brush("Edge");
    if(edge=="gradient")stroke=theme.Gradient("Accent","Partner",new Point(0,0),new Point(w,0)); // live colors; no per-frame tree rebuilds
    // Close only the blur source across the top: an open-ended arc loses glow energy

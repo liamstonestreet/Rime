@@ -11,12 +11,16 @@ interface IBarDockingTarget {
  Rectangle Query(IntPtr handle,Rectangle requested);
  Rectangle Reserve(IntPtr handle,Rectangle bounds);
  Rectangle Place(IntPtr handle,Rectangle bounds);
+ Rectangle Resize(IntPtr handle,Rectangle bounds); // the window only; its reservation follows
 }
 
 // Resize the existing HWND and its reservation together. Never relaunch the
-// WebView or remove its AppBar during a scale change.
+// WebView or remove its AppBar during a scale change. Resizing takes a few ms, but
+// Windows takes a few hundred per monitor to reserve space, so an existing bar is resized
+// at once and its reservation follows (TakeDue, Reserve on a worker, Commit) once it settles.
 sealed class BarDockingController {
- sealed class State {public Rectangle Bounds,Monitor,Work;public int Height;}
+ sealed class State {public Rectangle Bounds,Monitor,Work,Reserved;public int Height;public bool Due,Lost;}
+ public sealed class Reservation {public IntPtr Handle;public Rectangle Bounds;public bool Register;}
  readonly IBarDockingTarget target;readonly Dictionary<IntPtr,State> applied=new Dictionary<IntPtr,State>();
  public BarDockingController(IBarDockingTarget target){this.target=target;}
  public void Clear(){applied.Clear();}
@@ -26,13 +30,33 @@ sealed class BarDockingController {
   if(Double.IsNaN(dpi)||Double.IsInfinity(dpi)||dpi<=0||logicalHeight<=0||monitor.Width<=0||logicalHeight*dpi>monitor.Height)throw new InvalidOperationException("Invalid bar geometry.");
   int height=(int)Math.Ceiling(logicalHeight*dpi-1e-6);State previous;
   bool known=applied.TryGetValue(handle,out previous),reserved=work.Top>=current.Bottom;
-  if(known&&previous.Bounds==current&&previous.Monitor==monitor&&previous.Work==work&&previous.Height==height&&current.Height==height&&reserved)return current;
-  if(!known||!reserved)target.Register(handle); // ABM_NEW may report an already registered HWND.
+  if(known&&previous.Work.IsEmpty&&reserved)previous.Work=work; // the first look after a reservation
+  if(known&&previous.Bounds==current&&previous.Reserved==current&&previous.Monitor==monitor&&previous.Work==work&&previous.Height==height&&current.Height==height&&reserved&&!previous.Due)return current;
+  if(known&&previous.Monitor==monitor){
+   var bounds=new Rectangle(previous.Reserved.Left,previous.Reserved.Top,monitor.Width,height);
+   if(bounds!=current)try{bounds=target.Resize(handle,bounds);}catch{applied.Remove(handle);throw;}
+   bool lost=work.Top<bounds.Bottom&&previous.Reserved==bounds; // reserved for this size, yet Windows no longer holds it
+   applied[handle]=new State{Bounds=bounds,Monitor=monitor,Work=work,Height=height,Reserved=previous.Reserved,Lost=previous.Lost||lost,Due=previous.Due||lost||previous.Reserved!=bounds||(!previous.Work.IsEmpty&&previous.Work!=work)};return bounds;
+  }
+  target.Register(handle); // ABM_NEW may report an already registered HWND.
   var queried=target.Query(handle,new Rectangle(monitor.Left,monitor.Top,monitor.Width,height));
   var next=target.Reserve(handle,new Rectangle(queried.Left,queried.Top,queried.Width,height));
   try{next=target.Place(handle,next);}
   catch{target.Reserve(handle,current);applied.Remove(handle);throw;}
-  applied[handle]=new State{Bounds=next,Monitor=monitor,Work=work,Height=height};return next;
+  applied[handle]=new State{Bounds=next,Monitor=monitor,Work=work,Height=height,Reserved=next};return next;
+ }
+ public bool HasDue {get{foreach(var state in applied.Values)if(state.Due)return true;return false;}}
+ public List<Reservation> TakeDue(){var due=new List<Reservation>();foreach(var pair in applied)if(pair.Value.Due){due.Add(new Reservation{Handle=pair.Key,Bounds=pair.Value.Bounds,Register=pair.Value.Lost});pair.Value.Due=pair.Value.Lost=false;}return due;}
+ /// <summary>The slow part. Touches no controller state, so it can run off the UI thread.</summary>
+ public Rectangle Reserve(Reservation due){
+  if(due.Register)target.Register(due.Handle);
+  var queried=target.Query(due.Handle,due.Bounds);return target.Reserve(due.Handle,new Rectangle(queried.Left,queried.Top,queried.Width,due.Bounds.Height));
+ }
+ public void Commit(Reservation due,Rectangle reserved){
+  State state;if(!applied.TryGetValue(due.Handle,out state))return;
+  if(state.Bounds!=due.Bounds){state.Due=true;return;} // resized again meanwhile
+  if(reserved!=state.Bounds)state.Bounds=target.Place(due.Handle,reserved); // another appbar moved it
+  state.Reserved=state.Bounds;state.Work=Rectangle.Empty;state.Due=state.Lost;
  }
 }
 
@@ -46,9 +70,28 @@ static class BarDocking {
  public static Rectangle Ensure(IntPtr handle,Rectangle current,Rectangle monitor,double dpi,int height){
   var info=new MonitorInfo{size=Marshal.SizeOf(typeof(MonitorInfo))};if(!GetMonitorInfo(MonitorFromWindow(handle,2),ref info))throw new InvalidOperationException("Windows could not read the monitor working area.");
   var work=Rectangle.FromLTRB(info.work.left,info.work.top,info.work.right,info.work.bottom);
-  bool known=controller.Knows(handle);var next=controller.Apply(handle,current,monitor,work,dpi,height);if(!known||next!=current||work.Top<next.Bottom){var changed=Changed;if(changed!=null)changed();}return next;
+  bool known=controller.Knows(handle);var next=controller.Apply(handle,current,monitor,work,dpi,height);
+  if(!known){var changed=Changed;if(changed!=null)changed();}
+  else if(controller.HasDue&&(next!=current||settle==null||!settle.IsEnabled))QueueReservation();
+  return next;
  }
- public static void Clear(){controller.Clear();persisted=null;measurements.Clear();}
+ // Reserves the bar's space once its size has stopped changing, so dragging a slider stays smooth.
+ static System.Windows.Threading.DispatcherTimer settle;static bool reserving;static int generation;
+ static void QueueReservation(){
+  if(settle==null){settle=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(250)};settle.Tick+=delegate{if(reserving)return;settle.Stop();ReserveDue();};}
+  settle.Stop();settle.Start();
+ }
+ static void ReserveDue(){
+  var due=controller.TakeDue();if(due.Count==0)return;reserving=true;int ticket=generation;var ui=System.Windows.Threading.Dispatcher.CurrentDispatcher;
+  System.Threading.ThreadPool.QueueUserWorkItem(delegate{
+   var done=new List<Tuple<BarDockingController.Reservation,Rectangle>>();
+   foreach(var item in due)try{done.Add(Tuple.Create(item,controller.Reserve(item)));}catch(Exception e){WallpaperSwitcher.Log("bar docking: "+e.Message);}
+   ui.BeginInvoke(new Action(()=>{reserving=false;if(ticket!=generation)return;
+    foreach(var item in done)try{controller.Commit(item.Item1,item.Item2);}catch(Exception e){WallpaperSwitcher.Log("bar docking: "+e.Message);}
+    if(controller.HasDue)QueueReservation();var changed=Changed;if(changed!=null)changed();}));
+  });
+ }
+ public static void Clear(){++generation;if(settle!=null){settle.Stop();settle=null;}controller.Clear();persisted=null;measurements.Clear();}
  public static void Retain(HashSet<IntPtr> live){controller.Retain(live);}
  // Persistence only: disk writes do not invoke Zebar's relaunch API. The live
  // reservation is handled above; the preset supplies the right startup height.
@@ -75,7 +118,8 @@ static class BarDocking {
   public void Register(IntPtr h){var data=Data(h,Rectangle.Empty);SHAppBarMessage(0,ref data);}
   public Rectangle Query(IntPtr h,Rectangle r){var data=Data(h,r);if(SHAppBarMessage(2,ref data)==UIntPtr.Zero)throw new InvalidOperationException("Windows could not query the bar reservation.");return Rectangle.FromLTRB(data.rect.left,data.rect.top,data.rect.right,data.rect.bottom);}
   public Rectangle Reserve(IntPtr h,Rectangle r){var data=Data(h,r);if(SHAppBarMessage(3,ref data)==UIntPtr.Zero)throw new InvalidOperationException("Windows could not reserve the bar area.");return Rectangle.FromLTRB(data.rect.left,data.rect.top,data.rect.right,data.rect.bottom);}
-  public Rectangle Place(IntPtr h,Rectangle r){if(!SetWindowPos(h,IntPtr.Zero,r.X,r.Y,r.Width,r.Height,0x0014))throw new InvalidOperationException("Windows could not resize Zebar.");var data=Data(h,r);SHAppBarMessage(9,ref data);Rect actual;if(!GetWindowRect(h,out actual))return r;return Rectangle.FromLTRB(actual.left,actual.top,actual.right,actual.bottom);}
+  public Rectangle Place(IntPtr h,Rectangle r){var placed=Resize(h,r);var data=Data(h,r);SHAppBarMessage(9,ref data);return placed;}
+  public Rectangle Resize(IntPtr h,Rectangle r){if(!SetWindowPos(h,IntPtr.Zero,r.X,r.Y,r.Width,r.Height,0x0014))throw new InvalidOperationException("Windows could not resize Zebar.");Rect actual;if(!GetWindowRect(h,out actual))return r;return Rectangle.FromLTRB(actual.left,actual.top,actual.right,actual.bottom);}
  }
  [StructLayout(LayoutKind.Sequential)]struct Rect{public int left,top,right,bottom;}
  [StructLayout(LayoutKind.Sequential)]struct AppBarData{public int size;public IntPtr window;public uint callback,edge;public Rect rect;public IntPtr parameter;}

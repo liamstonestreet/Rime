@@ -367,9 +367,10 @@ $pack = Get-Content (Join-Path $repo 'zpack.json') -Raw | ConvertFrom-Json
 $widget = $pack.widgets | Where-Object name -eq 'glazewm'
 $guiScale=100
 try{$savedAppearance=Get-Content (Join-Path $PackDir 'bar-appearance.json') -Raw|ConvertFrom-Json;if($savedAppearance.guiScale -is [ValueType]){$guiScale=[Math]::Round([Math]::Max(75,[Math]::Min(125,[int]$savedAppearance.guiScale))/5,[MidpointRounding]::AwayFromZero)*5}}catch{}
-$barHeight=[Math]::Round(50*$guiScale/100,[MidpointRounding]::AwayFromZero)
+$look=if($savedAppearance){[string]$savedAppearance.barLook}else{''} # styles differ in height; a notch has no top margin
+$barHeight=[Math]::Round($(switch($look){'islands'{42}'notch'{44}default{50}})*$guiScale/100,[MidpointRounding]::AwayFromZero)
 # A floating bar's top margin is part of its window (AppearanceSettings.BarHeight).
-if($savedAppearance -and $savedAppearance.barStyle -eq 'floating'){$barHeight+=if($savedAppearance.barMarginTop -is [ValueType]){[Math]::Max(0,[Math]::Min(32,[int]$savedAppearance.barMarginTop))}else{6}}
+if($look -ne 'notch' -and ($look -eq 'islands' -or ($savedAppearance -and $savedAppearance.barStyle -eq 'floating'))){$barHeight+=if($savedAppearance.barMarginTop -is [ValueType]){[Math]::Max(0,[Math]::Min(32,[int]$savedAppearance.barMarginTop))}else{6}}
 foreach($preset in $widget.presets){if($preset.name -eq 'default'){$preset.height="$($barHeight)px"}}
 
 $widget.privileges.shellCommands = @(

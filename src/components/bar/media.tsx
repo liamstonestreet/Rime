@@ -6,7 +6,7 @@ import { defaultBrowser } from "../../lib/install-config.generated";
 import "./media.css";
 import { shellExec } from "zebar";
 
-function SourceIcon(props: { source: PlayerSource }) {
+export function SourceIcon(props: { source: PlayerSource }) {
   // The browser player shows the default browser's own icon when setup found one.
   if (props.source === "helium" && defaultBrowser.icon) return <img src={defaultBrowser.icon} class="player-source-icon" alt="" aria-hidden="true" draggable={false} />;
   return (

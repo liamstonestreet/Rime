@@ -25,12 +25,12 @@ static class FrameGlowChecks {
     if(predicted!=actual)throw new Exception("Startup frame must use the same bar boundary before WebView2 appears");
    }
 
-   foreach(double height in new[]{0.0,1.0,4.0,8.0,9.0,1080.0}){var surface=ScreenFrame.FrameSurface(1920,height,scale);if(height<=8/scale?!surface.IsEmpty:surface.IsEmpty||surface.Height<=0||Math.Abs(surface.Bottom-height)>.00001)throw new Exception("Startup frame layout must defer undersized staging windows without negative rectangles");}
+   foreach(double height in new[]{0.0,1.0,4.0,8.0,9.0,1080.0}){var surface=ScreenFrame.FrameSurface(1920,height,scale);if(height<=ScreenFrame.Overlap/scale?!surface.IsEmpty:surface.IsEmpty||surface.Height<=0||Math.Abs(surface.Bottom-height)>.00001)throw new Exception("Startup frame layout must defer undersized staging windows without negative rectangles");}
    if(!ScreenFrame.FrameSurface(1,1,scale).IsEmpty||!ScreenFrame.FrameSurface(0,1080,scale).IsEmpty)throw new Exception("Staging HWND must not draw a full frame");
   }
   foreach(var area in new[]{new System.Drawing.Rectangle(0,50,1920,1030),new System.Drawing.Rectangle(-2560,63,2560,1377)}){
    if(ScreenFrame.PlacementMatches(area,new System.Drawing.Rectangle(-32000,-32000,1,1)))throw new Exception("Staging bounds must trigger startup placement repair");
-   var placed=new System.Drawing.Rectangle(area.Left,area.Top-8,area.Width,area.Height+8);
+   var placed=new System.Drawing.Rectangle(area.Left,area.Top-ScreenFrame.Overlap,area.Width,area.Height+ScreenFrame.Overlap);
    if(!ScreenFrame.PlacementMatches(area,placed))throw new Exception("Correct physical bounds must avoid repeated placement");
    placed.Width--;if(ScreenFrame.PlacementMatches(area,placed))throw new Exception("Late WPF bounds changes must be repaired");
   }

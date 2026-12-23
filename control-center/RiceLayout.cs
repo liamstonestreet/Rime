@@ -125,7 +125,9 @@ static class RiceLayout {
    }
    paint();if(paired){cell.Children.Add(Hint(text=="CC animation"?"Fade in place or slide from the bar.":text=="Notification animation"?"Independent motion for the notification panel.":Explain(text)));if(pendingChoice==null){pendingChoice=cell;panel.Children.Add(cell);}else{panel.Children.Remove(pendingChoice);panel.Children.Add(Pair(pendingChoice,cell));pendingChoice=null;}}};
   // The bar's bottom line (and the control center's outline), and how everything moves.
-  panel=shapeGroup;choice("Edge",AppearanceSettings.EdgeStyles,s=>s.edgeStyle,(s,v)=>s.edgeStyle=v);
+  // Its thickness only matters while there is an outline, so the slider shows with it.
+  var outlineWidth=new StackPanel();Action<string> showOutline=style=>outlineWidth.Visibility=style=="none"?Visibility.Collapsed:Visibility.Visible;showOutline(BarAppearance.Settings.edgeStyle);
+  panel=shapeGroup;choice("Edge",AppearanceSettings.EdgeStyles,s=>s.edgeStyle,(s,v)=>{s.edgeStyle=v;showOutline(v);});panel.Children.Add(outlineWidth);
   panel=motionSection;choice("Motion",AppearanceSettings.MotionStyles,s=>s.motionStyle,(s,v)=>s.motionStyle=v);
   choice("CC animation",AppearanceSettings.PanelAnimations,s=>s.centerAnimation??"slide",(s,v)=>s.centerAnimation=v);
 
@@ -144,15 +146,32 @@ static class RiceLayout {
    var slider=new Slider{Name=name,Minimum=min,Maximum=max,TickFrequency=name=="RiceWorkspaceSize"?5:1,IsSnapToTickEnabled=true,Value=value};cell.Children.Add(slider);
    Action show=()=>label.Text=text+"  "+unit((int)slider.Value);show();
    slider.ValueChanged+=delegate{show();int next=(int)slider.Value;BarAppearance.Update(s=>set(s,next));};return cell;};
+  outlineWidth.Children.Add(stepper("Outline thickness","RiceEdgeWidth",1,6,BarAppearance.Settings.edgeWidth,v=>v+" px",(s,v)=>s.edgeWidth=v));outlineWidth.Children.Add(Hint("Applies to the bar, Control Center, notifications and the screen frame, so their lines keep meeting."));
   var workspaceSize=stepper("Size","RiceWorkspaceSize",80,140,BarAppearance.Settings.workspaceSize,v=>v+"%",(s,v)=>s.workspaceSize=v);workspaceSize.Children.Add(Hint("Scales the numbers and their outlines."));
   var workspaceGap=stepper("Spacing","RiceWorkspaceGap",0,12,BarAppearance.Settings.workspaceGap,v=>v+" px",(s,v)=>s.workspaceGap=v);workspaceGap.Children.Add(Hint("Space between workspace numbers."));
   panel.Children.Add(Pair(workspaceSize,workspaceGap));
   // The bar itself. Margins only apply to the floating bar, so they show with it.
-  var margins=new StackPanel();Action<string> showMargins=style=>margins.Visibility=style=="floating"?Visibility.Visible:Visibility.Collapsed;showMargins(BarAppearance.Settings.barStyle);Action<string> showFrameAvailable=null;
-  panel=barStyleGroup;choice("Bar style",AppearanceSettings.BarStyles,s=>s.barStyle,(s,v)=>{s.barStyle=v;showMargins(v);showFrameAvailable(v);});
-  panel.Children.Add(Hint("Attached: spans the top of the screen. Floating: rounded corners with space around it; corners follow the corner radius. A floating bar can't have a screen frame."));panel.Children.Add(margins);
-  margins.Children.Add(Pair(stepper("Left margin","RiceBarMarginLeft",0,32,BarAppearance.Settings.barMarginLeft,v=>v+" px",(s,v)=>s.barMarginLeft=v),stepper("Right margin","RiceBarMarginRight",0,32,BarAppearance.Settings.barMarginRight,v=>v+" px",(s,v)=>s.barMarginRight=v)));
-  margins.Children.Add(stepper("Top margin","RiceBarMarginTop",0,32,BarAppearance.Settings.barMarginTop,v=>v+" px",(s,v)=>s.barMarginTop=v));
+  var margins=new StackPanel();var placement=new StackPanel();FrameworkElement topMargin=null;Action<AppearanceSettings> showFrameAvailable=null;
+  Action<AppearanceSettings> showBar=s=>{
+   margins.Visibility=s.Floating?Visibility.Visible:Visibility.Collapsed;placement.Visibility=s.Islands||s.Notch?Visibility.Collapsed:Visibility.Visible; // the other styles place themselves
+   if(topMargin!=null){topMargin.IsEnabled=!s.Notch;topMargin.Opacity=s.Notch?.4:1;}if(showFrameAvailable!=null)showFrameAvailable(s);};
+  barStyleGroup.Children.Add(LookPicker(showBar));barStyleGroup.Children.Add(placement);
+  panel=placement;choice("Bar style",AppearanceSettings.BarStyles,s=>s.barStyle,(s,v)=>{s.barStyle=v;showBar(s);});
+  panel.Children.Add(Hint("Attached: spans the top of the screen. Floating: rounded corners with space around it; corners follow the corner radius. A floating bar can't have a screen frame."));barStyleGroup.Children.Add(margins);
+  // Three across, each with small buttons that step one pixel.
+  Func<StackPanel,StackPanel> stepped=cell=>{
+   var slider=cell.Children.OfType<Slider>().Single();cell.Children.Remove(slider);var row=new Grid();cell.Children.Add(row);
+   foreach(var width in new[]{GridLength.Auto,new GridLength(1,GridUnitType.Star),GridLength.Auto})row.ColumnDefinitions.Add(new ColumnDefinition{Width=width});
+   Func<string,string,int,Button> step=(text,suffix,by)=>{var b=Button(text,slider.Name+suffix);b.Width=b.Height=24;b.MinHeight=0;b.Padding=new Thickness(0);b.Margin=new Thickness(0);b.VerticalAlignment=VerticalAlignment.Center;b.Click+=delegate{slider.Value=Math.Max(slider.Minimum,Math.Min(slider.Maximum,slider.Value+by));};row.Children.Add(b);return b;};
+   step("\u2212","Minus",-1);slider.Margin=new Thickness(8,0,8,0);slider.VerticalAlignment=VerticalAlignment.Center;Grid.SetColumn(slider,1);row.Children.Add(slider);Grid.SetColumn(step("+","Plus",1),2);return cell;};
+  var marginRow=new Grid{Margin=new Thickness(0,0,0,7)};margins.Children.Add(marginRow);
+  foreach(var cell in new[]{
+   stepper("Left margin","RiceBarMarginLeft",0,32,BarAppearance.Settings.barMarginLeft,v=>v+" px",(s,v)=>s.barMarginLeft=v),
+   stepper("Top margin","RiceBarMarginTop",0,32,BarAppearance.Settings.barMarginTop,v=>v+" px",(s,v)=>s.barMarginTop=v),
+   stepper("Right margin","RiceBarMarginRight",0,32,BarAppearance.Settings.barMarginRight,v=>v+" px",(s,v)=>s.barMarginRight=v)}){
+   if(marginRow.Children.Count>0)marginRow.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(16)});
+   marginRow.ColumnDefinitions.Add(new ColumnDefinition());Grid.SetColumn(stepped(cell),marginRow.ColumnDefinitions.Count-1);marginRow.Children.Add(cell);}
+  topMargin=(FrameworkElement)marginRow.Children[1];
   // 0-100% sliders that apply as they move.
   StackPanel pendingSlider=null;
   Action<string,string,int,Action<AppearanceSettings,int>,int> percent=(text,name,value,set,max)=>{
@@ -186,9 +205,9 @@ static class RiceLayout {
   off.Click+=delegate{frameSlider.Value=0;};
   // A floating bar has no frame: the control is disabled, and the saved thickness returns with the attached bar.
   var frameHint=Hint("");frameHint.Name="RiceFrameHint";panel.Children.Add(frameHint);
-  showFrameAvailable=style=>{floating=style=="floating";frameRow.IsEnabled=!floating;frameSlider.Opacity=floating?.4:1;showFrame();int saved=(int)frameSlider.Value;
-   frameHint.Text=floating?"Not available with a floating bar. To use a screen frame, set Bar style to Attached"+(saved>0?"; your "+saved+" px frame will come back.":"."):"Sets the screen-edge frame thickness. Off removes the frame; tiled-window gaps follow its size. Needs the attached bar.";};
-  showFrameAvailable(BarAppearance.Settings.barStyle);
+  showFrameAvailable=s=>{floating=s.Floating;frameRow.IsEnabled=!floating;frameSlider.Opacity=floating?.4:1;showFrame();int saved=(int)frameSlider.Value;
+   frameHint.Text=s.Islands||s.Notch?"Not available with the "+LookName(s.barLook)+" style. To use a screen frame, choose Frost with an attached bar"+(saved>0?"; your "+saved+" px frame will come back.":"."):floating?"Not available with a floating bar. To use a screen frame, set Placement to Attached"+(saved>0?"; your "+saved+" px frame will come back.":"."):"Sets the screen-edge frame thickness. Off removes the frame; tiled-window gaps follow its size. Needs the attached bar.";};
+  showBar(BarAppearance.Settings);
   mediaSection.Children.Add(RibbonControl());lockSection.Children.Add(LockScreenControl(false));
   colorsSection.Children.Add(source);showSource();
   // The wallpaper is read in the background; refresh the caption once it is known.
@@ -280,7 +299,36 @@ static class RiceLayout {
  }
  public static StackPanel SectionHeader(string title,string description){var header=new StackPanel();header.Children.Add(new TextBlock{Text=title,FontSize=15,FontWeight=FontWeights.Medium,Foreground=B("Text")});header.Children.Add(new TextBlock{Text=description,FontSize=10,TextWrapping=TextWrapping.Wrap,Foreground=B("Muted"),Margin=new Thickness(0,3,12,0)});return header;}
 
- static string ChoiceLabel(string text){switch(text){case "Edge":return "Panel outline";case "Motion":return "Animation easing";case "CC animation":return "Control Center transition";case "Notification animation":return "Notifications transition";case "Workspace indicator":return "Workspace switcher style";case "Wallpaper indicator":return "Wallpaper picker style";case "Workspace shape":return "Number style";default:return text;}}
+ static string LookName(string look){return Char.ToUpperInvariant(look[0])+look.Substring(1);}
+ /// <summary>The bar styles as small drawings of a screen's top edge. Colors, glass, corners and layout carry over.</summary>
+ static StackPanel LookPicker(Action<AppearanceSettings> changed){
+  var root=new StackPanel();root.Children.Add(new TextBlock{Text="Style",FontSize=12,Margin=new Thickness(0,0,0,4)});
+  var row=new Grid{Margin=new Thickness(0,0,0,7)};root.Children.Add(row);var cards=new List<Button>();
+  Action paint=()=>{foreach(var card in cards){bool on=(string)card.Tag==BarAppearance.Settings.barLook;card.Background=B(on?"Selected":"Raised");card.Foreground=B(on?"Text":"Muted");card.BorderBrush=B(on?"Accent":"Border");}};
+  foreach(var option in AppearanceSettings.BarLooks){
+   var look=option;var card=Button("","RiceBarLook_"+look);card.Tag=look;card.Margin=new Thickness(cards.Count==0?0:8,0,0,0);card.Padding=new Thickness(8,8,8,6);card.HorizontalContentAlignment=HorizontalAlignment.Stretch;
+   System.Windows.Automation.AutomationProperties.SetName(card,LookName(look)+" bar style");
+   var face=new StackPanel();face.Children.Add(LookPreview(look));face.Children.Add(new TextBlock{Text=LookName(look),FontSize=12,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,6,0,0)});card.Content=face;
+   row.ColumnDefinitions.Add(new ColumnDefinition());Grid.SetColumn(card,cards.Count);row.Children.Add(card);cards.Add(card);
+   card.Click+=delegate{BarAppearance.Update(s=>{s.barLook=look;changed(s);});paint();};
+  }
+  paint();root.Children.Add(Hint("Frost: one glass bar. Islands: each group of widgets is its own piece. Notch: the clock and what is playing hang from the top edge and grow into Control Center; the rest sits on the wallpaper. Colors, glass, outline, corners and layout carry over."));return root;
+ }
+ static FrameworkElement LookPreview(string look){
+  var screen=new Border{Width=120,Height=44,CornerRadius=new CornerRadius(6),Background=B("Surface"),ClipToBounds=true};var top=new Grid{VerticalAlignment=VerticalAlignment.Top,Height=14,Margin=look=="notch"?new Thickness(3,0,3,0):new Thickness(6,6,6,0)};screen.Child=top;
+  foreach(var part in new[]{1.0,1.0,1.0})top.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(part,GridUnitType.Star)});
+  if(look=="frost"){var bar=new Border{Background=B("Track"),BorderBrush=B("Accent"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(5)};Grid.SetColumnSpan(bar,3);top.Children.Add(bar);}
+  // Each piece: column, width, alignment.
+  Action<int,double,HorizontalAlignment,double> piece=(column,width,side,offset)=>{
+   bool notch=look=="notch"&&column==1,shell=look=="islands"||notch;
+   var b=new Border{Width=shell?width:width-8,Height=shell?14:4,CornerRadius=notch?new CornerRadius(0,0,6,6):new CornerRadius(shell?6:2),HorizontalAlignment=side,VerticalAlignment=notch?VerticalAlignment.Top:VerticalAlignment.Center,Background=shell?B("Track"):B("Muted"),BorderBrush=B("Accent"),BorderThickness=notch?new Thickness(1,0,1,1):new Thickness(shell?1:0)};
+   double edge=look=="islands"?0:5;b.Margin=side==HorizontalAlignment.Left?new Thickness(offset+edge,0,0,0):side==HorizontalAlignment.Right?new Thickness(0,0,offset+edge,0):new Thickness(0);
+   if(shell)b.Child=new Border{Height=4,Width=Math.Max(4,width-12),CornerRadius=new CornerRadius(2),Background=B("Muted"),VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
+   Grid.SetColumn(b,column);top.Children.Add(b);};
+  piece(0,13,HorizontalAlignment.Left,0);piece(0,17,HorizontalAlignment.Left,look=="islands"?16:9);piece(1,look=="notch"?38:28,HorizontalAlignment.Center,0);piece(2,17,HorizontalAlignment.Right,look=="islands"?16:9);piece(2,13,HorizontalAlignment.Right,0);
+  return screen;
+ }
+ static string ChoiceLabel(string text){switch(text){case "Edge":return "Panel outline";case "Motion":return "Animation easing";case "CC animation":return "Control Center transition";case "Notification animation":return "Notifications transition";case "Workspace indicator":return "Workspace switcher style";case "Wallpaper indicator":return "Wallpaper picker style";case "Workspace shape":return "Number style";case "Bar style":return "Placement";default:return text;}}
 
 
  /// <summary>The Layout tab: which bar widgets show, and where.</summary>

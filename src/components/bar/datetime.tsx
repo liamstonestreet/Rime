@@ -1,5 +1,8 @@
 import {currentWidget} from 'zebar';
 import { packCommand } from '../../lib/pack';
+import { centerAnchor } from '../../lib/bar-surface';
+import { barMedia } from '../../lib/appearance';
+import NotchMedia from './notch-media';
 import { cn } from "../../lib/utils";
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { useProviders } from '../../lib/providers-context';
@@ -23,8 +26,8 @@ function Datetime(props: { noIcon?: boolean }) {
   // Registers the clock's physical screen rect with the control center, keyed by this bar window.
   async function openCenter(button: HTMLButtonElement) {
     await refreshBarOrigin();
-    const r=button.getBoundingClientRect(), d=window.devicePixelRatio;
-    const a=toScreen(r.left,r.top), b=toScreen(r.right,Math.floor(window.innerHeight*window.devicePixelRatio)/window.devicePixelRatio);
+    const r=centerAnchor(button), d=window.devicePixelRatio;
+    const a=toScreen(r.x,r.y), b=toScreen(r.x+r.width,Math.floor(window.innerHeight*window.devicePixelRatio)/window.devicePixelRatio);
     anchor=barKey();
     const rect=`${anchor} ${Math.round((a.x+b.x)/2)} ${b.y} ${d} ${a.x} ${a.y} ${b.x} ${b.y}`;
     // Over the open bridge this costs a message; launching the helper (which also starts Control Center
@@ -36,7 +39,7 @@ function Datetime(props: { noIcon?: boolean }) {
     if(!buttonRef?.matches(':hover'))return;
     await refreshBarOrigin();
     if(!buttonRef?.matches(':hover'))return;
-    const r=buttonRef.getBoundingClientRect(),a=toScreen(r.left,r.top),b=toScreen(r.right,Math.floor(window.innerHeight*window.devicePixelRatio)/window.devicePixelRatio);
+    const r=centerAnchor(buttonRef),a=toScreen(r.x,r.y),b=toScreen(r.x+r.width,Math.floor(window.innerHeight*window.devicePixelRatio)/window.devicePixelRatio);
     anchor=barKey();
     centerHover([anchor,Math.round((a.x+b.x)/2),b.y,window.devicePixelRatio,a.x,a.y,b.x,b.y].join(' '));
   }
@@ -56,9 +59,10 @@ function Datetime(props: { noIcon?: boolean }) {
     // Zebar may still be sizing/docking the window at first registration; register again once settled.
     const settle = setTimeout(register, 2000);
     window.addEventListener('resize', register);
+    window.addEventListener('rime:notch', register);
     let disposed=false,unlisten:(()=>void)|undefined;const native=currentWidget().tauriWindow;if(typeof native.onMoved==='function')void native.onMoved(register).then(stop=>{if(disposed)stop();else unlisten=stop;}).catch(()=>{});
     const sizeObserver=new ResizeObserver(register);if(buttonRef)sizeObserver.observe(buttonRef);
-    onCleanup(() => { disposed=true;stopHover();unlisten?.(); clearInterval(warmup); clearTimeout(settle); window.removeEventListener('resize', register); sizeObserver.disconnect(); });
+    onCleanup(() => { disposed=true;stopHover();unlisten?.(); clearInterval(warmup); clearTimeout(settle); window.removeEventListener('resize', register); window.removeEventListener('rime:notch', register); sizeObserver.disconnect(); });
   });
   function formattedDateTime() {
     const date = now();
@@ -83,6 +87,7 @@ function Datetime(props: { noIcon?: boolean }) {
       <div class="text-sm font-medium">
         {formattedDateTime()}
       </div>
+      <Show when={barMedia()==='center'}><NotchMedia /></Show>
     </button>
   );
 }

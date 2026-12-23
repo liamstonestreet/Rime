@@ -2,11 +2,13 @@
 // --bar-opacity; the wallpaper palette overrides theme variables except in lock-in, which keeps
 // its own colors. Frost is the blurred wallpaper, rendered by the control center: each monitor's
 // top strip arrives as a data URL, and the bar shows the one under it beneath its tint.
+import {coverWidgets, type PanelCover} from './panel-cover';
 import { toScreen } from './screen';
 import {createSignal} from 'solid-js';
 import {applyTheme, applyFrost, type ThemeTransition} from './theme-transition';
 import {normalizeGuiScale} from './gui-scale';
 import {edgeMetrics} from './edge-metrics';
+import {barLook} from './bar-looks';
 
 export interface Appearance {
   revision?: number;
@@ -21,6 +23,8 @@ export interface Appearance {
   guiScale?: number;
   barHeight?: number;
   edgeStyle?: string;
+  edgeWidth?: number;
+  barLook?: string;
   frame?: number;
   motion?: number;
   motionStyle?: string;
@@ -39,6 +43,9 @@ export interface Appearance {
 // Which workspace numbers the bar shows: standard (1-5 and the one on screen), occupied or all.
 const [workspaceShowSignal, setWorkspaceShow] = createSignal('standard');
 export const workspaceShow = workspaceShowSignal;
+// Where the bar shows what is playing: its player widgets, or the notch beside the clock.
+const [barMediaSignal, setBarMedia] = createSignal<'players' | 'center'>('players');
+export const barMedia = barMediaSignal;
 
 const style = document.createElement('style');
 let applied = '';
@@ -96,16 +103,24 @@ export function applyAppearance(appearance: Appearance) {
   // continues the same circle below the bar (control-center/ScreenFrame.cs: 16px inner corner at 100%).
   const frame = Math.min(24, Math.max(0, appearance.frame ?? 0));
   // Floating bar: rounded and inset. Margins are 0 for the edge-to-edge bar, which ignores them.
-  const floating = appearance.barStyle === 'floating';
+  // Islands always float: there is no edge-to-edge surface to attach. A notch hangs from the top of the screen.
+  const look = barLook(appearance.barLook), islands = look.surface === 'islands', notch = look.surface === 'notch';
+  setBarMedia(look.media);
+  Object.assign(document.documentElement.dataset, {surface: look.surface, inner: look.inner, meter: look.meter});
+  const floating = islands || notch || appearance.barStyle === 'floating';
   document.documentElement.dataset.bar = floating ? 'floating' : 'attached';
   const margin = (value?: number) => floating ? Math.min(32, Math.max(0, value ?? 6)) : 0;
-  const barVars = `;--bar-left:${margin(appearance.barMarginLeft)}px;--bar-right:${margin(appearance.barMarginRight)}px;--bar-top:${margin(appearance.barMarginTop)}px;--bar-radius:${Math.min(16 * round, 25 * guiScale)}px`;
+  const barVars = `;--bar-left:${margin(appearance.barMarginLeft)}px;--bar-right:${margin(appearance.barMarginRight)}px;--bar-top:${notch ? 0 : margin(appearance.barMarginTop)}px;--bar-radius:${islands ? Math.min(20 * round, 21) * guiScale : notch ? Math.min(18 * round, 22) * guiScale : Math.min(16 * round, 25 * guiScale)}px`;
   // The WebView's current drawable viewport is authoritative during resizes.
   // A previous native snapshot must not pull this edge back to the old height.
   const frameRadius=frame>0?16*round:0;
-  const edge = edgeMetrics(window.innerHeight,d,undefined,frameRadius);
-  const frameVars = `;--frame:${frame}px;--frame-radius:${frameRadius}px;--edge-line:${edge.line}px;--edge-dpr:${d};--edge-snap:${edge.offset}px;--edge-source-height:${edge.sourceHeight}px;--edge-source-bottom:${edge.bottom}px`;
+  const edge = edgeMetrics(window.innerHeight,d,undefined,frameRadius,Math.min(6,Math.max(1,appearance.edgeWidth??3)));
+  // A glow is only as strong as the line casting it. Outlines thinner than the default add a second pass
+  // that brings them up to its strength, as control-center/EdgeGlow.cs does.
+  const glowBoost = Math.max(0, (2.4 * .9 / edge.line - .9) / 1.9) * 100;
+  const frameVars = `;--glow-boost:${glowBoost}%;--frame:${frame}px;--frame-radius:${frameRadius}px;--edge-line:${edge.line}px;--edge-dpr:${d};--edge-snap:${edge.offset}px;--edge-source-height:${edge.sourceHeight}px;--edge-source-bottom:${edge.bottom}px`;
   style.textContent = `:root{--bar-opacity:${opacity};--gui-scale:${guiScale};--round:${round}${contrastVars}${workspaceVars}${barVars}${motionVars}${grainVars}${frostVars}${frameVars}}`;
+  window.dispatchEvent(new Event('rime:look'));
   // While matching is enabled, an incomplete reconnect snapshot must retain the last good theme.
   if(!appearance.wallpaperColors)applyTheme(null,null);
   else if(appearance.palette&&Object.keys(appearance.palette).length)
@@ -134,10 +149,14 @@ function grainTile() {
 
 // While the control center is open over this bar it draws the line itself, bending around the panel;
 // the bar hides its own line under the panel so a see-through panel doesn't show it. Physical pixels.
-export function applyCenterGap(gap: { left: number; right: number; top: number } | null) {
+export function applyCenterGap(gap: { left: number; right: number; top: number; cover?: PanelCover } | null) {
   const root = document.documentElement, d = window.devicePixelRatio, origin = toScreen(0, 0);
   const mine = !!gap && gap.top >= origin.y && gap.top < origin.y + window.innerHeight * d;
+  const was = root.classList.contains('center-gap');
   root.classList.toggle('center-gap', mine);
+  if (was !== mine) window.dispatchEvent(new Event('rime:look'));
+  const client = (x: number) => (x - origin.x) / d, cover = mine ? gap.cover : undefined;
+  coverWidgets({ left: client(gap?.left ?? 0), right: client(gap?.right ?? 0) }, cover ? { ...cover, left: client(cover.left), right: client(cover.right) } : null);
   if (!mine) return;
   root.style.setProperty('--gap-left', `${(gap.left - origin.x) / d}px`);
   root.style.setProperty('--gap-right', `${(gap.right - origin.x) / d}px`);

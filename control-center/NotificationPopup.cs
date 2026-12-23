@@ -38,7 +38,7 @@ static class NotificationPopup {
 }
 static class NotificationStripGeometry {
  internal static System.Drawing.Rectangle Bounds(System.Drawing.Rectangle screen,int barBottom){int top=Math.Max(screen.Top,Math.Min(barBottom,screen.Bottom-1));return new System.Drawing.Rectangle(screen.Left,top,screen.Width,screen.Bottom-top);}
- internal const double Join=4,Wing=24;
+ internal const double Join=8,Wing=24;
  internal static System.Drawing.Rectangle AttachedBounds(System.Drawing.Rectangle screen,int barBottom,double scale,int frame){var bounds=Bounds(screen,barBottom);if(frame>0){int overlap=(int)Math.Round(Join*scale);bounds.Y-=overlap;bounds.Height+=overlap;}return bounds;}
  internal static Geometry AttachedOutline(double height,double depth,double line,double radius,int frame){
   if(depth<=line||height<=line)return Geometry.Empty;
@@ -110,7 +110,7 @@ sealed class NotificationPopupWindow:Window,IDisposable {
  void QueuePlace(){if(disposed||refitQueued||!IsVisible)return;refitQueued=true;Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(()=>{refitQueued=false;if(!disposed&&IsVisible)try{Place();}catch(Exception error){NotificationPopup.Failed(this,error);}}));}
 
  void Place(){if(disposed||anchor==null||placing)return;placing=true;try{
-  var settings=BarAppearance.Settings;double scale=anchor.Scale,line=Math.Floor(3*scale+1e-6)/scale;
+  var settings=BarAppearance.Settings;double scale=anchor.Scale,line=settings.EdgeLine(scale);
   // The native bar surface is authoritative for both bell and keyboard opens.
   int barBottom=ScreenFrame.BarBottom(monitor,scale);
   var area=NotificationStripGeometry.AttachedBounds(monitor,barBottom,scale,settings.FrameWidth);

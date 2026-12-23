@@ -35,6 +35,16 @@ static class PanelPlacementChecks {
    Check(frame.WingSize.Width<=depth/2&&frame.CornerSize.Width<=depth/2&&frame.CoverLeft.Y==4,"Outline radius/cover limits changed");
    if(depth==0)Check(frame.WingSize.Width==0&&frame.CornerSize.Width==0&&frame.Start.Y==4-line/2,"Closed outline must remain a flat bar join");
   }
+  // Islands: a closed panel of its own. Notch: starts on the notch's sides, spreads evenly, stays inside the window.
+  foreach(double scale in new[]{1.0,1.25,1.5,2.0})foreach(double radius in new[]{0.0,1.0,2.0})foreach(double depth in new[]{0.0,1.0,8.0,60.0,300.0}){
+   double line=Math.Floor(3*scale+1e-6)/scale;var island=PanelFrameGeometry.Detached(840,depth,8,line,24,radius);
+   Check(Math.Abs(island.SideLeft.X+island.SideRight.X-840)<1e-6&&island.Start==island.FlatRight&&Math.Abs(island.Floor.Y-(8-line/2+(depth<.5?0:depth)))<1e-6,"Island panel must be closed and even");
+   double t=depth/300;var notch=NotchShape.Grown(t,300,540,44,24,816,344,18*radius,24*radius,line/2);
+   Check(Math.Abs(notch.SideLeft.X-(300-276*t)-line/2)<1e-6&&Math.Abs(notch.SideLeft.X+notch.SideRight.X-840)<1e-6&&Math.Abs(notch.Floor.Y-(44+300*t)+line/2)<1e-6,"The notch's corners must travel straight to the panel's");
+   Check(notch.Start.X>=0&&notch.End.X<=840&&notch.FlareLeft.X==notch.SideLeft.X&&notch.FlareLeft.Y<=notch.SideLeft.Y+1e-6&&notch.CornerLeft.X<=notch.Floor.X+1e-6,"The notch panel must keep straight sides inside its window");
+  }
+  var wide=NotchShape.Grown(1,-50,530,44,24,456,244,18,24,1.5);Check(wide.SideLeft.X<0&&wide.SideRight.X>456,"A notch wider than the panel must not shrink");
+  Console.WriteLine("PASS: island and notch panels stay even, grow the notch evenly and open to full size at every scale and corner radius.");
   Console.WriteLine("PASS: pure frame geometry preserves symmetry, fractional-DPI joins, radius limits and flat closed state.");
   Console.WriteLine("PASS: extracted placement controller across positive/negative monitor origins and five DPI scales, anchor-preserving width, monitor limits and reentrant correction. Fake position target; no native moves/focus/workspace changes.");
  }

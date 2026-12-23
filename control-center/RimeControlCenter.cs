@@ -31,13 +31,13 @@ class RimeControlCenter : Window,IDisposable {
   var r=bars.Where(bar=>cx>=bar.left&&cx<bar.right).OrderBy(bar=>Math.Abs(top-bar.top)).FirstOrDefault();
   if(r.right>r.left){var drawable=BarDocking.Drawable(new System.Drawing.Rectangle(r.left,r.top,r.right-r.left,r.bottom-r.top),double.Parse(v[2],c),BarAppearance.Settings.BarHeight,(int)Math.Round(bottom));v[1]=v[6]=drawable.Bottom.ToString(c);if(v.Length>7)v[7]=r.left+"_"+r.top;}return v;}
 
- // Bar-edge outline: Edge is the band above the panel (1 transparent + 3 line). 4 DIPs is a whole
+ // Bar-edge outline: Edge is the band above the panel; it holds the line (up to 6). 8 DIPs is a whole
  // number of physical pixels at 100/125/150/175%, so the window top never lands between pixels.
- public const double Edge=4,Wing=24;
- // Line = floor(3 x scale) physical pixels, in DIPs. Chromium snaps the bar's line to whole pixels
- // (3 rows at 125%, not 3.75), so a fractional WPF stroke would add a faint extra row at the joint.
+ public const double Edge=8,Wing=24;
+ // Line = floor(outline thickness x scale) physical pixels, in DIPs. Chromium snaps the bar's line to whole pixels
+ // (a 3px line is 3 rows at 125%, not 3.75), so a fractional WPF stroke would add a faint extra row at the joint.
  double Line=3;System.Windows.Shapes.Path shell;PathFigure figure;
- void SetLine(double scale){double v=Math.Floor(3*scale+1e-6)/scale;if(Math.Abs(v-Line)<1e-6)return;Line=v;shell.StrokeThickness=v;UpdateShape(true);}
+ void SetLine(double scale){double v=BarAppearance.Settings.EdgeLine(scale);if(Math.Abs(v-Line)<1e-6)return;Line=v;shell.StrokeThickness=v;UpdateShape(true);}
  readonly List<WindowRect> bars=new List<WindowRect>();
  // One shape draws the line, the wing fillets and the panel outline and fill, so the line follows
  // the panel edge as it moves. Its points change only while an animation runs; idle cost is zero.
@@ -51,18 +51,60 @@ class RimeControlCenter : Window,IDisposable {
   // hides its line under the panel (ShowGap) and a second translucent layer would show as a strip.
   // (Window shadows can tint the bar, so a wider cover strip would show.)
   figure=new PathFigure{StartPoint=P(0,Edge-Line/2),IsClosed=false,IsFilled=true};
-  foreach(var s in new PathSegment[]{flatL,wingL,sideL,cornerL,floor,cornerR,sideR,wingR,flatR,coverR,coverL})figure.Segments.Add(s);
-  UpdateShape(true);
-  return shell=new System.Windows.Shapes.Path{Data=new PathGeometry(new[]{figure}),Fill=B("Panel"),Stroke=B("Edge"),StrokeThickness=Line,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top};
+  glass.Figures.Add(figure);rim.Figures.Add(figure);UpdateShape(true);
+  return shell=new System.Windows.Shapes.Path{Data=glass,Fill=B("Panel"),Stroke=B("Edge"),StrokeThickness=Line,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top};
  }
  // Depth h = visible panel height. Flat line at h=0; fillets and corners grow as it opens. The corners
  // follow the Rice tab's corner radius (24 at 100%); the wing fillets too, but no wider than the panel's
  // inset from the window edge (Wing), which they would otherwise overrun.
  double roundness=1;
+ // Under an islands bar there is no line to continue, so the panel is an island of its own: a closed outline, with
+ // the Edge band as the space between them. The window still starts at the bar, so the cursor can cross that space.
+ static bool Detached {get{return BarAppearance.Settings.Islands;}}
+ // Under a notch the panel is the notch, grown (NotchShape). This window then reaches up to the top of the screen and
+ // draws everything around the notch, leaving a hole where the bar's own glass, clock and media show through. One
+ // window draws every moving edge, so nothing can drift apart.
+ static bool Notched {get{return BarAppearance.Settings.Notch;}}
+ readonly ArcSegment flareL=new ArcSegment{SweepDirection=SweepDirection.Clockwise},flareR=new ArcSegment{SweepDirection=SweepDirection.Clockwise};string shapeKind;
+ readonly PathGeometry glass=new PathGeometry(),rim=new PathGeometry(); // the panel's surface (less the hole), and its outline
+ readonly LineSegment holeSideL=new LineSegment{IsStroked=false},holeFloor=new LineSegment{IsStroked=false},holeSideR=new LineSegment{IsStroked=false};
+ readonly ArcSegment holeFlareL=new ArcSegment{SweepDirection=SweepDirection.Clockwise,IsStroked=false},holeCornerL=new ArcSegment{SweepDirection=SweepDirection.Counterclockwise,IsStroked=false},holeCornerR=new ArcSegment{SweepDirection=SweepDirection.Counterclockwise,IsStroked=false},holeFlareR=new ArcSegment{SweepDirection=SweepDirection.Clockwise,IsStroked=false};
+ readonly PathFigure hole=new PathFigure{IsClosed=false,IsFilled=true};
+ Grid host,cut;readonly RectangleGeometry inside=new RectangleGeometry();LinearGradientBrush notchStroke;
+ // The notch in this window, in DIPs (the registered anchor is the whole notch, from the top of the screen).
+ bool anchored {get{return placed&&anchorRight>anchorLeft&&anchorBottom>anchorTop;}}
+ double NotchLeft {get{return anchored?(anchorLeft-placeX)/placeScale:Width/2-120;}} double NotchRight {get{return anchored?(anchorRight-placeX)/placeScale:Width/2+120;}}
+ internal double Head {get{return anchored?(anchorBottom-anchorTop)/placeScale:44;}}
+ /// <summary>Where the panel's contents start in this window: below the line band, or below the notch.</summary>
+ internal double Inset {get{return Notched?Head:Edge;}}
+ void UseShape(){
+  if(host!=null&&host.Margin.Top!=Inset)host.Margin=new Thickness(Wing,Inset,Wing,0);
+  var kind=Notched?"notch":Detached?"island":"bar";if(kind==shapeKind)return;shapeKind=kind;bool notch=kind=="notch";
+  wingL.SweepDirection=wingR.SweepDirection=kind=="bar"?SweepDirection.Clockwise:SweepDirection.Counterclockwise;figure.Segments.Clear();
+  foreach(var s in notch?new PathSegment[]{flareL,sideL,cornerL,floor,cornerR,sideR,flareR}:new PathSegment[]{flatL,wingL,sideL,cornerL,floor,cornerR,sideR,wingR,flatR,coverR,coverL})figure.Segments.Add(s);
+  if(hole.Segments.Count==0)foreach(var s in new PathSegment[]{holeFlareL,holeSideL,holeCornerL,holeFloor,holeCornerR,holeSideR,holeFlareR})hole.Segments.Add(s);
+  if(glass.Figures.Contains(hole))glass.Figures.Remove(hole);if(notch)glass.Figures.Add(hole);
+  // The contents stay in place and appear as the shape uncovers them, instead of sliding down with it.
+  if(cut==null)return;cut.Clip=notch?inside:null;surface.RenderTransform=notch?Transform.Identity:slide;if(!notch)host.Opacity=1;
+ }
+ void UpdateNotch(double open){
+  double radius=NotchShape.Radius(roundness,BarAppearance.Settings.guiScale),left=NotchLeft,right=NotchRight,head=Head;
+  var s=NotchShape.Grown(open,left,right,head,Wing,Width-Wing,head+surface.Height,radius,Wing*roundness,Line/2);
+  figure.StartPoint=s.Start;flareL.Point=s.FlareLeft;flareL.Size=flareR.Size=s.FlareSize;sideL.Point=s.SideLeft;cornerL.Point=s.CornerLeft;cornerL.Size=cornerR.Size=s.CornerSize;floor.Point=s.Floor;cornerR.Point=s.CornerRight;sideR.Point=s.SideRight;flareR.Point=s.End;
+  // The hole is a pixel smaller than the notch, so the two surfaces overlap instead of leaving a hairline. Without
+  // frost both are see-through and an overlap would show, so there they meet exactly.
+  bool solid=BarAppearance.Settings.frost||ControlCenterTheme.Current.Color("Panel").A==255;
+  var h=new NotchShape(left,right,head,NotchShape.Shoulder(radius),radius,solid?1/placeScale:0);
+  hole.StartPoint=h.Start;holeFlareL.Point=h.FlareLeft;holeFlareL.Size=holeFlareR.Size=h.FlareSize;holeSideL.Point=h.SideLeft;holeCornerL.Point=h.CornerLeft;holeCornerL.Size=holeCornerR.Size=h.CornerSize;holeFloor.Point=h.Floor;holeCornerR.Point=h.CornerRight;holeSideR.Point=h.SideRight;holeFlareR.Point=h.End;
+  double x=s.SideLeft.X+Line/2,round=Math.Max(0,s.CornerSize.Width-Line/2);inside.Rect=new Rect(x,0,Math.Max(0,s.SideRight.X-Line/2-x),Math.Max(0,s.Floor.Y-Line/2));inside.RadiusX=inside.RadiusY=round;
+  if(host!=null)host.Opacity=Math.Max(0,Math.Min(1,(open-.2)/.6));
+  if(notchStroke!=null){notchStroke.StartPoint=P(s.Start.X,0);notchStroke.EndPoint=P(s.End.X,0);}
+ }
  void UpdateShape(bool force=false){
   double full=surface.Height,h=Math.Max(0,Math.Min(full,full+slide.Y));
   if(!force&&Math.Abs(h-shapeDepth)<.05)return;shapeDepth=h;
-  var frame=PanelFrameGeometry.Calculate(Width,h,Edge,Line,Wing,roundness,ControlCenterTheme.Current.Color("Panel").A<255);
+  UseShape();if(Notched){UpdateNotch(full>0?h/full:1);return;}
+  var frame=Detached?PanelFrameGeometry.Detached(Width,h,Edge,Line,Wing,roundness):PanelFrameGeometry.Calculate(Width,h,Edge,Line,Wing,roundness,ControlCenterTheme.Current.Color("Panel").A<255);
   figure.StartPoint=frame.Start;flatL.Point=frame.FlatLeft;wingL.Point=frame.WingLeft;wingL.Size=frame.WingSize;sideL.Point=frame.SideLeft;cornerL.Point=frame.CornerLeft;cornerL.Size=frame.CornerSize;
   floor.Point=frame.Floor;cornerR.Point=frame.CornerRight;cornerR.Size=frame.CornerSize;sideR.Point=frame.SideRight;wingR.Point=frame.WingRight;wingR.Size=frame.WingSize;flatR.Point=frame.FlatRight;
   coverR.Point=frame.CoverRight;coverL.Point=frame.CoverLeft;
@@ -76,8 +118,10 @@ class RimeControlCenter : Window,IDisposable {
  /// or none. Lock-in keeps its flat line.
  /// </summary>
  void ApplyEdgeStyle(){
+  if(placeScale>0)SetLine(placeScale);
   var style=FocusMode.State.ThemeActive?"flat":BarAppearance.Settings.edgeStyle;Brush stroke=B("Edge");
-  if(style=="gradient"){
+  notchStroke=null;if(style=="gradient"&&Notched){stroke=notchStroke=ControlCenterTheme.Current.Gradient("Accent","Partner",P(0,0),P(Width,0));UpdateShape(true);} // spans the shape, as across the notch
+  else if(style=="gradient"){
    var monitor=placement.Monitor.Bounds;var theme=ControlCenterTheme.Current;
    stroke=theme.Gradient("Accent","Partner",
     P((monitor.Left-placeX)/placeScale,0),P((monitor.Right-placeX)/placeScale,0));
@@ -131,15 +175,18 @@ class RimeControlCenter : Window,IDisposable {
  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
  void ReadPosition(string[] position=null){try{
   var values=position??File.ReadAllText(Request).Split(' ');var c=System.Globalization.CultureInfo.InvariantCulture;
-  double scale=double.Parse(values[2],c);Place(double.Parse(values[0],c),double.Parse(values[1],c),scale);SetLine(scale);
+  double scale=double.Parse(values[2],c);
   if(values.Length>=7){anchorLeft=double.Parse(values[3],c);anchorTop=double.Parse(values[4],c);anchorRight=double.Parse(values[5],c);anchorBottom=double.Parse(values[6],c);}
+  Place(double.Parse(values[0],c),double.Parse(values[1],c),scale);SetLine(scale);
  }catch{} }
  readonly PanelPlacementController placement;PanelAnimationController animations;
  int placeX {get{return placement.X;}}int placeY {get{return placement.Y;}}
  double placeScale {get{return placement.Scale;}}bool placed {get{return placement.IsPlaced;}}
  internal static double CenterWidth(int requested,int monitorWidth,double scale){return PanelPlacementController.ConstrainWidth(requested,monitorWidth,scale);}
- void Place(double centerX,double bottom,double scale){placement.Place(centerX,bottom,scale,BarAppearance.Settings.centerWidth);}
- void RefreshBarAnchor(){if(disposed||!IsVisible||closing||String.IsNullOrEmpty(currentAnchor))return;var anchor=anchors.FirstOrDefault(v=>v[7]==currentAnchor);if(anchor==null)return;var snapped=SnapToBar(anchor);if(snapped.Length>7){currentAnchor=snapped[7];var fresh=anchors.FirstOrDefault(v=>v[7]==currentAnchor);if(fresh!=null)snapped=SnapToBar(fresh);}ReadPosition(snapped);UpdateShape(true);PaintBackdrop();ShowGap(true);}
+ void Place(double centerX,double bottom,double scale){// The window starts a line band above the bar's bottom edge, at that edge (islands) or at the bar's top (notch).
+  double above=Notched?(anchorBottom>anchorTop?anchorBottom-anchorTop:Head*scale):Detached?0:Edge*scale;
+  placement.Place(centerX,bottom+Edge*scale-above,scale,BarAppearance.Settings.centerWidth);}
+ void RefreshBarAnchor(){if(disposed||!IsVisible||closing||String.IsNullOrEmpty(currentAnchor))return;var anchor=anchors.FirstOrDefault(v=>v[7]==currentAnchor);if(anchor==null)return;var snapped=SnapToBar(anchor);if(snapped.Length>7){currentAnchor=snapped[7];var fresh=anchors.FirstOrDefault(v=>v[7]==currentAnchor);if(fresh!=null)snapped=SnapToBar(fresh);}ReadPosition(snapped);if(Math.Abs(Height-surface.Height-Inset)>.1)FitPanel(false);UpdateShape(true);PaintBackdrop();ShowGap(true);}
  void ApplyCenterWidth(){if(!placement.ApplyWidth(BarAppearance.Settings.centerWidth))return;if(IsVisible){FitPanel(false);UpdateShape(true);PaintBackdrop();ShowGap(true);}}
  void KeepPlace(){placement.KeepPosition();}
  [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h,uint flags);
@@ -155,8 +202,8 @@ class RimeControlCenter : Window,IDisposable {
   if(!IsVisible||closing)return; // Only a live clock hover event may open the panel.
 
   WindowRect r;if(!GetWindowRect(new System.Windows.Interop.WindowInteropHelper(this).Handle,out r))return;
-  double visibleBottom=r.top+(Edge+surface.ActualHeight)*(r.bottom-r.top)/Math.Max(1,Height);
-  bool insidePanel=p.x>=r.left&&p.x<=r.right&&p.y>=r.top&&p.y<=visibleBottom;
+  double visibleBottom=r.top+(Inset+surface.ActualHeight)*(r.bottom-r.top)/Math.Max(1,Height);
+  bool insidePanel=p.x>=r.left&&p.x<=r.right&&p.y>=(Notched?anchorBottom:r.top)&&p.y<=visibleBottom; // beside a notch is still the bar
   bool insideAnchor=p.x>=anchorLeft-4&&p.x<=anchorRight+4&&p.y>=anchorTop&&p.y<=anchorBottom+5;
   if(insidePanel||insideAnchor||audio.DevicePickerOpen||RiceLayout.FontPickerOpen||Suggestions.AnyOpen){outsideSince=DateTime.MinValue;return;}
   if((GetAsyncKeyState(1)&0x8000)!=0||(GetAsyncKeyState(2)&0x8000)!=0){Conceal();return;}
@@ -175,7 +222,7 @@ class RimeControlCenter : Window,IDisposable {
   panel.VerticalAlignment=VerticalAlignment.Top;panel.Height=400;surface=panel;panel.RenderTransform=slide;animations=new PanelAnimationController(this,panel,slide,force=>UpdateShape(force));
   // The shell (fill + outline, replaces the old fixed wings) sits behind; the panel content slides in a
   // host clipped below the line band so it never paints over the bar edge.
-  var root=new Grid {ClipToBounds=true};var shellShape=BuildShell();backdrop=new CenterBackdrop(shell.Data);root.Children.Add(backdrop.Layer);root.Children.Add(shellShape);glow=EdgeGlow.Inside(shell.Data,null,Line,shell.Data);glow.Visibility=Visibility.Collapsed;root.Children.Add(glow);grain=new System.Windows.Shapes.Rectangle{IsHitTestVisible=false,Clip=shell.Data};root.Children.Add(grain);var host=new Grid {Margin=new Thickness(Wing,Edge,Wing,0),VerticalAlignment=VerticalAlignment.Top,ClipToBounds=true};host.Children.Add(panel);root.Children.Add(host);Content=root;
+  var root=new Grid {ClipToBounds=true};var shellShape=BuildShell();backdrop=new CenterBackdrop(shell.Data);root.Children.Add(backdrop.Layer);root.Children.Add(shellShape);glow=EdgeGlow.Inside(rim,null,Line,rim);glow.Visibility=Visibility.Collapsed;root.Children.Add(glow);grain=new System.Windows.Shapes.Rectangle{IsHitTestVisible=false,Clip=shell.Data};root.Children.Add(grain);host=new Grid {Margin=new Thickness(Wing,Edge,Wing,0),VerticalAlignment=VerticalAlignment.Top,ClipToBounds=true};host.Children.Add(panel);cut=new Grid();cut.Children.Add(host);shapeKind=null;UpdateShape(true);root.Children.Add(cut);Content=root;
   PreviewMouseWheel+=delegate(object sender,System.Windows.Input.MouseWheelEventArgs e){
    var node=e.OriginalSource as DependencyObject;
    while(node is System.Windows.Media.Visual){
@@ -227,7 +274,7 @@ class RimeControlCenter : Window,IDisposable {
  void Pace(){var want=IsVisible?Fast:TimeSpan.FromMilliseconds(1000);if(hoverTimer.Interval!=want)hoverTimer.Interval=want;}
  internal static string[] HoverBounds(string message){var parts=(message??"").Split(' ');if(parts.Length!=8||!AnchorKey.IsMatch(parts[0]))return null;var numbers=new double[7];for(int i=0;i<7;i++)if(!double.TryParse(parts[i+1],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out numbers[i])||double.IsNaN(numbers[i])||double.IsInfinity(numbers[i])||Math.Abs(numbers[i])>1000000)return null;if(numbers[2]<=0||numbers[2]>8||numbers[5]<=numbers[3]||numbers[6]<=numbers[4])return null;return parts.Skip(1).Concat(new[]{parts[0]}).ToArray();}
  void HoverAnchor(string key){Point p;if(PowerMenu.IsOpen||!GetCursorPos(out p)||!OverBar(p))return;var fresh=HoverBounds(key);if(fresh==null||IsVisible&&!closing&&currentAnchor!=fresh[7])return;{var c=System.Globalization.CultureInfo.InvariantCulture;if(p.x<double.Parse(fresh[3],c)||p.x>double.Parse(fresh[5],c)||p.y<double.Parse(fresh[4],c)||p.y>double.Parse(fresh[6],c))return;key=fresh[7];anchors.RemoveAll(v=>v[7]==key);anchors.Add(fresh);}foreach(var v in anchors)if(v[7]==key){currentAnchor=v[7];ReadPosition(SnapToBar(v));if(IsVisible&&!closing){UpdateShape(true);PaintBackdrop();ShowGap(true);}else Reveal();return;}}
- void FitPanel(bool animate){if(disposed)return;animations.ResizeHeight(Fit(selectedTab),maxHeight,animate,TabMs,Edge);}
+ void FitPanel(bool animate){if(disposed)return;animations.ResizeHeight(Fit(selectedTab),maxHeight,animate,TabMs,Inset);}
  void ResizeUnderline(){if(disposed)return;animations.ResizeUnderline(underline,selectedTab,pages.Length,tabsRow.ActualWidth);}
  FrameworkElement[] pages,contents;Grid tabsRow;Border underline;bool refitQueued;
 
@@ -244,7 +291,7 @@ class RimeControlCenter : Window,IDisposable {
   FitPanel(true);if(id==ControlCenterTab.Audio&&IsVisible){audio.Tick();audio.RefreshIfDue(2);}
  }
  double TabMs {get{return Motion.Ms(tabTransitionMs);}}
- void FreezeTabHeight(){animations.FreezeHeight(Edge);}
+ void FreezeTabHeight(){animations.FreezeHeight(Inset);}
  FrameworkElement BuildPage(ControlCenterTab id){switch(id){case ControlCenterTab.Menu:return menu;case ControlCenterTab.Audio:return audio;case ControlCenterTab.Appearance:return RiceLayout.BuildAppearance();case ControlCenterTab.Configure:return BuildRice();case ControlCenterTab.Focus:return focusPage;default:throw new ArgumentOutOfRangeException("id");}}
 
  StackPanel BuildRice(){return RiceLayout.BuildConfigure();}
@@ -257,21 +304,32 @@ class RimeControlCenter : Window,IDisposable {
 
  void Reveal(){if(GameWindows.ForegroundGame!=IntPtr.Zero)return;closing=false;outsideSince=DateTime.MinValue;UpdateClock();FitPanel(false);double start=IsVisible?slide.Y:-surface.Height;slide.BeginAnimation(TranslateTransform.YProperty,null);slide.Y=start;UpdateShape(true);if(grainScale!=placeScale){grain.Fill=Grain.Brush(placeScale);grain.CacheMode=new BitmapCache(placeScale);grainScale=placeScale;}if(!IsVisible)ApplyRoundness();if(!IsVisible)PaintBackdrop();surface.CacheMode=new BitmapCache{RenderAtScale=placeScale,EnableClearType=false};Show();KeepPlace();ShowGap(true);Pace();
  // Refresh audio after opening has settled; all vertical clocks have one owner.
- animations.AnimateVertical(0,180,EasingMode.EaseOut,()=>{surface.CacheMode=null;if(!closing&&IsVisible&&selected==ControlCenterTab.Audio){audio.RefreshMedia();audio.RefreshIfDue(2);}});}
+ animations.AnimateVertical(0,Notched?NotchOpenMs:180,EasingMode.EaseOut,()=>{surface.CacheMode=null;if(!closing&&IsVisible&&selected==ControlCenterTab.Audio){audio.RefreshMedia();audio.RefreshIfDue(2);}});}
  void Conceal(){if(closing||!IsVisible)return;SetPinned(false);closing=true;FreezeTabHeight();dismissed=DateTime.UtcNow;
  // Restore the bar line before hiding the panel to keep the join covered.
- animations.AnimateVertical(-surface.Height,150,EasingMode.EaseIn,()=>{if(!closing)return;ShowGap(false);animations.DelayHide(()=>{if(!closing)return;Hide();backdrop.Hide();slide.BeginAnimation(TranslateTransform.YProperty,null);closing=false;});});}
+ if(Notched)MediaBridge.Broadcast(NotchGap(false));
+ if(Notched)surface.CacheMode=new BitmapCache{RenderAtScale=placeScale,EnableClearType=false}; // fades as one picture
+ animations.AnimateVertical(-surface.Height,Notched?NotchCloseMs:150,Notched?EasingMode.EaseInOut:EasingMode.EaseIn,()=>{if(!closing)return;ShowGap(false);animations.DelayHide(()=>{if(!closing)return;Hide();surface.CacheMode=null;backdrop.Hide();slide.BeginAnimation(TranslateTransform.YProperty,null);closing=false;});});}
  CenterBackdrop backdrop;System.Windows.Shapes.Rectangle grain;double grainScale;
  // Frost only shows through a see-through panel; lock-in is opaque. Sized for the taller tab, so a
  // tab switch while open stays covered.
  void PaintBackdrop(){
   if(!placed||ControlCenterTheme.Current.Color("Panel").A==255){backdrop.Hide();return;}
-  backdrop.Paint(placeX,placeY,Width,maxHeight+Edge,placeScale);
+  backdrop.Paint(placeX,placeY,Width,maxHeight+Inset,placeScale);
  }
  // Tells the bars to hide their bottom line under this window (physical pixels), or to restore it.
+ // Under a notch they also learn how far the panel's sides travel, so the widgets in its way can step aside (src/lib/panel-cover.ts).
+ const int NotchOpenMs=300,NotchCloseMs=220;
+ string NotchGap(bool opening){
+  double reach=NotchShape.Shoulder(NotchShape.Radius(roundness,BarAppearance.Settings.guiScale));bool grows=BarAppearance.Settings.centerAnimation!="fade";
+  return String.Format(System.Globalization.CultureInfo.InvariantCulture,"{{\"centerGap\":{{\"left\":{0},\"right\":{1},\"top\":{2},\"cover\":{{\"left\":{3},\"right\":{4},\"ms\":{5},\"open\":{6}}}}}}}",(int)anchorLeft,(int)anchorRight,placeY+1,
+   (int)(placeX+(Math.Min(NotchLeft,Wing)-reach)*placeScale),(int)(placeX+(Math.Max(NotchRight,Width-Wing)+reach)*placeScale),grows?(int)Motion.Ms(opening?NotchOpenMs:NotchCloseMs):0,opening?"true":"false");
+ }
  void ShowGap(bool open){
   WindowRect r;
-  if(open&&GetWindowRect(new System.Windows.Interop.WindowInteropHelper(this).Handle,out r))MediaBridge.Broadcast(String.Format("{{\"centerGap\":{{\"left\":{0},\"right\":{1},\"top\":{2}}}}}",r.left+1,r.right-1,r.top));
+  // This window surrounds the notch and draws the outline of both.
+  if(open&&Notched)MediaBridge.Broadcast(NotchGap(true));
+  else if(open&&!Detached&&GetWindowRect(new System.Windows.Interop.WindowInteropHelper(this).Handle,out r))MediaBridge.Broadcast(String.Format("{{\"centerGap\":{{\"left\":{0},\"right\":{1},\"top\":{2}}}}}",r.left+1,r.right-1,r.top));
   else MediaBridge.Broadcast("{\"centerGap\":null}");
  }
  static void Tray(){var task=AutomationElement.RootElement.FindFirst(TreeScope.Children,new PropertyCondition(AutomationElement.ClassNameProperty,"Shell_TrayWnd"));if(task==null)return;foreach(AutomationElement item in task.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button))){var name=item.Current.Name; if(name.IndexOf("hidden icon",StringComparison.OrdinalIgnoreCase)>=0 || name.IndexOf("Show hidden",StringComparison.OrdinalIgnoreCase)>=0){object pattern;if(item.TryGetCurrentPattern(InvokePattern.Pattern,out pattern))((InvokePattern)pattern).Invoke();return;}}}

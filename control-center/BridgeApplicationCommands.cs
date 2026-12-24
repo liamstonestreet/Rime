@@ -27,6 +27,8 @@ static class BridgeApplicationCommands {
   case BridgeCommandKind.WorkspaceRules:return WorkspaceConfig.Receive(value);case BridgeCommandKind.PinLaunch:return WorkspacePins.Launch(value);
   case BridgeCommandKind.Audio:return BarAudio.Receive(command.Raw);case BridgeCommandKind.TaskAction:return TaskActions.Receive(command.Raw);case BridgeCommandKind.TaskIcon:return TaskIcons.Get(value);
   case BridgeCommandKind.Power:case BridgeCommandKind.PowerPreview:int x,y;if(!command.Coordinates(out x,out y))return "{\"ok\":false}";Post(()=>PowerMenu.Open(x,y,command.Kind==BridgeCommandKind.PowerPreview));return "{\"ok\":true}";
+  case BridgeCommandKind.MicTest:return MicTest.Shared.Receive(value);
+  case BridgeCommandKind.PaletteAccent:if(value!="undo"&&!PaletteOptions.Valid(value))return "{\"ok\":false}";Post(()=>PaletteAccent.Apply(value));return "{\"ok\":true}";
   default:return "{\"ok\":false}";
  }}
  public static string[] Initial(){var state=BarState.Initial();var frames=new string[state.Length+5];frames[0]=BarAppearance.FontSnapshot();frames[1]=BarAppearance.Snapshot();frames[2]=NotificationCenter.Badge();frames[3]=NotificationPopup.GapSnapshot();frames[4]=GameTasks.Snapshot();Array.Copy(state,0,frames,5,state.Length);return frames;}

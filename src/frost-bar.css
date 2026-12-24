@@ -233,6 +233,8 @@ html[data-edge="none"]:not(.locked-in) .rime-frost-bar::after {display:none;}
 .rime-task-icons.has-apps {padding:4px 8px;background:transparent;}
 
 .rime-focus-countdown{font-size:11px;font-variant-numeric:tabular-nums;color:var(--nord-8);padding-right:9px;border-right:1px solid color-mix(in srgb,var(--nord-8) 22%,transparent);white-space:nowrap}.rime-clock-button{font-variant-numeric:tabular-nums}
+/* A running /timer, beside the clock. */
+.rime-frost-bar .rime-timer-button{gap:6px;color:var(--nord-8);animation:notch-media calc(260ms * var(--motion-time,1)) ease both}.rime-timer-more{font-size:11px;opacity:.7}
 
 /* One hover surface for every widget, including selected apps and active media.
    State colors remain on icons, outlines and the selected workspace circle. */
@@ -436,6 +438,7 @@ html[data-surface="notch"] .rime-row-content > .rime-layout-clock {padding:0;}
 html[data-surface="notch"] .rime-frost-bar .rime-clock-button {border:0;padding:0 18px;border-radius:0 0 calc(var(--bar-radius) / var(--gui-scale,1)) calc(var(--bar-radius) / var(--gui-scale,1));}
 html[data-surface="notch"]:not(.locked-in) :is(.rime-row-region-left,.rime-row-region-right) {--muted:var(--nord-5);--muted-2:var(--nord-4);filter:drop-shadow(0 0 1px rgb(0 0 0 / calc(var(--notch-shadow,.6) * .75))) drop-shadow(var(--notch-shadow-side,0px) var(--notch-shadow-drop,1px) var(--notch-shadow-blur,3px) rgb(0 0 0 / var(--notch-shadow,.6)));} /* Appearance > Icon shadow */
 html[data-surface="notch"] .rime-frost-bar .rime-clock-button,html[data-surface="notch"] .rime-frost-bar .rime-clock-button:hover {background:transparent;gap:12px;}
+html[data-surface="notch"] .rime-frost-bar .rime-timer-button {padding-right:0;gap:7px;}
 html[data-surface="notch"] .rime-clock-button:has(.notch-media) > .ti-clock {display:none;}
 /* The open control center draws the outline of both itself and the notch, so the notch keeps only its glass. */
 html[data-surface="notch"] .rime-frost-bar.rime-layout-v2 .rime-horizontal-edge {mask-image:none !important;}

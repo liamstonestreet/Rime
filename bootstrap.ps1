@@ -26,7 +26,8 @@
     [switch]$ResetSettings,
     [switch]$Windhawk,
     [switch]$Btop,
-    [switch]$Cursor
+    [switch]$Cursor,
+    [switch]$VideoTools
   )
   $ErrorActionPreference = 'Stop'
   $ProgressPreference = 'SilentlyContinue'
@@ -92,6 +93,7 @@
     if ($Windhawk) { $arguments += '-Windhawk' }
     if ($Btop) { $arguments += '-Btop' }
     if ($Cursor) { $arguments += '-Cursor' }
+    if ($VideoTools) { $arguments += '-VideoTools' }
     $process = Start-Process -FilePath $powershell -ArgumentList ($arguments -join ' ') -NoNewWindow -Wait -PassThru
     if ($process.ExitCode -ne 0) { throw "Rime installation failed (exit $($process.ExitCode)). Run the same command again to retry; your settings are kept." }
   } else {

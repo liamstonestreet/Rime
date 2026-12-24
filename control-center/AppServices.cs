@@ -34,6 +34,7 @@ sealed class AppServices:IDisposable {
    new AppServiceStep("startup routing",router.Start,router.Dispose),
    new AppServiceStep("native borders",GlazeBorders.Start,GlazeBorders.Stop),
    new AppServiceStep("appearance",BarAppearance.Start,BarAppearance.Stop),
+   new AppServiceStep("audio tools",AudioTools.Recover,AudioTools.Shutdown),
    new AppServiceStep("app window tint",AppWindowTint.Start,AppWindowTint.Stop),
    new AppServiceStep("notifications",NotificationCenter.Start,NotificationCenter.Stop),
    new AppServiceStep("notification popup",NotificationPopup.Start,NotificationPopup.Stop),

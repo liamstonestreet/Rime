@@ -152,7 +152,11 @@ These files live in `control-center/`. A C# file may contain several related cla
 | `StereoBalance.cs` | Channel-balance calculation and live endpoint writes through injectable accessors. |
 | `MicControl.cs` | Selected microphone state and mute interaction. |
 | `VolumeMixer.cs` | App/session mixer models, activity retention, session sampling and per-app volume/mute controls. |
-| `MediaCard.cs` | Native media player, artwork, metadata and controls. Also contains `MediaAtmosphere` ribbon rendering and `WinRT` async adapters. |
+| `MediaCard.cs` | Native media player, artwork, metadata and controls. Moves the same controls into the Ribbons, Spectrum or Halo style. Also contains `MediaAtmosphere` ribbon rendering and `WinRT` async adapters. |
+| `PlayerTools.cs` | Seek bar of every style, and the Record sound, Only this, Mic test and Song card buttons of Spectrum and Halo. |
+| `AudioTools.cs` | What those buttons do: MP3 recording of the PC's sound to `Music\Rime`, muting and restoring other apps, and the mic test (also `/mictest`, through the bridge's `mic-test:`). Unfinished recordings and muted apps are written to `%LOCALAPPDATA%\Rime`, so a restart finishes or restores them. |
+| `SongCard.cs` | Draws the shareable song picture and copies it. |
+| `MediaVisualizer.cs`, `AudioSpectrum.cs` | The card outline the player shares with its open lyrics (`PlayerSurface`, `PlayerExtension`). Spectrum and Halo drawing; reads what Windows is playing (WASAPI loopback) into 56 bands on its own thread, only while the player is visible and playing. Nothing is stored. |
 | `VpnStatus.cs` | Detects active VPN-like adapters and opens Windows VPN settings. |
 | `TrayPopup.cs` | Native system tray popup lifecycle, anchoring and interaction. |
 | `PowerMenu.cs` | Compatibility facade over the application-owned power menu controller. |
@@ -222,6 +226,16 @@ These files live in `shared/` and are compiled where needed.
 | `spotlight/WindowSearch.cs` | Glaze/native running-window discovery, window focusing and installed-app catalog refresh. |
 | `spotlight/WorkspaceBatch.cs` | `/openall` configured launches and `/closeall` force termination of validated live workspace app processes. |
 | `spotlight/SearchBridge.cs` | Authenticated local search connection used by the bar. |
+| `spotlight/ToolKit.cs` | Frosted tool window, controls and messages shared by every tool. |
+| `spotlight/ToolCommands.cs` | Tool slash commands: result rows and what Enter starts. |
+| `spotlight/MediaTools.cs` | Finds, installs and runs yt-dlp/ffmpeg; remembered tool choices. |
+| `spotlight/FetchVideo.cs`, `VideoPlan.cs`, `BrowserPage.cs` | `/fetchvid` window and jobs, yt-dlp arguments/progress, and the visible browser tab's address. |
+| `spotlight/CompressVideo.cs` | `/compress` window, size planning and the File Explorer selection. |
+| `spotlight/Reminders.cs`, `WhenText.cs` | `/timer`, `/remind` and `/note`; the time phrase parser. Sends running timers to the bar when they change. |
+| `src/lib/countdown.ts`, `src/components/bar/timer.tsx` | The bar's countdown for a running `/timer`. |
+| `spotlight/ClipHistory.cs` | `/clip`: in-memory clipboard history and pasting. |
+| `spotlight/ProcessTools.cs` | `/kill` and `/port`: running apps, open ports and ending them safely. |
+| `spotlight/ScreenPick.cs`, `ScreenTools.cs`, `QrCode.cs`, `MicTestWindow.cs` | Screen picker; `/ocr`, `/color`, `/record`; QR window (encoder in `shared/QrCode.cs`); `/mictest` window. |
 | `spotlight/SpotlightTheme.cs` | Spotlight's use of shared colors, frost, font and motion settings. |
 | `spotlight/AppUsageTracker.cs` | Foreground-activation tracking used for local app ranking without periodic whole-process scans. |
 | `spotlight/launch-apps.ps1` | Older launch-batch implementation retained for compatibility; the current `/openall` command uses native `WorkspaceBatch` instead. |
@@ -244,7 +258,7 @@ The source tree is the workshop. The installed pack normally lives at `%USERPROF
 | `public/rice-widgets.json` → installed `rice-widgets.json` | Widget visibility, three-zone order, groups and explicit spacers (with legacy two-lane migration). |
 | `control-center/control-center-layout.json` | CC tab-motion timing settings. |
 | `control-center/control-center-styles.xaml` | Native control templates and styles. |
-| Installed `bar-appearance.json` | Fonts, tint, frost, radius, motion, bar style and margins, workspace number style, CC dimensions, player/ribbon settings and lock-screen preferences. |
+| Installed `bar-appearance.json` | Fonts, tint, frost, radius, motion, bar style and margins, workspace number style, CC dimensions, player style/visualizer settings and lock-screen preferences. |
 | `indicator-keys.json` | Workspace, wallpaper and setup indicator hold keys. |
 | `setups/` | Saved setups, and the wallpapers in use from them. Never touched by an update. |
 | `wallpapers.json` | Wallpaper library path and timed-cycle bindings. |
@@ -284,7 +298,7 @@ Checks replace risky operations with fixtures/delegates rather than closing real
 | `control-center/WallpaperCategoryChecks.cs` | Category scanning, All/root/nested files, remembered selections and style integration. |
 | `control-center/WallpaperFadeChecks.cs` | All-monitor cover preparation, shared fade/commit ordering and image lifetime. |
 | `control-center/LockScreenChecks.cs` | Separate blur copies, source preservation, coalescing, disabled sync and mocked Windows rejection. |
-| `control-center/MediaVisualChecks.cs` | Media layout/rendering, player-height settings, ribbon response and display animation targets. |
+| `control-center/MediaVisualChecks.cs` | Media layout/rendering, player styles and heights, sound bands, ribbon response and display animation targets. |
 | `control-center/StereoBalanceChecks.cs` | Actual channel-write requests, reset with an unchanged slider and refresh suppression. |
 | `control-center/TaskPinChecks.cs` | Pin creation/moving/unpinning, preserved rule metadata and order persistence. |
 | `control-center/QuickActionChecks.cs` | Reflection filenames/no overwrite, action routing and mocked Discord behavior. |
@@ -294,6 +308,7 @@ Checks replace risky operations with fixtures/delegates rather than closing real
 | `control-center/FocusBorderChecks.cs` | Native overlay stacking rules, retained for the disabled thick-border feature. |
 | `control-center/FrameGlowChecks.cs` | Pixel-aligned bar/CC/frame joins across DPI scales. |
 | `spotlight/SpotlightChecks.cs` | Search/calculator/command behavior, file search and native result layouts. |
+| `spotlight/ToolChecks.cs` | Tool parsing, plans, text recognition, off-screen windows and a stand-in download. |
 | `spotlight/WorkspaceBatchChecks.cs` | Batch command discovery/scope with fake launch and close operations. |
 | `workspace-indicator/IndicatorVariantChecks.cs` | Indicator variants and their selection/render behavior. |
 | `checks/shell-polish/check.mjs` | Headless Edge integration of actual bar components, real mouse reordering, bridge reconnection, stale-theme regressions and multiple DPI scales. |

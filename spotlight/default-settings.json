@@ -5,6 +5,7 @@
   "automaticFiles": true,
   "webFallback": true,
   "calculator": true,
+  "clipboardHistory": true,
   "maxResults": 12,
   "width": 720,
   "webEngine": "google",

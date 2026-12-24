@@ -110,6 +110,8 @@ sqrt(144) + 8
 
 Use `/help` to explore commands. `/openall` launches the list you configure in CC; `/launch` remains an alias. **`/closeall` force-closes workspace applications and can lose unsaved work.**
 
+Type `/` to browse commands. Tools include `/fetchvid` (download a video), `/record`, `/compress`, `/ocr` (copy text from the screen), `/color`, `/qr`, `/mictest`, `/clip` (things you copied), `/timer`, `/remind`, `/note`, `/kill` and `/port`.
+
 File-name search covers Desktop, Documents, and Downloads with a bounded background index; it is not a full-disk or file-content search. [Search details and keyboard controls](docs/spotlight.md).
 
 
@@ -176,6 +178,7 @@ Rime runs without Spotify, Discord, Obsidian, Google services, or Windhawk.
 - **Wallpaper-tinted app backgrounds:** optional Windhawk Translucent Windows integration with exclusions and rollback. Support varies by app. [Guide](docs/app-window-tint.md).
 - **System monitor:** without btop4win, the CPU and memory widgets open Task Manager. Turn on **btop4win system monitor** in setup (or pass `-Btop`) to install it with WinGet. The CPU widget then opens btop with the CPU graph and process list, and the memory widget with memory and the process list. These are btop presets; install.ps1 finds them in `btop.conf` next to btop4win.exe and appends any that are missing, changing nothing else.
 - **GlazeWM exclusions:** Configure → Exclusions has a **tiling exclusion** (the app stays on its workspace but is never tiled or resized, and full-screen windows stay full screen; games get this automatically) and a **complete exclusion** (GlazeWM ignores the app entirely). Start typing an app's name to pick it from your running and installed apps (the same type-ahead works in the tint exclusions and Focus mode's hidden apps); the lists are saved in `glaze-exclusions.json`.
+- **Video tools:** Spotlight's `/fetchvid`, `/compress` and `/record` use yt-dlp and ffmpeg. Turn on **Video tools** in setup (or pass `-VideoTools`) to install them with WinGet, or accept the offer the first time you use one.
 - **Cursors:** turn on **Bibata cursors** in setup (or pass `-Cursor`) to download the [Bibata Modern Classic](https://github.com/ful1e5/Bibata_Cursor) pointers and apply them for your account, with no administrator approval. Your previous pointers are saved under `backups\windows-cursor`, and Settings > Bluetooth & devices > Mouse > Mouse pointer switches back any time.
 
 ## Troubleshooting and development

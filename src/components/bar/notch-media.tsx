@@ -19,6 +19,6 @@ export default function NotchMedia() {
   onCleanup(() => clearTimeout(leaving));
   return <Show when={source()} keyed>{key => <>
     <span class="notch-media notch-badge" data-source={key} aria-hidden="true"><SourceIcon source={key} /></span>
-    <span class="notch-media notch-levels is-playing" data-source={key} aria-hidden="true"><span class="player-playing-mark"><span /><span /><span /></span></span>
+    <span class="notch-media notch-levels" classList={{"is-playing": !!selectPlayerSession(media(), key)?.isPlaying}} data-source={key} aria-hidden="true"><span class="player-playing-mark"><span /><span /><span /></span></span>
   </>}</Show>;
 }

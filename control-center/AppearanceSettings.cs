@@ -45,6 +45,7 @@ sealed class AppearanceSettings {
  public string wallpaperIndicatorStyle {get;set;} // classic, showcase or filmstrip
  public int borderWidth {get;set;}      // 1-8 px focus border (1 = Windows' own border only)
  public int mediaPlayerHeight {get;set;}
+ public string mediaStyle {get;set;}     // ribbons, spectrum or halo
  public bool lockScreenSync {get;set;}
  public int lockScreenBlur {get;set;}
  public int ribbonSensitivity {get;set;}
@@ -66,9 +67,10 @@ sealed class AppearanceSettings {
  public int notchShadowBlur {get;set;}    // 0-16 px
  public int notchShadowDrop {get;set;}    // 0-10 px, downward
  public int notchShadowSide {get;set;}    // -10 (left) to 10 (right) px
- public AppearanceSettings(){discordMaterial="material";discordGlassTint=55;discordGlassBlur=55;discordGlassGrain=15;guiScale=100;notificationShortcut="win+shift+n";fontFamily="Rubik";blur=50;brightness=50;radius=100;edgeStyle="flat";edgeWidth=3;motion=100;motionStyle="smooth";indicatorStyle="classic";wallpaperIndicatorStyle="classic";borderWidth=1;centerWidth=759;centerMaxHeight=50;ribbonSensitivity=200;mediaPlayerHeight=100;lockScreenSync=true;lockScreenBlur=45;barLook="frost";barStyle="attached";barMarginLeft=barMarginRight=barMarginTop=6;workspaceShape="circle";workspaceShow="standard";workspaceSize=100;workspaceGap=4;notchShadowStrength=60;notchShadowBlur=3;notchShadowDrop=1;}
+ public AppearanceSettings(){discordMaterial="material";discordGlassTint=55;discordGlassBlur=55;discordGlassGrain=15;guiScale=100;notificationShortcut="win+shift+n";fontFamily="Rubik";blur=50;brightness=50;radius=100;edgeStyle="flat";edgeWidth=3;motion=100;motionStyle="smooth";indicatorStyle="classic";wallpaperIndicatorStyle="classic";borderWidth=1;centerWidth=759;centerMaxHeight=50;ribbonSensitivity=200;mediaPlayerHeight=100;mediaStyle="ribbons";lockScreenSync=true;lockScreenBlur=45;barLook="frost";barStyle="attached";barMarginLeft=barMarginRight=barMarginTop=6;workspaceShape="circle";workspaceShow="standard";workspaceSize=100;workspaceGap=4;notchShadowStrength=60;notchShadowBlur=3;notchShadowDrop=1;}
  public static readonly string[] WallpaperIndicatorStyles={"classic","showcase","filmstrip"};
  public static readonly string[] IndicatorStyles={"classic","gallery","ribbon","zebar"};
+ public static readonly string[] MediaStyles={"ribbons","spectrum","halo"};
  public static readonly string[] BarLooks={"frost","islands","notch"};
  public static readonly string[] BarStyles={"attached","floating"};
  public static readonly string[] WorkspaceShapes={"circle","pill","square","underline"},WorkspaceShows={"standard","occupied","all"};
@@ -85,6 +87,7 @@ sealed class AppearanceSettings {
   fontFamily=String.IsNullOrWhiteSpace(fontFamily)?"Rubik":fontFamily.Trim();
   if(Array.IndexOf(IndicatorStyles,indicatorStyle)<0)indicatorStyle="classic";
   if(Array.IndexOf(WallpaperIndicatorStyles,wallpaperIndicatorStyle)<0)wallpaperIndicatorStyle="classic";
+  if(Array.IndexOf(MediaStyles,mediaStyle)<0)mediaStyle="ribbons";
   guiScale=NormalizeGuiScale(guiScale);
   Func<int,int> pct=v=>Math.Max(0,Math.Min(100,v));
   surfaceContrast=pct(surfaceContrast);lockScreenBlur=pct(lockScreenBlur);mediaPlayerHeight=Math.Max(75,Math.Min(175,mediaPlayerHeight));ribbonSensitivity=Math.Max(25,Math.Min(400,ribbonSensitivity));centerMaxHeight=Math.Max(25,Math.Min(90,centerMaxHeight));centerWidth=Math.Max(480,Math.Min(1200,centerWidth));

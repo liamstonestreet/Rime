@@ -45,7 +45,9 @@ param(
   # Install btop4win with WinGet if it is missing, for the CPU and memory widgets.
   [switch]$Btop,
   # Install the Bibata Modern Classic cursors for this user and apply them. The old pointers are backed up.
-  [switch]$Cursor
+  [switch]$Cursor,
+  # Install yt-dlp and ffmpeg with WinGet if they are missing, for Spotlight's /fetchvid, /compress and /record.
+  [switch]$VideoTools
 )
 $ErrorActionPreference = 'Stop'
 $installMutex = New-Object Threading.Mutex($false, 'Local\RimeInstall')
@@ -124,6 +126,20 @@ if (-not $tokens -or $tokens.center -notmatch $hex64 -or $tokens.spotlight -notm
   Note 'Generated new bridge tokens'
 } else { Note 'Reusing existing bridge tokens' }
 
+if ($VideoTools) {
+  $packages = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages'
+  $hasTool = { param($exe, $filter) [bool](@(Get-Command $exe -ErrorAction SilentlyContinue) + @(Get-ChildItem $packages -Directory -Filter $filter -ErrorAction SilentlyContinue)).Count }
+  # yt-dlp's package brings ffmpeg and Deno with it.
+  $wanted = @(if (-not (& $hasTool 'yt-dlp.exe' 'yt-dlp.yt-dlp_*')) { 'yt-dlp.yt-dlp' } elseif (-not (& $hasTool 'ffmpeg.exe' '*FFmpeg*')) { 'yt-dlp.FFmpeg' })
+  if (-not $wanted.Count) { Note 'Video tools: already installed' }
+  elseif (-not (Get-Command winget.exe -ErrorAction SilentlyContinue)) { Warn 'The video tools were not installed: WinGet is missing.' }
+  else {
+    Step 'Installing video tools'
+    & winget.exe install --id $wanted[0] --exact --source winget --accept-source-agreements --accept-package-agreements --silent --disable-interactivity | Out-Host
+    if ($LASTEXITCODE -eq 0) { Note 'Video tools installed (yt-dlp, ffmpeg)' }
+    else { Warn ("The video tools were not installed (WinGet 0x{0:X8}). /fetchvid, /compress and /record offer to install them when first used." -f $LASTEXITCODE) }
+  }
+}
 if ($Btop -and -not $BtopPath) {
   $installed = @(Get-Command btop4win.exe -ErrorAction SilentlyContinue) + @(Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages') -Directory -Filter '*btop4win*' -ErrorAction SilentlyContinue)
   if ($installed.Count) { Note 'btop4win: already installed' }

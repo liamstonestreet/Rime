@@ -5,7 +5,7 @@ using System.Web.Script.Serialization;
 using System.Text.RegularExpressions;
 
 sealed class SpotlightSettings {
- public bool shortcutEnabled=true,searchApps=true,searchWindows=true,automaticFiles=true,webFallback=true,calculator=true;
+ public bool shortcutEnabled=true,searchApps=true,searchWindows=true,automaticFiles=true,webFallback=true,calculator=true,clipboardHistory=true;
  public int maxResults=12,width=720;
  public string webEngine="google";
  public string[] fileRoots={"Desktop","Documents","Downloads"};

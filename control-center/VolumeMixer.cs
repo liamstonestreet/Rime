@@ -19,7 +19,7 @@ sealed class MixerChange {public MixerApp App;public double? Volume;public bool?
 // displayed by the row, so an output switch cannot accidentally change a different device.
 static class MixerAudio {
  static readonly Dictionary<string,DateTime> seen=new Dictionary<string,DateTime>();
- static string Key(AudioSessionControl session){if(session.IsSystemSoundsSession)return "system";var name=ProcessList.Name(session.GetProcessID);return name.Length>0?name.ToLowerInvariant():"pid:"+session.GetProcessID;}
+ internal static string Key(AudioSessionControl session){if(session.IsSystemSoundsSession)return "system";var name=ProcessList.Name(session.GetProcessID);return name.Length>0?name.ToLowerInvariant():"pid:"+session.GetProcessID;}
  static string Name(string key,AudioSessionControl session){if(key=="system")return "System sounds";try{var path=ProcessList.Path(session.GetProcessID);if(path.Length==0)return key;var name=FileVersionInfo.GetVersionInfo(path).FileDescription;if(!String.IsNullOrWhiteSpace(name))return name;return ProcessList.Strip(System.IO.Path.GetFileName(path));}catch{return key;}}
  internal static bool Retain(bool active,DateTime? last,DateTime now){return active||(last.HasValue&&now-last.Value<TimeSpan.FromMinutes(2));}
  public static MixerApp[] Read(){

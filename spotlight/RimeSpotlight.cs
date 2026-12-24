@@ -19,8 +19,9 @@ class SearchRequest { public int id {get;set;} public string source {get;set;} p
 class RimeSpotlight : Window {
     static readonly string RequestFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"spotlight-requests");
     readonly Grid header = new Grid { Margin = new Thickness(4,2,4,14) };
-    bool dropdown; IntPtr barWindow;
+    bool dropdown; IntPtr barWindow,typingWindow;
     Border surface;
+    const int QueryLimit=600; // Long enough for video links; one bridge message holds 4096 bytes.
     readonly Poof poof = new Poof();
     static readonly DependencyProperty FramePulseProperty=DependencyProperty.Register("FramePulse",typeof(double),typeof(RimeSpotlight),new FrameworkPropertyMetadata(0.0,FrameworkPropertyMetadataOptions.AffectsRender));
     bool motionActive;
@@ -28,7 +29,7 @@ class RimeSpotlight : Window {
     int motionFrames;
     double lastMotionFps;
     readonly Stopwatch motionClock = new Stopwatch();
-    bool closing;
+    bool closing;Action afterClose;
     double reveal = 1, motionFrom, expandedHeight;
     // Rice tab animation speed; never zero, since the motion clock divides by these.
     static double OpenMs { get { return Math.Max(1, Motion.Ms(150)); } }
@@ -78,7 +79,7 @@ class RimeSpotlight : Window {
         results.MaxHeight = 340;ScrollViewer.SetHorizontalScrollBarVisibility(results,ScrollBarVisibility.Disabled);
         var row = new FrameworkElementFactory(typeof(DockPanel));
         var badge = new FrameworkElementFactory(typeof(Grid));badge.SetValue(FrameworkElement.WidthProperty,24.0);badge.SetValue(FrameworkElement.HeightProperty,24.0);badge.SetValue(FrameworkElement.MarginProperty,new Thickness(0,0,12,0));badge.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);badge.SetValue(DockPanel.DockProperty,Dock.Left);
-        var symbol=new FrameworkElementFactory(typeof(TextBlock));symbol.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding("Symbol"));symbol.SetValue(TextBlock.ForegroundProperty,Color("#88C0D0"));symbol.SetValue(TextBlock.FontSizeProperty,18.0);symbol.SetValue(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Center);symbol.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);badge.AppendChild(symbol);
+        var symbol=new FrameworkElementFactory(typeof(TextBlock));symbol.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding("Symbol"));symbol.SetValue(TextBlock.ForegroundProperty,Color("#88C0D0"));symbol.SetValue(TextBlock.FontSizeProperty,18.0);symbol.SetBinding(TextBlock.FontFamilyProperty,new System.Windows.Data.Binding("SymbolFont"){TargetNullValue=DependencyProperty.UnsetValue});symbol.SetValue(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Center);symbol.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);badge.AppendChild(symbol);
         var icon = new FrameworkElementFactory(typeof(Image));
         icon.SetValue(FrameworkElement.WidthProperty, 24.0); icon.SetValue(FrameworkElement.HeightProperty, 24.0);
         icon.SetBinding(Image.SourceProperty, new System.Windows.Data.Binding("Icon"));badge.AppendChild(icon);row.AppendChild(badge);
@@ -106,10 +107,11 @@ class RimeSpotlight : Window {
         style.Setters.Add(new Setter(Control.TemplateProperty,template)); results.ItemContainerStyle = style;
         stack.Children.Add(results);
         status.FontSize = 11; status.Foreground = Color("#96A7BA"); status.Margin = new Thickness(4,12,4,0); stack.Children.Add(status);
-        query.TextChanged += delegate { Filter(); };
+        query.TextChanged += delegate { ToolCommands.Disarm(); Filter(); };
+        liveClock.Tick+=delegate{RefreshLive();};Action live=RefreshLive;ProcessTools.Changed+=live;ClipHistory.Changed+=live;Reminders.Changed+=live;
         PreviewKeyDown += delegate(object sender, KeyEventArgs e) {
             if (e.Key == Key.Escape) { Conceal(); e.Handled = true; }
-            else if (e.Key == Key.Enter) { if((Keyboard.Modifiers&ModifierKeys.Control)!=0)OpenWeb();else Launch(); e.Handled = true; }
+            else if (e.Key == Key.Enter) { if(e.IsRepeat){e.Handled=true;return;} if((Keyboard.Modifiers&ModifierKeys.Control)!=0)OpenWeb();else Launch(); e.Handled = true; }
             else if(e.Key==Key.Tab){CompleteSelected();e.Handled=true;}
             else if(e.Key==Key.C&&(Keyboard.Modifiers&ModifierKeys.Control)!=0&&query.SelectionLength==0){CopySelected();e.Handled=true;}
             else if (e.Key == Key.Down || e.Key == Key.Up) {
@@ -142,6 +144,7 @@ class RimeSpotlight : Window {
             } finally { Marshal.FreeHGlobal(memory); }
 
             HwndSource.FromHwnd(new WindowInteropHelper(this).Handle).AddHook(delegate(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled) {
+                ClipHistory.Message(msg);
                 if (dropdown && msg == 0x21) { handled = true; return new IntPtr(3); }
                 return IntPtr.Zero;
             });
@@ -158,13 +161,20 @@ class RimeSpotlight : Window {
     }
     internal static AppEntry[] RankApps(AppEntry[] catalog,string text){return catalog.Select(a=>new{App=a,Rank=Score(a.Name,text)}).Where(a=>a.Rank>0).OrderByDescending(a=>AppUsage.Last(a.App.Key)).ThenByDescending(a=>a.Rank).ThenBy(a=>a.App.Name).Take(SpotlightSettings.Current.maxResults).Select(a=>a.App).ToArray();}
     void ShowResults(SpotlightResult[] matches,bool preserve=false){
-        var selected=preserve?results.SelectedItem as SpotlightResult:null;matches=matches.Take(SpotlightSettings.Current.maxResults).ToArray();results.ItemsSource=matches;
-        int index=selected==null?-1:Array.FindIndex(matches,m=>m.Key==selected.Key);results.SelectedIndex=index>=0?index:matches.Length>0?0:-1;
+        // The same rows with newer words, such as a countdown: change the words and leave the list alone.
+        var shown=results.ItemsSource as SpotlightResult[];
+        var selected=preserve?results.SelectedItem as SpotlightResult:null;matches=matches.Take(query.Text.TrimStart().StartsWith("/")?Math.Max(60,SpotlightSettings.Current.maxResults):SpotlightSettings.Current.maxResults).ToArray();
+        if(preserve&&shown!=null&&shown.Length==matches.Length&&shown.Zip(matches,(a,b)=>a.Key==b.Key).All(same=>same)){for(int i=0;i<shown.Length;i++){shown[i].Name=matches[i].Name;shown[i].Detail=matches[i].Detail;}return;}
+        results.ItemsSource=matches;
+        int index=selected==null?-1:Array.FindIndex(matches,m=>m.Key==selected.Key);results.SelectedIndex=index>=0?index:matches.Length>0?0:-1;if(index>0)results.ScrollIntoView(results.SelectedItem);
         status.Text=matches.Length==0?"No matching results":matches[0].Kind=="copy"?"Enter copies result    Ctrl+C copy    Esc close":"Up / Down choose    Enter open    Tab complete    Ctrl+C copy";
     }
+    readonly System.Windows.Threading.DispatcherTimer liveClock=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};
+    void RefreshLive(){if(!IsVisible||closing||!ToolCommands.Live(query.Text.Trim())){liveClock.Stop();return;}Filter(true);}
     async void Filter(bool preserve=false) {
         filterCount++;int version=++queryVersion;if(filtering!=null){filtering.Cancel();filtering.Dispose();}filtering=new CancellationTokenSource();var token=filtering.Token;
         string text=query.Text.Trim();var quick=SpotlightSearch.Quick(text,apps,windows);ShowResults(quick,preserve);
+        if(ToolCommands.Live(text)&&IsVisible)liveClock.Start();else liveClock.Stop();
         string term;bool folders;
         if(quick.Length==1&&(quick[0].Kind=="copy"||quick[0].Kind=="hint")||!SpotlightSearch.FileQuery(text,out term,out folders))return;
         try{
@@ -180,22 +190,27 @@ class RimeSpotlight : Window {
     }
     internal static object ClickedResult(DependencyObject source){while(source!=null&&!(source is ListBoxItem))source=source is Visual||source is System.Windows.Media.Media3D.Visual3D?VisualTreeHelper.GetParent(source):LogicalTreeHelper.GetParent(source);var item=source as ListBoxItem;return item==null?null:item.DataContext;}
     void CompleteSelected(){var selected=results.SelectedItem as SpotlightResult;if(selected!=null&&selected.Kind=="query")CompleteQuery(selected.Value);}
-    void CopySelected(){var selected=results.SelectedItem as SpotlightResult;if(selected==null||String.IsNullOrEmpty(selected.Value))return;try{Clipboard.SetText(selected.Kind=="app"&&!String.IsNullOrEmpty(selected.App.Executable)?selected.App.Executable:selected.Value);status.Text="Copied to clipboard";}catch{status.Text="Clipboard is busy. Try again.";}}
-    void OpenWeb(){if(query.Text.Trim().Length==0)return;try{Process.Start(new ProcessStartInfo(SpotlightSearch.Web(query.Text.Trim()).Value){UseShellExecute=true});Conceal();}catch{status.Text="Could not open your browser.";}}
+    void CopySelected(){var selected=results.SelectedItem as SpotlightResult;if(selected!=null&&selected.Kind=="clip"){status.Text=ClipHistory.Copy(selected.Value)?"Copied to clipboard":"Clipboard is busy. Try again.";return;}if(selected==null||String.IsNullOrEmpty(selected.Value)||ToolCommands.NeedsConfirm(selected.Kind))return;try{Clipboard.SetText(selected.Kind=="app"&&!String.IsNullOrEmpty(selected.App.Executable)?selected.App.Executable:selected.Value);status.Text="Copied to clipboard";}catch{status.Text="Clipboard is busy. Try again.";}}
+    void OpenWeb(){if(query.Text.Trim().Length==0)return;try{Process.Start(new ProcessStartInfo(SpotlightSearch.Web(query.Text.Trim()).Value){UseShellExecute=true});Finish();}catch{status.Text="Could not open your browser.";}}
+    // Something ran and Spotlight is leaving: empty the bar's field too, so no old search is left behind.
+    void Finish(){if(dropdown)SearchBridge.Broadcast(serializer.Serialize(new{clear=true,source=requestSource}));Conceal();}
     async void Launch() {
         var item=results.SelectedItem as SpotlightResult;if(item==null||item.Kind=="hint")return;
         try{
+            if(ToolCommands.NeedsConfirm(item.Kind)&&!ToolCommands.Confirmed(item)){Filter(true);return;}
+            if(ToolCommands.Stays(item.Kind)){ToolCommands.Run(item.Kind,item.Value);return;}
+            if(ToolCommands.Runs(item.Kind)){string kind=item.Kind,value=item.Value;ClipHistory.Target=dropdown?IntPtr.Zero:typingWindow;afterClose=()=>ToolCommands.Run(kind,value);Finish();return;}
             switch(item.Kind){
                 case "query":CompleteQuery(item.Value);return;
                 case "copy":CopySelected();return;
-                case "app":AppCatalog.Launch(item.App);Conceal();return;
-                case "window":await Task.Run(()=>SpotlightWindows.Focus(item));Conceal();return;
-                case "path":if(!File.Exists(item.Value)&&!Directory.Exists(item.Value))throw new FileNotFoundException();Process.Start(new ProcessStartInfo(item.Value){UseShellExecute=true});Conceal();return;
-                case "uri":Process.Start(new ProcessStartInfo(item.Value){UseShellExecute=true});Conceal();return;
-                case "recycle":Process.Start(new ProcessStartInfo("explorer.exe","shell:RecycleBinFolder"){UseShellExecute=true});Conceal();return;
-                case "lock":Conceal();SpotlightWindows.Lock();return;
+                case "app":AppCatalog.Launch(item.App);Finish();return;
+                case "window":await Task.Run(()=>SpotlightWindows.Focus(item));Finish();return;
+                case "path":if(!File.Exists(item.Value)&&!Directory.Exists(item.Value))throw new FileNotFoundException();Process.Start(new ProcessStartInfo(item.Value){UseShellExecute=true});Finish();return;
+                case "uri":Process.Start(new ProcessStartInfo(item.Value){UseShellExecute=true});Finish();return;
+                case "recycle":Process.Start(new ProcessStartInfo("explorer.exe","shell:RecycleBinFolder"){UseShellExecute=true});Finish();return;
+                case "lock":Finish();SpotlightWindows.Lock();return;
                 case "refresh":await RefreshSearch();return;
-                case "reload":try{RimeReload.Start();Conceal();}catch(Exception error){status.Text=error.Message;}return;
+                case "reload":try{RimeReload.Start();Finish();}catch(Exception error){status.Text=error.Message;}return;
                 case "openall":case "closeall":status.Text=item.Kind=="closeall"?"Force-closing workspace apps...":"Opening configured apps...";status.Text=await WorkspaceBatch.Run(item.Kind=="closeall");return;
             }
         }catch(Exception e){status.Text=e is FileNotFoundException?"This file or folder moved. Try /refresh.":"Could not complete this action. "+e.Message;}
@@ -236,7 +251,7 @@ class RimeSpotlight : Window {
     void Apply(SearchRequest request) {
         if (request == null) return;
         requestCount++;if(request.source!=null)requestSource=request.source;
-        if (request.query != null && request.query.Length > 160) request.query = request.query.Substring(0,160);
+        if (request.query != null && request.query.Length > QueryLimit) request.query = request.query.Substring(0,QueryLimit);
         if (request.action == "diagnostics") return;
         if ((request.action == "launch" || request.action == "up" || request.action == "down" || request.action == "complete" || request.action == "copy" || request.action == "web") && dropdown && request.query != null && request.query != query.Text) query.Text=request.query;
         // The hot path is purely in-memory. Do not reposition or reload on typing.
@@ -265,6 +280,8 @@ class RimeSpotlight : Window {
         var foreground = GetForegroundWindow();
         uint pid; GetWindowThreadProcessId(foreground,out pid);
         if (ProcessList.Name(pid) == "zebar") barWindow = foreground;
+        // Where /clip pastes: the window in use before floating Spotlight took the keyboard.
+        if (foreground != handle) typingWindow = pid == Process.GetCurrentProcess().Id || barWindow == foreground ? IntPtr.Zero : foreground;
         var cursor = System.Windows.Forms.Cursor.Position;
         var screen = dropdown && barWindow != IntPtr.Zero ? System.Windows.Forms.Screen.FromHandle(barWindow) : System.Windows.Forms.Screen.FromHandle(foreground);
         var area = screen.WorkingArea;
@@ -279,7 +296,7 @@ class RimeSpotlight : Window {
             Left = (area.Left+area.Width/2)/scale-Width/2;
             Top = (area.Top+area.Height*.23)/scale;
         }
-        string text = request.query ?? ""; if (text.Length > 160) text = text.Substring(0,160);
+        string text = request.query ?? ""; if (text.Length > QueryLimit) text = text.Substring(0,QueryLimit);
         if (query.Text != text) query.Text = text;
         else if (!wasVisible || !dropdown) Filter();
         if (!wasVisible) Reveal();
@@ -330,17 +347,18 @@ class RimeSpotlight : Window {
         if(GameWindows.ForegroundGame!=IntPtr.Zero)return;
         StopMotion();
         bool reopening=IsVisible;
-        closing=false; poof.Progress=-1;
+        closing=false; afterClose=null; poof.Progress=-1; ToolCommands.Disarm();
         if (!reopening) {
             FreezePanelHeight(); reveal=0; Opacity=0; surface.Opacity=1;
             Height=expandedHeight; // Full geometry stays fixed throughout the fade.
         }
-        Show(); Frost(); Round();
+        Show(); Frost(); Round(); if(ToolCommands.Live(query.Text.Trim()))liveClock.Start();
         if (!SystemParameters.ClientAreaAnimation) { CompleteOpen(); return; }
         motionFrom=reveal; motionClock.Restart(); StartMotion();
     }
     void Conceal() {
-        if (!IsVisible || closing) return;
+        if (!IsVisible) { RunAfterClose(); return; }
+        if (closing) return;
         bool opening=motionActive;
         if(filtering!=null)filtering.Cancel();
         StopMotion(); closing=true;
@@ -384,11 +402,14 @@ class RimeSpotlight : Window {
         ((FrameworkElement)Content).Height=double.NaN;
         SizeToContent=SizeToContent.Height;
     }
+    // Tools that capture the screen wait until this window has left it.
+    void RunAfterClose() { var next=afterClose;afterClose=null;if(next!=null)Dispatcher.BeginInvoke(next,System.Windows.Threading.DispatcherPriority.Background); }
     void FinishClose() {
         StopMotion(); Hide(); closing=false; reveal=0; poof.Progress=-1;
         previousFrost=null;frostHost.Background=null;
         ((FrameworkElement)Content).Height=double.NaN;
         SizeToContent=SizeToContent.Height;
+        RunAfterClose();
     }
     void ResizeReveal(double amount) {
         double puffRoom=closing ? 38*Math.Sin(Math.PI*Math.Min(1,motionClock.Elapsed.TotalMilliseconds/CloseMs)) : 1;
@@ -402,12 +423,16 @@ class RimeSpotlight : Window {
         return bounds.bottom-bounds.top;
     }
     [STAThread] static void Main(string[] args) {
+#if CHECKS
+        if(Path.GetFileName(System.Reflection.Assembly.GetExecutingAssembly().Location)=="yt-dlp.exe"){Environment.ExitCode=ToolChecks.FakeYtDlp(args);return;}
+        if(args.Length==1&&args[0]=="--wait"){Thread.Sleep(20000);return;}
+#endif
         if ((args.Length == 2||args.Length==3) && (args[0] == "--render" || args[0] == "--render-dropdown")) {
             var preview = new RimeSpotlight();
             if (args[0] == "--render-dropdown") { preview.header.Visibility = Visibility.Collapsed; preview.Width = 520; }
             preview.apps = new[] { new AppEntry { Name = "Spotify", AppID = "preview" }, new AppEntry { Name = "Helium", AppID = "preview" }, new AppEntry { Name = "Obsidian", AppID = "preview" } };
             if(args.Length==3)preview.query.Text=args[2];
-            preview.Filter();
+            if (args.Length==3 && args[2].StartsWith("rows:")) preview.ShowResults(ToolChecks.SampleRows(args[2].Substring(5))); else preview.Filter();
             var visual = (FrameworkElement)preview.Content;
             visual.Measure(new Size(preview.Width,600)); visual.Arrange(new Rect(0,0,preview.Width,visual.DesiredSize.Height)); visual.UpdateLayout();
             var bitmap = new RenderTargetBitmap((int)preview.Width*2,(int)Math.Ceiling(visual.ActualHeight*2),192,192,PixelFormats.Pbgra32);
@@ -415,6 +440,7 @@ class RimeSpotlight : Window {
             using (var file = File.Create(args[1])) png.Save(file);
             return;
         }
+        if(args.Length==3&&args[0]=="--render-tool"){ToolChecks.Render(args[1],args[2]);return;}
         if(args.Length==1&&args[0]=="--check"){try{SpotlightChecks.Run();}catch(Exception e){Console.Error.WriteLine("FAIL: "+e.Message);Environment.ExitCode=1;}return;}
 
         bool first;
@@ -438,12 +464,12 @@ class RimeSpotlight : Window {
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             var window = new RimeSpotlight();
             SpotlightSettings.Current=SpotlightSettings.Load();
-            var settingsTimer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(180)};settingsTimer.Tick+=delegate{settingsTimer.Stop();SpotlightSettings.Current=SpotlightSettings.Load();SpotlightFiles.Invalidate();window.queryVersion++;if(window.filtering!=null)window.filtering.Cancel();if(window.IsVisible)window.Filter(true);};
+            var settingsTimer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(180)};settingsTimer.Tick+=delegate{settingsTimer.Stop();SpotlightSettings.Current=SpotlightSettings.Load();ClipHistory.Apply();SpotlightFiles.Invalidate();window.queryVersion++;if(window.filtering!=null)window.filtering.Cancel();if(window.IsVisible)window.Filter(true);};
             var settingsWatcher=new FileSystemWatcher(AppDomain.CurrentDomain.BaseDirectory,"spotlight-settings.json"){NotifyFilter=NotifyFilters.LastWrite|NotifyFilters.FileName|NotifyFilters.Size};FileSystemEventHandler changed=delegate{if(!window.Dispatcher.HasShutdownStarted)window.Dispatcher.BeginInvoke(new Action(()=>{settingsTimer.Stop();settingsTimer.Start();}));};settingsWatcher.Changed+=changed;settingsWatcher.Created+=changed;settingsWatcher.Deleted+=changed;settingsWatcher.Renamed+=delegate(object sender,RenamedEventArgs e){changed(sender,e);};settingsWatcher.EnableRaisingEvents=true;app.Exit+=delegate{settingsWatcher.Dispose();settingsTimer.Stop();};
             window.Dispatcher.BeginInvoke(new Action(window.ReadCatalog),System.Windows.Threading.DispatcherPriority.Background);
             window.usageTracker=new AppUsageTracker(()=>window.apps,window.Dispatcher);
             app.Exit+=delegate{window.usageTracker.Dispose();};
-            new WindowInteropHelper(window).EnsureHandle();
+            ClipHistory.Start(new WindowInteropHelper(window).EnsureHandle());Reminders.Changed+=delegate{SearchBridge.Broadcast(Reminders.Running());};window.Dispatcher.BeginInvoke(new Action(Reminders.Start),System.Windows.Threading.DispatcherPriority.Background);
             // Pay font/template/layout initialization once during background startup,
             // so the first click doesn't have to create all seven result rows.
             window.Filter();
@@ -457,7 +483,7 @@ class RimeSpotlight : Window {
                 return window.Dispatcher.Invoke(new Func<string>(delegate {
                     var watch=Stopwatch.StartNew();
                     try {
-                        var request=window.serializer.Deserialize<SearchRequest>(json);window.Apply(request);
+                        var request=window.serializer.Deserialize<SearchRequest>(json);if(request!=null&&request.action=="timers")return Reminders.Running();window.Apply(request);
                         return window.serializer.Serialize(new { ok=true,id=request.id,action=request.action,query=window.query.Text,ms=watch.Elapsed.TotalMilliseconds,requests=window.requestCount,filters=window.filterCount,catalogReads=window.catalogReads,pid=Process.GetCurrentProcess().Id,glass=window.glassResult,visible=window.IsVisible,nativeHeight=window.NativeHeight(),animationFps=window.lastMotionFps });
                     } catch { return "{\"ok\":false}"; }
                 }));

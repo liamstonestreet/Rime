@@ -107,15 +107,18 @@
 .player-pause-shape { opacity: 0; transform: scale(.65); }
 .is-playing .player-play-shape { opacity: 0; transform: scale(.65); }
 .is-playing .player-pause-shape { opacity: 1; transform: scale(1); }
-.player-playing-mark { display: flex; align-items: center; gap: 2px; height: 12px; width: 10px; flex: 0 0 10px; opacity: .25; }
-.player-playing-mark span { width: 2px; height: 3px; background: currentColor; border-radius:calc(2px * var(--round, 1)); }
+/* Flows while its own player is playing; it does not follow the sound. One speed with a fixed offset keeps it a wave from left to right. Only transforms move, so the bar never lays out again. */
+.player-playing-mark { display: flex; align-items: center; gap: 2px; height: 12px; width: 10px; flex: 0 0 10px; opacity: .25; transition: opacity calc(300ms * var(--motion-time, 1)) var(--player-effects, ease); }
+.player-playing-mark span { width: 2px; height: 12px; background: currentColor; border-radius:calc(2px * var(--round, 1)); transform: scaleY(.25); transition: transform calc(300ms * var(--motion-time, 1)) ease; }
 .is-playing .player-playing-mark { opacity: .8; }
-.is-playing .player-playing-mark span:nth-child(1) { height: 6px; }
-.is-playing .player-playing-mark span:nth-child(2) { height: 11px; }
-.is-playing .player-playing-mark span:nth-child(3) { height: 8px; }
+.is-playing .player-playing-mark span { animation: player-flow calc(720ms * var(--motion-time, 1)) ease-in-out infinite alternate; }
+.is-playing .player-playing-mark span:nth-child(1) { transform: scaleY(.5); animation-delay: calc(-480ms * var(--motion-time, 1)); }
+.is-playing .player-playing-mark span:nth-child(2) { transform: scaleY(.92); animation-delay: calc(-240ms * var(--motion-time, 1)); }
+.is-playing .player-playing-mark span:nth-child(3) { transform: scaleY(.67); }
+@keyframes player-flow { from { transform: scaleY(.28); } to { transform: scaleY(1); } }
 .rime-player:not(.has-session) .player-playing-mark { display: none; }
 .has-error .player-track { color: var(--nord-11, var(--nord-11)); }
 @media (max-width: 1550px) { .rime-player { width: 146px; } }
 @media (prefers-reduced-motion: reduce) {
-  .rime-player, .rime-player * { transition: none !important; animation: none !important; }
+  .rime-player, .rime-player *, .player-playing-mark span { transition: none !important; animation: none !important; }
 }

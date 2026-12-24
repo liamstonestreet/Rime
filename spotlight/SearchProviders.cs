@@ -8,37 +8,42 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Media;
 
-sealed class SpotlightResult {
- public string Name {get;set;} public string Detail {get;set;} public string Kind {get;set;} public string Value {get;set;}
+sealed class SpotlightResult:System.ComponentModel.INotifyPropertyChanged {
+ public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;string name,detail;void Tell(string property){if(PropertyChanged!=null)PropertyChanged(this,new System.ComponentModel.PropertyChangedEventArgs(property));}
+ public string Name {get{return name;}set{if(name==value)return;name=value;Tell("Name");}} public string Detail {get{return detail;}set{if(detail==value)return;detail=value;Tell("Detail");}} public string Kind {get;set;} public string Value {get;set;}
  public AppEntry App {get;set;} public long Handle {get;set;} public uint ProcessId {get;set;}
- public ImageSource Icon {get{return App==null?null:App.Icon;}}
- public string Symbol {get{return App!=null?"":Kind=="copy"?"=":Kind=="window"?"\u25a3":Kind=="path"?"\u25a1":Kind=="uri"?"\u2197":"/";}}
+ public ImageSource Icon {get{return Thumb!=null?Thumb:App==null?null:App.Icon;}}
+ public ImageSource Thumb {get;set;}
+ public string Glyph {get;set;}
+ // Only tool icons live in the icon font; the plain symbols need the text font.
+ public System.Windows.Media.FontFamily SymbolFont {get{return Glyph==null?null:global::Glyph.Font;}}
+ public string Symbol {get{return App!=null||Thumb!=null?"":Glyph!=null?Glyph:Kind=="copy"?"=":Kind=="window"?"\u25a3":Kind=="path"?"\u25a1":Kind=="uri"?"\u2197":"/";}}
  public string Key {get{return Kind+"|"+Value;}}
 }
 
 static class SpotlightSearch {
  public static SpotlightResult Result(string name,string detail,string kind,string value){return new SpotlightResult{Name=name,Detail=detail,Kind=kind,Value=value};}
- static readonly string[][] commands={
+ static readonly string[][] commands=ToolCommands.All.Concat(new[]{
   new[]{"/apps","Find installed apps","Spotify"},new[]{"/calc","Calculate or convert units","sqrt(144) + 8"},new[]{"/files","Find files in your personal folders","report"},new[]{"/folders","Find folders","projects"},new[]{"/windows","Switch to a running window","Discord"},new[]{"/web","Search the web","your search"},new[]{"/settings","Open a Windows settings page","sound"},new[]{"/copy","Copy text to the clipboard","text"},
   new[]{"/home","Open your home folder",""},new[]{"/desktop","Open Desktop",""},new[]{"/documents","Open Documents",""},new[]{"/downloads","Open Downloads",""},new[]{"/recycle","Open Recycle Bin",""},new[]{"/date","Copy today's date",""},new[]{"/time","Copy the current time",""},new[]{"/openall","Open your configured apps",""},new[]{"/closeall","Force-close apps across all workspaces",""},new[]{"/refresh","Refresh installed apps and search caches",""},new[]{"/reload","Reload all of Rime, like running setup again",""},new[]{"/lock","Lock Windows",""},new[]{"/help","Browse commands",""}
- };
+ }).ToArray();
  // Microsoft documents these ms-settings targets at learn.microsoft.com/windows/apps/develop/launch/launch-settings.
  static readonly string[][] settings={new[]{"Display","display"},new[]{"Sound","sound"},new[]{"Bluetooth","bluetooth"},new[]{"Wi-Fi","network-wifi"},new[]{"Network","network-status"},new[]{"VPN","network-vpn"},new[]{"Installed apps","appsfeatures"},new[]{"Default apps","defaultapps"},new[]{"Notifications","notifications"},new[]{"Storage","storagesense"},new[]{"Power","powersleep"},new[]{"Windows Update","windowsupdate"},new[]{"Personalization","personalization"},new[]{"Fonts","fonts"},new[]{"Microphone privacy","privacy-microphone"}};
  static SpotlightResult Shortcut(string name){
   switch(name){
-   case "/home":return Result("Open home folder",Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"path",Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
-   case "/desktop":return Result("Open Desktop","Personal folder","path",Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
-   case "/documents":return Result("Open Documents","Personal folder","path",Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
-   case "/downloads":return Result("Open Downloads","Personal folder","path",Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads"));
-   case "/recycle":return Result("Open Recycle Bin","Browse deleted files","recycle","");
-   case "/date":return Result(DateTime.Now.ToString("yyyy-MM-dd"),"Copy today's date","copy",DateTime.Now.ToString("yyyy-MM-dd"));
-   case "/time":return Result(DateTime.Now.ToString("HH:mm:ss"),"Copy the current local time","copy",DateTime.Now.ToString("HH:mm:ss"));
-   case "/openall":return Result("/openall","Open selected apps; configure in CC > Configure > Spotlight","openall","");
-   case "/closeall":return Result("/closeall","Immediately terminate workspace apps; unsaved changes will be lost","closeall","");
-   case "/refresh":return Result("Refresh search","Refresh installed apps, running windows and the file cache","refresh","");
-   case "/reload":return Result("Reload Rime","Rerun the install script: rebuild what changed, re-apply settings and restart Rime","reload","");
-   case "/lock":return Result("Lock Windows","Lock this Windows session","lock","");
-   default:return Result("Browse commands","Type / to filter commands","query","/");
+   case "/home":return Result(name,"Open your home folder","path",Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+   case "/desktop":return Result(name,"Open your Desktop folder","path",Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
+   case "/documents":return Result(name,"Open your Documents folder","path",Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
+   case "/downloads":return Result(name,"Open your Downloads folder","path",Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads"));
+   case "/recycle":return Result(name,"Open the Recycle Bin","recycle","");
+   case "/date":return Result(name,"Copy today's date  \u00b7  "+DateTime.Now.ToString("yyyy-MM-dd"),"copy",DateTime.Now.ToString("yyyy-MM-dd"));
+   case "/time":return Result(name,"Copy the current time  \u00b7  "+DateTime.Now.ToString("HH:mm:ss"),"copy",DateTime.Now.ToString("HH:mm:ss"));
+   case "/openall":return Result(name,"Open your chosen apps, set in Control Center > Configure > Spotlight","openall","");
+   case "/closeall":return Result(name,"Force-close apps on every workspace. Unsaved work is lost.","closeall","");
+   case "/refresh":return Result(name,"Refresh the list of apps, windows and files","refresh","");
+   case "/reload":return Result(name,"Reload all of Rime, like running setup again","reload","");
+   case "/lock":return Result(name,"Lock Windows","lock","");
+   default:return Result("/help","Browse every command","query","/");
   }
  }
  public static SpotlightResult Web(string query){return Result("Search web for \u201c"+query+"\u201d","Open in your default browser","uri",(SpotlightSettings.Current.webEngine=="bing"?"https://www.bing.com/search?q=":SpotlightSettings.Current.webEngine=="duckduckgo"?"https://duckduckgo.com/?q=":"https://www.google.com/search?q=")+Uri.EscapeDataString(query));}
@@ -52,17 +57,22 @@ static class SpotlightSearch {
  static SpotlightResult[] Apps(AppEntry[] apps,string text){return RimeSpotlight.RankApps(apps,text).Select(app=>new SpotlightResult{Name=app.Name,Detail="Application",Kind="app",Value=app.Key,App=app}).ToArray();}
  static IEnumerable<SpotlightResult> Windows(SpotlightResult[] windows,string text){return windows.Where(w=>RimeSpotlight.Score(w.Name+" "+w.Detail,text)>0).Take(SpotlightSettings.Current.maxResults);}
  public static SpotlightResult[] Quick(string query,AppEntry[] apps,SpotlightResult[] windows){
+  var rows=Find(query,apps,windows);string typed=query.Trim();if(!typed.StartsWith("/"))return rows;int space=typed.IndexOf(' ');var icon=ToolCommands.Icon((space<0?typed:typed.Substring(0,space)).ToLowerInvariant());
+  if(icon!=null)foreach(var row in rows)if(row.Glyph==null&&row.App==null&&row.Kind!="window")row.Glyph=icon;return rows;
+ }
+ static SpotlightResult[] Find(string query,AppEntry[] apps,SpotlightResult[] windows){
   string text=query.Trim();if(text.Length==0)return SpotlightSettings.Current.searchApps?Apps(apps,""):new SpotlightResult[0];if(text=="~")return new[]{Shortcut("/home")};
   if(text.StartsWith("/")){
    int split=text.IndexOf(' ');string command=split<0?text:text.Substring(0,split);string arg=split<0?"":text.Substring(split+1).Trim();command=command.ToLowerInvariant();if(command=="/launch")command="/openall";
+   var tool=ToolCommands.Rows(command,arg);if(tool!=null)return tool;
    if(command=="/help")return commands.Where(c=>c[0]!="/help"&&(arg.Length==0||c[0].IndexOf(arg,StringComparison.OrdinalIgnoreCase)>=0||c[1].IndexOf(arg,StringComparison.OrdinalIgnoreCase)>=0)).Select(c=>Command(c)).ToArray();
    if(command=="/apps")return Apps(apps,arg);
    if(command=="/settings")return settings.Where(s=>arg.Length==0||RimeSpotlight.Score(s[0],arg)>0).Select(s=>Result(s[0],"Windows settings","uri","ms-settings:"+s[1])).ToArray();
    if(command=="/windows")return Windows(windows,arg).ToArray();
-   if(command=="/calc")return new[]{arg.Length==0?Result("Calculator","Try 20% of 150, sqrt(144), or 5 km to mi","query","/calc "):Calculate(arg,true)};
-   if(command=="/web")return new[]{arg.Length==0?Result("Search the web","Type a search after /web","query","/web "):Web(arg)};
-   if(command=="/copy")return new[]{arg.Length==0?Result("Copy text","Type text after /copy","query","/copy "):Result(arg,"Enter to copy","copy",arg)};
-   if(command=="/files"||command=="/folders")return arg.Length==0?new[]{Result(command=="/files"?"Find a file":"Find a folder","Search Desktop, Documents and Downloads","query",command+" ")}:new SpotlightResult[0];
+   if(command=="/calc")return new[]{arg.Length==0?Result(command,"Calculate or convert, like 20% of 150, sqrt(144) or 5 km to mi","query","/calc "):Calculate(arg,true)};
+   if(command=="/web")return new[]{arg.Length==0?Result(command,"Search the web. Type what to look for.","query","/web "):Web(arg)};
+   if(command=="/copy")return new[]{arg.Length==0?Result(command,"Copy text to the clipboard. Type the text.","query","/copy "):Result(arg,"Enter to copy","copy",arg)};
+   if(command=="/files"||command=="/folders")return arg.Length==0?new[]{Result(command,(command=="/files"?"Find a file":"Find a folder")+" in Desktop, Documents and Downloads","query",command+" ")}:new SpotlightResult[0];
    var exact=commands.FirstOrDefault(c=>c[0]==command);if(exact!=null)return new[]{Command(exact)};
    return commands.Where(c=>c[0].StartsWith(command,StringComparison.OrdinalIgnoreCase)).Select(c=>Command(c)).ToArray();
   }
@@ -70,7 +80,7 @@ static class SpotlightSearch {
   string address=WebAddress(text);if(address!=null){result.Add(Result(address,"Open website","uri",address));return result.ToArray();}
   if(SpotlightSettings.Current.searchApps)result.AddRange(Apps(apps,text).Take(5));if(SpotlightSettings.Current.searchWindows)result.AddRange(Windows(windows,text).Take(2));if(SpotlightSettings.Current.webFallback)result.Add(Web(text));return result.ToArray();
  }
- static SpotlightResult Command(string[] command){if(command[2].Length==0)return Shortcut(command[0]);return Result(command[0],command[1]+" \u00b7 "+command[2],"query",command[0]+" ");}
+ static SpotlightResult Command(string[] command){if(ToolCommands.All.Contains(command)){if(command[2].Length==0){var ready=ToolCommands.Rows(command[0],"")[0];if(command[0]!="/record"||!ScreenRecorder.Recording)ready.Detail=command[1];return ready;}var row=Result(command[0],command[1]+(command[2].Length>0?" \u00b7 "+command[2]:""),"query",command[0]+(command[2].Length>0?" ":""));row.Glyph=ToolCommands.Icon(command[0]);return row;}var other=command[2].Length==0?Shortcut(command[0]):Result(command[0],command[1]+" \u00b7 "+command[2],"query",command[0]+" ");other.Glyph=ToolCommands.Icon(command[0]);return other;}
  public static bool FileQuery(string query,out string term,out bool folders){
   term=query.Trim();folders=false;if(!SpotlightSettings.Current.automaticFiles&&!term.StartsWith("/files ",StringComparison.OrdinalIgnoreCase)&&!term.StartsWith("/folders ",StringComparison.OrdinalIgnoreCase))return false;if(term.StartsWith("/files ",StringComparison.OrdinalIgnoreCase))term=term.Substring(7).Trim();else if(term.StartsWith("/folders ",StringComparison.OrdinalIgnoreCase)){term=term.Substring(9).Trim();folders=true;}else if(term.StartsWith("/")||term.StartsWith("=")||WebAddress(term)!=null)return false;
   return term.Length>=2;

@@ -27,6 +27,17 @@ static class PaletteOptions {
  }
 }
 
+/// <summary>Spotlight's /color: use a picked color as the primary accent, the way the palette editor does, with one step of undo.</summary>
+static class PaletteAccent {
+ static AppearanceSettings before;
+ internal static void Change(AppearanceSettings settings,Dictionary<string,string> palette,string wallpaper,string hex){settings.wallpaperColors=true;PaletteOptions.Set(PaletteOptions.Edit(settings,wallpaper),palette,"--nord-8",hex,true);}
+ public static void Apply(string value){
+  if(value=="undo"){var old=before;if(old==null)return;before=null;BarAppearance.Update(s=>PaletteOptions.Copy(old,s));}
+  else{var palette=BarAppearance.Palette??WallpaperPalette.Defaults();string wallpaper=BarAppearance.Wallpaper??WallpaperSource.Current();before=BarAppearance.Settings.Copy();BarAppearance.Update(s=>Change(s,palette,wallpaper,value));}
+  DiscordMaterialSync.Queue();
+ }
+}
+
 static class PaletteEditor {
  internal static void Field(TextBox field){var theme=ControlCenterTheme.Current;field.Background=theme.Brush("Raised");field.Foreground=field.CaretBrush=theme.Brush("Text");field.BorderBrush=theme.Brush("Border");field.BorderThickness=new Thickness(1);field.Padding=new Thickness(7,5,7,5);field.MinHeight=34;field.VerticalContentAlignment=VerticalAlignment.Center;}
  internal static void Combo(ComboBox combo,bool role){

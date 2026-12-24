@@ -3,6 +3,8 @@ import { packCommand } from '../../lib/pack';
 import { centerAnchor } from '../../lib/bar-surface';
 import { barMedia } from '../../lib/appearance';
 import NotchMedia from './notch-media';
+import Timer from './timer';
+import { watchSpotlight } from '../../lib/spotlight-bridge';
 import { cn } from "../../lib/utils";
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { useProviders } from '../../lib/providers-context';
@@ -53,6 +55,7 @@ function Datetime(props: { noIcon?: boolean }) {
     // Retry a missed entry while the helper starts/reconnects; no permanent polling.
     hoverRetries=[300,1000,2500].map(delay=>setTimeout(()=>void hoverCenter(),delay));
   }
+  onMount(() => onCleanup(watchSpotlight({})));
   onMount(() => {
     const register = () => { if (buttonRef) { void openCenter(buttonRef); if(buttonRef.matches(':hover'))void hoverCenter(); } };
     const warmup = setInterval(() => { if (glazewm()) { register(); clearInterval(warmup); } }, 250);
@@ -61,7 +64,7 @@ function Datetime(props: { noIcon?: boolean }) {
     window.addEventListener('resize', register);
     window.addEventListener('rime:notch', register);
     let disposed=false,unlisten:(()=>void)|undefined;const native=currentWidget().tauriWindow;if(typeof native.onMoved==='function')void native.onMoved(register).then(stop=>{if(disposed)stop();else unlisten=stop;}).catch(()=>{});
-    const sizeObserver=new ResizeObserver(register);if(buttonRef)sizeObserver.observe(buttonRef);
+    const sizeObserver=new ResizeObserver(register);if(buttonRef){sizeObserver.observe(buttonRef);/* a countdown beside it moves the clock */if(buttonRef.parentElement)sizeObserver.observe(buttonRef.parentElement);}
     onCleanup(() => { disposed=true;stopHover();unlisten?.(); clearInterval(warmup); clearTimeout(settle); window.removeEventListener('resize', register); window.removeEventListener('rime:notch', register); sizeObserver.disconnect(); });
   });
   function formattedDateTime() {
@@ -71,7 +74,8 @@ function Datetime(props: { noIcon?: boolean }) {
     return `${weekday} ${date.getDate()} \u00b7 ${time}`;
   }
 
-  return (
+  return <>
+    <Timer />
     <button ref={buttonRef} type="button" aria-label="Control center"
       onPointerEnter={startHover}
       onPointerLeave={stopHover}
@@ -89,7 +93,7 @@ function Datetime(props: { noIcon?: boolean }) {
       </div>
       <Show when={barMedia()==='center'}><NotchMedia /></Show>
     </button>
-  );
+  </>;
 }
 
 export default Datetime;
